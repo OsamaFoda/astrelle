@@ -95,3 +95,8 @@ astrelle-update-download = ダウンロード
 astrelle-update-updating = Astrelle を更新しています… そのまま閲覧を続けられます。
 astrelle-update-restart-to = Astrelle が更新されました。再起動すると完了します。
 astrelle-update-failed = Astrelle を更新できませんでした。接続を確認してください。明日もう一度お知らせします。
+
+## Mistyped site endings (scripts/site-endings.mjs)
+
+astrelle-site-ending-went = { $fixed } を開きました: { $typed } は存在しません。
+astrelle-site-ending-go-typed = { $typed } に移動

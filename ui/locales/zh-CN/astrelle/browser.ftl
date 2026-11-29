@@ -95,3 +95,8 @@ astrelle-update-download = 下载
 astrelle-update-updating = 正在更新 Astrelle…你可以继续浏览。
 astrelle-update-restart-to = Astrelle 已更新，重新启动即可完成。
 astrelle-update-failed = 无法更新 Astrelle。请检查网络连接；明天会再次提示。
+
+## Mistyped site endings (scripts/site-endings.mjs)
+
+astrelle-site-ending-went = 已打开 { $fixed }：{ $typed } 不存在。
+astrelle-site-ending-go-typed = 前往 { $typed }

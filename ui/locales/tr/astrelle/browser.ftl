@@ -95,3 +95,8 @@ astrelle-update-download = İndir
 astrelle-update-updating = Astrelle güncelleniyor… Gezinmeye devam edebilirsiniz.
 astrelle-update-restart-to = Astrelle güncellendi. Tamamlamak için yeniden başlatın.
 astrelle-update-failed = Astrelle güncellenemedi. Bağlantınızı kontrol edin; yarın yeniden önerilecek.
+
+## Mistyped site endings (scripts/site-endings.mjs)
+
+astrelle-site-ending-went = { $fixed } açıldı: { $typed } diye bir site yok.
+astrelle-site-ending-go-typed = { $typed } adresine git

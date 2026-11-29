@@ -96,3 +96,8 @@ astrelle-update-download = Baixar
 astrelle-update-updating = Atualizando o Astrelle… Você pode continuar navegando.
 astrelle-update-restart-to = O Astrelle foi atualizado. Reinicie-o para concluir.
 astrelle-update-failed = Não foi possível atualizar o Astrelle. Verifique sua conexão; a atualização será oferecida de novo amanhã.
+
+## Mistyped site endings (scripts/site-endings.mjs)
+
+astrelle-site-ending-went = Fomos para { $fixed }: { $typed } não existe.
+astrelle-site-ending-go-typed = Ir para { $typed }

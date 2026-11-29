@@ -96,3 +96,9 @@ astrelle-update-download = Download
 astrelle-update-updating = Updating Astrelle… You can keep browsing.
 astrelle-update-restart-to = Astrelle is updated. Restart it to finish.
 astrelle-update-failed = Couldn't update Astrelle. Check your connection; it will offer again tomorrow.
+
+## Mistyped site endings (scripts/site-endings.mjs)
+
+# $fixed: the address Astrelle went to; $typed: the one typed, which doesn't exist.
+astrelle-site-ending-went = Went to { $fixed }: { $typed } doesn't exist.
+astrelle-site-ending-go-typed = Go to { $typed }

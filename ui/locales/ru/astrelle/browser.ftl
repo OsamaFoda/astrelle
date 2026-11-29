@@ -98,3 +98,8 @@ astrelle-update-download = Скачать
 astrelle-update-updating = Astrelle обновляется… Можно продолжать работу.
 astrelle-update-restart-to = Astrelle обновлён. Перезапустите его, чтобы завершить.
 astrelle-update-failed = Не удалось обновить Astrelle. Проверьте подключение; завтра обновление будет предложено снова.
+
+## Mistyped site endings (scripts/site-endings.mjs)
+
+astrelle-site-ending-went = Открыт { $fixed }: сайта { $typed } не существует.
+astrelle-site-ending-go-typed = Перейти на { $typed }
