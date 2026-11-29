@@ -100,8 +100,8 @@ try {
     result.history.urls[1] === site("/page?x=1") && result.history.index === 1;
 
   // The note's button: what was typed, in place of the corrected page, and left as it is.
-  const button = bar?.querySelector("[slot='actions']") ?? bar?.shadowRoot?.querySelector("button");
-  result.buttonLabel = button?.label ?? button?.textContent ?? null;
+  const button = bar?.querySelector("[slot='actions'] button");
+  result.buttonLabel = button?.label ?? null;
   button?.click();
   result.wentToTyped = await until(() => browser.currentURI.spec === missing("/page?x=1") && isError(browser));
   await wait(2500);
@@ -138,7 +138,7 @@ try {
 }
 result.leaks = leaks;
 return {
-  ok: result.corrected && result.noteSays && result.served && result.backSkipsError && result.wentToTyped &&
+  ok: result.corrected && result.noteSays && result.served && result.backSkipsError && result.buttonLabel?.includes("astrelle-fix.invalid") && result.wentToTyped &&
     result.typedLeftAlone && result.typedReplacesCorrected && result.privateCorrected && result.privateWritesNothing && !leaks.length,
   ...result,
 };
