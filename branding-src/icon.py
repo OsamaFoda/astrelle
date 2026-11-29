@@ -1,15 +1,13 @@
-"""Builds Astrelle's icon, ui/icons/astrelle.svg, from the owner's two pictures of it: a glass star on
-a white tile (icons/astrelle-white.jpg) and the same star on a black tile (icons/astrelle-black.jpg).
+"""Builds Astrelle's icon, ui/icons/astrelle.svg, from the owner's picture of it: a glass star on a
+black tile (icons/astrelle-black.jpg).
 
-Each picture is cut to its own tile's outline, so nothing of the background around the tile shows.
-The outline is measured from the picture: its edge is found to a quarter of a pixel all the way
-round, and a superellipse (|x/a|^n + |y/a|^n = 1, the rounded square of app icons) is fitted to it,
-then cut a hair inside, leaving out the edge pixels blended with the background. Around the tile,
-the picture's background is replaced by the tile's own colours from just inside its edge: drawn
-small, the icon's edge then blends with the tile, not with a dark background beyond it. The black
-one shows where the page around the icon is dark (Astrelle's own pages in a dark theme); everywhere
-else, the desktop included, the white one, with a soft shadow so it stands out on light
-backgrounds too.
+The picture is cut to its tile's outline, so nothing of the background around the tile shows. The
+outline is measured from the picture: its edge is found to a quarter of a pixel all the way round,
+and a superellipse (|x/a|^n + |y/a|^n = 1, the rounded square of app icons) is fitted to it, then
+cut a hair inside, leaving out the edge pixels blended with the background. Around the tile, the
+picture's background is replaced by the tile's own colours from just inside its edge: drawn small,
+the icon's edge then blends with the tile, not with the background beyond it. A soft shadow sets
+the tile on light backgrounds.
 
     python3 branding-src/icon.py            (writes ui/icons/astrelle.svg; then render.py)
 """
@@ -23,16 +21,18 @@ from PIL import Image
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, "..", "ui", "icons", "astrelle.svg")
 
+PICTURE = os.path.join(HERE, "icons", "astrelle-black.jpg")
 # The tile's half-width in the 512-pixel icon: 448 wide, as Astrelle's icons have always been.
 TILE = 224
-# Each picture: its file, how its tile tells from the background (brightness 0-255), and how far
-# inside the measured edge to cut, in the picture's pixels. The white tile is far brighter than its
-# background; the black one is darker than its background, except its glossy rim, which is lit.
-PICTURES = {
-    "white": ("astrelle-white.jpg", lambda v: v > 145, 2.0),
-    "black": ("astrelle-black.jpg", lambda v: v < 9.5 or v > 30, 1.25),
-}
+# How far inside the tile's measured edge to cut, in the picture's pixels.
+INSET = 1.25
 RAYS = 1440
+
+
+def inside(v):
+    """Whether a brightness (0-255) is the tile's, not the background's: the tile is darker than
+    its dark grey background, except its glossy rim, which is lit."""
+    return v < 9.5 or v > 30
 
 
 def edge(path, inside):
@@ -128,46 +128,23 @@ def tile_only(path, tile, inset):
     return box, data.getvalue()
 
 
-def picture(name):
-    """The defs and drawing of one picture, cut to its tile, the tile scaled to the icon's."""
-    file, inside, inset = PICTURES[name]
-    path = os.path.join(HERE, "icons", file)
-    _, points = edge(path, inside)
+def icon():
+    """The picture cut to its tile, the tile scaled to the icon's, over its shadow."""
+    _, points = edge(PICTURE, inside)
     tile = cx, cy, ax, ay, n = fit(points)
-    scale = TILE / ((ax + ay) / 2 - inset)
-    box, jpeg = tile_only(path, tile, inset)
+    scale = TILE / ((ax + ay) / 2 - INSET)
+    box, jpeg = tile_only(PICTURE, tile, INSET)
     w, h = box[2] - box[0], box[3] - box[1]
     data = base64.b64encode(jpeg).decode()
-    defs = (f'<path id="{name}-tile" d="{outline(n)}"/>\n'
-            f'    <clipPath id="{name}-cut"><use href="#{name}-tile" xlink:href="#{name}-tile"/></clipPath>')
-    shadow = (f'<use href="#{name}-tile" xlink:href="#{name}-tile" transform="translate(0 4)" fill="#0b0d1a" '
-              f'opacity=".2" filter="url(#shadow)"/>\n    ') if name == "white" else ""
-    drawing = (f'<g class="{name}">\n    {shadow}<image clip-path="url(#{name}-cut)" '
-               f'x="{256 + (box[0] - cx) * scale:.3f}" y="{256 + (box[1] - cy) * scale:.3f}" '
-               f'width="{w * scale:.3f}" height="{h * scale:.3f}" preserveAspectRatio="none" '
-               f'xlink:href="data:image/jpeg;base64,{data}"/>\n  </g>')
-    return defs, drawing
-
-
-def icon():
-    white_defs, white = picture("white")
-    black_defs, black = picture("black")
     return f'''<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 512 512" width="512" height="512">
-  <!-- Astrelle's icon: a glass star on a white tile, and on a black one where the page around it is dark. Built by branding-src/icon.py from the pictures in branding-src/icons/. -->
-  <style>
-    .black {{ display: none; }}
-    @media (prefers-color-scheme: dark) {{
-      .white {{ display: none; }}
-      .black {{ display: inline; }}
-    }}
-  </style>
+  <!-- Astrelle's icon: a glass star on a black tile. Built by branding-src/icon.py from branding-src/icons/astrelle-black.jpg. -->
   <defs>
-    {white_defs}
-    {black_defs}
+    <path id="tile" d="{outline(n)}"/>
+    <clipPath id="cut"><use href="#tile" xlink:href="#tile"/></clipPath>
     <filter id="shadow" x="-10%" y="-10%" width="120%" height="125%"><feGaussianBlur stdDeviation="6"/></filter>
   </defs>
-  {white}
-  {black}
+  <use href="#tile" xlink:href="#tile" transform="translate(0 4)" fill="#0b0d1a" opacity=".2" filter="url(#shadow)"/>
+  <image clip-path="url(#cut)" x="{256 + (box[0] - cx) * scale:.3f}" y="{256 + (box[1] - cy) * scale:.3f}" width="{w * scale:.3f}" height="{h * scale:.3f}" preserveAspectRatio="none" xlink:href="data:image/jpeg;base64,{data}"/>
 </svg>
 '''
 
