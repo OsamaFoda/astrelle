@@ -119,9 +119,9 @@ async function waitFor(test, ms, id = SIP_ID) {
 
 // ----- The bundled add-on ----------------------------------------------------------------------
 
-// The Sip that ships in Astrelle: in the install's distribution folder, else in the interface
-// folder (a linked checkout, or ASTRELLE_UI in tests).
-function bundledFile() {
+// The Sips that ship with Astrelle: in the install's distribution folder (copied there when the
+// interface was installed) and in the interface folder (a linked checkout, or ASTRELLE_UI in tests).
+function bundledFiles() {
   const candidates = [];
   try {
     const dist = Services.dirsvc.get("XREAppDist", Ci.nsIFile);
@@ -137,7 +137,7 @@ function bundledFile() {
     linked.append(`${SIP_ID}.xpi`);
     candidates.push(linked);
   } catch {}
-  return candidates.find(file => file.exists()) ?? null;
+  return candidates.filter(file => file.exists());
 }
 
 function installAndWait(install) {
@@ -152,6 +152,13 @@ function installAndWait(install) {
 }
 
 const signed = addon => addon.signedState > AddonManager.SIGNEDSTATE_MISSING;
+
+// Of two bundled copies, the one to offer: the newer, or at the same version the signed one (the
+// interface folder can hold a newer copy than the one copied into the install).
+function better(a, b) {
+  const order = Services.vc.compare(a.addon.version, b.addon.version);
+  return order < 0 || (order === 0 && signed(b.addon) && !signed(a.addon)) ? b : a;
+}
 
 // Whether to install the bundled copy, given what's installed (or null): only to replace an old
 // Sip, to give a new profile its Sip, to update an older copy, or to swap an unsigned copy for the
@@ -168,12 +175,16 @@ export function shouldInstallBundled({ installed, bundled, old, welcomePending }
 // welcome hasn't asked about Sip yet, where it waits switched off.
 export async function ensureBundledSip({ welcomePending = false } = {}) {
   const installed = await AddonManager.getAddonByID(SIP_ID);
-  const file = bundledFile();
-  if (!file) return installed;
+  const installs = [];
+  for (const file of bundledFiles()) {
+    const job = await AddonManager.getInstallForFile(file);
+    if (job?.addon) installs.push(job);
+  }
+  if (!installs.length) return installed;
+  const install = installs.reduce(better);
+  for (const other of installs) if (other !== install) other.cancel();
   const old = await AddonManager.getAddonByID(OLD_SIP_ID);
-  const install = await AddonManager.getInstallForFile(file);
-  const bundled = install?.addon;
-  if (!bundled) return installed;
+  const bundled = install.addon;
   if (!shouldInstallBundled({ installed, bundled, old, welcomePending })) {
     install.cancel();
     return installed;
