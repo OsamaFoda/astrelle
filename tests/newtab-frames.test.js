@@ -31,7 +31,9 @@ const back = await frames(page, 1000);
 Services.prefs.setBoolPref("aether.liquidGlass", false);
 await wait(500);
 const standardAgain = await frames(page, 1000);
+// A page that asks for frames gets dozens a second, fewer on a machine busy with other test
+// browsers (20, once); one that asks for none gets at most 1.
 return {
-  ok: standard <= 1 && frosted > 20 && Boolean(placed) && behind <= 1 && back > 20 && standardAgain <= 1,
+  ok: standard <= 1 && frosted > 5 && Boolean(placed) && behind <= 1 && back > 5 && standardAgain <= 1,
   standard, frosted, placed, behind, back, standardAgain,
 };
