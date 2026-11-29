@@ -2,7 +2,7 @@
 // (words in any order, each the start of a word); the arrow keys move and Enter runs the
 // highlighted command (compact mode goes on); Esc closes it, and so does a click outside; F2 opens
 // it too; the command just used comes first next time; and a screen reader is told it's a list
-// of options with the highlighted one followed.
+// of options with the highlighted one followed. "Commands…" in the right-click menus opens it.
 const wait = ms => new Promise(r => setTimeout(r, ms));
 Services.prefs.setBoolPref("aether.compactMode", false);
 Services.prefs.clearUserPref("aether.commands.recent");
@@ -78,11 +78,19 @@ palette().querySelector('[role="option"]').click();
 await wait(400);
 seen.compactOffByClick = Services.prefs.getBoolPref("aether.compactMode") === false && !palette();
 
+// "Commands…" in the sidebar's right-click menu, with its shortcut, opens it too.
+const item = [...document.getElementById("sidebar-context-menu").children].find(i => i.getAttribute("acceltext") === "Ctrl+Alt+K");
+item?.doCommand();
+await wait(300);
+seen.fromMenu = item?.getAttribute("label") === "Commands…" && Boolean(palette());
+palette() && press(palette().querySelector("input"), "Escape", "Escape");
+await wait(300);
+
 Services.prefs.setBoolPref("aether.compactMode", false);
 return {
   ok: seen.opened && seen.count > 25 && seen.firefoxKeys === "Ctrl+T" && seen.comp[0] === "Compact mode on or off" &&
     seen.viewSplit === "Split view on or off" && seen.ompact === 0 && seen.none && seen.arrows && seen.a11y &&
     seen.compactOn && seen.closedByEnter && seen.focusBack && seen.f2 && seen.recentFirst === "Compact mode on or off" &&
-    seen.closedByEscape && seen.closedByClick && seen.compactOffByClick,
+    seen.closedByEscape && seen.closedByClick && seen.compactOffByClick && seen.fromMenu,
   ...seen,
 };
