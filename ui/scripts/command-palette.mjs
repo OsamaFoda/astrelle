@@ -3,8 +3,8 @@
 // ones, each with its shortcut on the far side, so nobody has to remember them. Typing narrows it
 // (the words in any order, each the start of a word); the arrow keys and Enter, or the mouse, run
 // one; Esc or a click outside closes it. With nothing typed, the ones used last come first.
-// It also listens for Astrelle's shortcuts that have no module of their own to (the workspace
-// ones), and is "Commands…" in the sidebar and toolbar right-click menus. The look is in aether.css.
+// It also listens for the Astrelle shortcuts no other module listens for (the workspace ones), and
+// is "Commands…" in the sidebar and toolbar right-click menus. The look is in aether.css.
 
 import { COMMANDS, commandForKey, isAvailable, labelOf, run, shortcutsOf } from "./commands.mjs";
 import { tr } from "./l10n.mjs";
@@ -42,7 +42,8 @@ function remember(id) {
 export function init(win) {
   const doc = win.document;
   let overlay = null, input = null, list = null, none = null;
-  let shown = []; // the rows showing, in order
+  let all = []; // the commands it opened with
+  let shown = []; // those showing, in order
   let active = -1; // the highlighted one, an index into them
   let returnTo = null; // what had the keyboard before it opened
 
@@ -85,7 +86,6 @@ export function init(win) {
     return option;
   }
 
-  let all = [];
   function filter() {
     const words = plain(input.value).split(" ").filter(Boolean);
     let matches = all.filter(entry => words.every(word => found(entry.search, word)));
@@ -169,6 +169,8 @@ export function init(win) {
     shown = all = [];
     active = -1;
     closing.setAttribute("closing", "");
+    // (Its parts give up their ids at once, for one opened again while this fades.)
+    for (const part of closing.querySelectorAll("[id]")) part.removeAttribute("id");
     win.setTimeout(() => closing.remove(), 180);
     if (refocus && returnTo?.isConnected) returnTo.focus();
     else if (refocus) win.gBrowser.selectedBrowser.focus();

@@ -8,6 +8,7 @@
 const { CustomizableUI } = ChromeUtils.importESModule("moz-src:///browser/components/customizableui/CustomizableUI.sys.mjs");
 const { SessionStore } = ChromeUtils.importESModule("resource:///modules/sessionstore/SessionStore.sys.mjs");
 import { tr } from "./l10n.mjs";
+import { COMMANDS, shortcutsOf } from "./commands.mjs";
 
 const LIST = "aether.workspaces"; // [{ id, name }], shared by all windows
 // Where each deleted workspace's tabs went, { deletedId: heirId }, so every window sends them to
@@ -271,9 +272,14 @@ export function init(win) {
     const tab = win.TabContextMenu.contextTab;
     const tabs = tab?.multiselected ? gBrowser.selectedTabs : [tab];
     moveMenu.hidden = !tab || tab.pinned || workspaces().length < 2;
+    // For the tab you're on, the next and previous workspaces show the keys that move it there.
+    const keyFor = id => shortcutsOf(COMMANDS.find(command => command.id === id))[0];
+    const keys = tab?.selected && !moveMenu.hidden ?
+      { [neighbour(-1)]: keyFor("workspace-move-previous"), [neighbour(1)]: keyFor("workspace-move-next") } : {};
     movePopup.replaceChildren(...workspaces().filter(w => w.id !== workspaceOf(tab)).map(ws => {
       const entry = doc.createXULElement("menuitem");
       entry.setAttribute("label", ws.name);
+      if (keys[ws.id]) entry.setAttribute("acceltext", keys[ws.id]);
       entry.addEventListener("command", () => moveTabs(tabs, ws.id));
       return entry;
     }));

@@ -2,20 +2,21 @@
 // everyday Firefox ones, each with its shortcut. The Shortcuts card in Astrelle Settings is made
 // from this list too, so it can't drift from what the keys really do.
 //
-// Each command runs the real thing: an Astrelle module's own action, or the <key> Firefox's own
-// shortcut runs (so it does just what pressing the shortcut does), whose shortcut is read from it
-// and shown as Firefox's menus show it. Astrelle's own shortcuts are Ctrl+Alt+<letter> (Firefox
+// Each command runs the real thing: an Astrelle module's own action, or the <key> behind Firefox's
+// own shortcut, so it does just what pressing the shortcut does (its shortcut is read from that
+// <key>, written as Firefox's menus write it). Astrelle's own shortcuts are Ctrl+Alt+<letter> (Firefox
 // uses Ctrl+Alt+R, U, X and Z; GNOME Ctrl+Alt+T, Delete and the arrows), matched by the key's place
 // on the keyboard, so they work in every keyboard layout, Arabic included.
 //
-// Nothing here runs when it's imported (the Settings page imports it too): Astrelle's modules are
-// reached through the window (win.aetherWorkspaces, …) or imported when a command runs.
+// Nothing runs when this is imported (the Settings page imports it too): Astrelle's modules that do
+// something as they load are reached through the window (win.aetherWorkspaces, …) or loaded when a
+// command runs.
 
 const { ShortcutUtils } = ChromeUtils.importESModule("resource://gre/modules/ShortcutUtils.sys.mjs");
+import { PALETTES } from "./palette.mjs";
 
 const BASE = "chrome://aether/content/";
 const WELCOME = BASE + "welcome/welcome.html";
-const PALETTES = ["nebula", "ocean", "aurora", "sunset", "rose", "graphite"]; // scripts/palette.mjs
 // The colour themes' names, as Astrelle Settings shows them (settings.ftl).
 const PALETTE_NAMES = { nebula: "settings-nebula", ocean: "settings-ocean", aurora: "settings-aurora-2",
   sunset: "settings-sunset", rose: "settings-rose", graphite: "settings-graphite" };
