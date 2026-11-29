@@ -111,7 +111,7 @@ main() {
   rm -rf "$home/app.old"
   printf '%s\n' "$release" > "$home/release"
 
-  # The launcher. The icon you chose in Astrelle is kept (it sets that itself as it starts).
+  # The launcher. An icon it already shows is kept: Astrelle points it at its own icon as it starts.
   local icon="$app/browser/chrome/icons/default/default128.png"
   if [ -e "$launcher" ]; then
     local kept

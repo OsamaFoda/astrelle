@@ -1,5 +1,5 @@
-// Astrelle's icon: the Aurora Sunrise scene with a frosted-glass "a" in front of it (icons/astrelle.svg,
-// drawn by branding-src/icon.py), the same everywhere: the window and About (builds carry it, from
+// Astrelle's icon: a glass star on a white tile, on a black one in a dark page (icons/astrelle.svg,
+// built by branding-src/icon.py), the same everywhere: the window and About (builds carry it, from
 // branding/), the pages, the launcher, the Flatpak. The desktop takes the icon from Astrelle's
 // launcher (aether.desktop in ~/.local/share/applications), so this keeps a copy of the icon beside
 // it and points the launcher at the copy: a launcher that showed an icon chosen before (there were
