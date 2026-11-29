@@ -217,9 +217,8 @@
 
     <section class="card" id="shortcuts">
       <h2 data-l10n-id="settings-shortcuts-2">Shortcuts</h2>
-      <ul class="keys">
-        <li><span><kbd data-l10n-id="settings-ctrl-3">Ctrl</kbd> <kbd data-l10n-id="settings-alt-2">Alt</kbd> <kbd data-l10n-id="settings-c-2">C</kbd></span><span data-l10n-id="settings-compact-mode-on-or-off">Compact mode on or off</span></li>
-        <li><span><kbd data-l10n-id="settings-ctrl-4">Ctrl</kbd> <kbd data-l10n-id="settings-alt-3">Alt</kbd> <kbd data-l10n-id="settings-s">S</kbd></span><span data-l10n-id="settings-split-view-two-tabs-side">Split view: two tabs side by side</span></li>
+      <!-- Astrelle's shortcuts come first, from the command list's own (settings.mjs). -->
+      <ul class="keys" id="shortcut-list">
         <li><span data-l10n-id="settings-shift-click-a-link"><kbd>Shift</kbd> + click a link</span><span data-l10n-id="settings-peek-at-it-without-leaving">Peek at it without leaving the page</span></li>
         <li data-l10n-id="settings-right-click-a-workspace-rename"><span>Right-click a workspace</span>Rename or delete it</li>
         <li data-l10n-id="settings-right-click-a-tab-move"><span>Right-click a tab</span>Move it to another workspace</li>

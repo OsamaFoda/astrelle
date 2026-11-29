@@ -11,6 +11,7 @@ import { ASTRELLE_WALLPAPER, CALM_WALLPAPER, desktopWallpaper } from "../scripts
 import { thumbnail, wallpaperFiles, wallpaperFolder } from "../scripts/thumbnails.mjs";
 import { CHOICES, protectionState, setProtection, sipState, setSip, readSipBudget, saveSipBudget, followSipSettings, readSipSummary, readSipYoutube, saveSipYoutube, saveSipUsedSoFar, openSip, showSipButton } from "../scripts/choices.mjs";
 import { tr } from "../scripts/l10n.mjs";
+import { COMMANDS, keysOf, labelOf } from "../scripts/commands.mjs";
 import { firefoxLocaleFor, hasFirefoxStrings, installLanguage, LOCALES, nameOf, restart, setLanguage } from "../scripts/languages.mjs";
 
 const $ = id => document.getElementById(id);
@@ -241,6 +242,25 @@ $("cache-size").addEventListener("change", event => Services.prefs.setIntPref(CA
 Services.prefs.addObserver(CACHE, showCache);
 window.addEventListener("unload", () => Services.prefs.removeObserver(CACHE, showCache), { once: true });
 showCache();
+
+// ---- Shortcuts: Astrelle's own, made from the command list's (scripts/commands.mjs), so the
+// card always says what the keys really do ----
+
+function buildShortcuts() {
+  const rows = COMMANDS.filter(command => command.own && command.keys).map(command => {
+    const keys = document.createElement("span");
+    command.keys.forEach((key, i) => {
+      if (i) keys.append(" / ");
+      keysOf(key).forEach((name, j) => keys.append(j ? " " : "", Object.assign(document.createElement("kbd"), { textContent: name })));
+    });
+    const item = document.createElement("li");
+    item.dataset.command = command.id;
+    item.append(keys, Object.assign(document.createElement("span"), { textContent: tr(labelOf(command)) }));
+    return item;
+  });
+  $("shortcut-list").prepend(...rows);
+}
+buildShortcuts();
 
 // ---- More ----
 

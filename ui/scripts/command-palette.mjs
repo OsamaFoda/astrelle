@@ -21,6 +21,11 @@ const plain = text => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase()
 // spaces between words, whether it's anywhere in it.
 const NO_SPACES = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u;
 const found = (text, word) => text.includes(NO_SPACES.test(word) ? word : " " + word);
+// A name's words, and in Arabic each also without its "ال" ("the"), so "مضغوط" finds "المضغوط".
+const searchable = text => {
+  const words = plain(text);
+  return ` ${words} ${words.replace(/(^| )ال(?=\p{L}{2})/gu, "$1")}`;
+};
 
 function recent() {
   try {
@@ -51,7 +56,7 @@ export function init(win) {
     return commands.map((command, i) => {
       const name = messages[i]?.value ?? command.id;
       const keywords = messages[i]?.attributes?.find(a => a.name === "keywords")?.value ?? "";
-      return { command, name, keys: shortcutsOf(command, doc), search: " " + plain(`${name} ${keywords}`), title: " " + plain(name) };
+      return { command, name, keys: shortcutsOf(command, doc), search: searchable(`${name} ${keywords}`), title: searchable(name) };
     });
   }
 
