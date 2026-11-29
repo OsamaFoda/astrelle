@@ -132,6 +132,28 @@ export function init(win) {
     apply();
   }
 
+  // The workspace `step` places along the list from the one you're in, round from the end to the
+  // start: 1 the next, -1 the previous.
+  function neighbour(step) {
+    const list = workspaces();
+    const here = list.findIndex(w => w.id === active());
+    return list[(here + step + list.length) % list.length].id;
+  }
+
+  // Ctrl+Alt+E and Ctrl+Alt+Q (as in Zen), and the command list.
+  const switchBy = step => switchTo(neighbour(step));
+
+  // Ctrl+Alt+Shift+E and Ctrl+Alt+Shift+Q: the tab (or the selected tabs) goes to the next or
+  // previous workspace, and you go with it, as Ctrl+Shift+Page Down takes a tab along the tab strip.
+  function moveBy(step) {
+    const tab = gBrowser.selectedTab;
+    if (!tab || tab.pinned || workspaces().length < 2) return;
+    const id = neighbour(step);
+    moveTabs(tab.multiselected ? gBrowser.selectedTabs : [tab], id);
+    switchTo(id);
+    gBrowser.selectedTab = tab;
+  }
+
   function create() {
     const name = { value: "" };
     if (!Services.prompt.prompt(win, tr("astrelle-workspace-new-title"), tr("astrelle-workspace-new-prompt"), name, null, { value: false })) return;
@@ -303,7 +325,7 @@ export function init(win) {
   Services.prefs.addObserver(LIST, onListChange);
   win.addEventListener("unload", () => Services.prefs.removeObserver(LIST, onListChange), { once: true });
 
-  win.aetherWorkspaces = { render, apply, switchTo, moveTabs, active, workspaceOf, create, rename, remove, deleteWorkspace };
+  win.aetherWorkspaces = { render, apply, switchTo, switchBy, moveTabs, moveBy, active, workspaceOf, create, rename, remove, deleteWorkspace };
   // A window made from a moved tab ("Move to New Window", or dragged out) opens on its workspace.
   if (!SessionStore.getCustomWindowValue(win, KEY)) {
     const moved = resolve(workspaceOf(gBrowser.selectedTab));
