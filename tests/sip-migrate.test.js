@@ -9,6 +9,8 @@ const { CustomizableUI } = ChromeUtils.importESModule("moz-src:///browser/compon
 const sip = ChromeUtils.importESModule("chrome://aether/content/scripts/sip.mjs");
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const key = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+// The old Sip (0.1) was never signed: profiles that had it allowed unsigned add-ons.
+Services.prefs.setBoolPref("xpinstall.signatures.required", false);
 const install = async path => {
   const job = await AddonManager.getInstallForFile(new FileUtils.File(path));
   return new Promise((resolve, reject) => {
