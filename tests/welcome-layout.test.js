@@ -16,8 +16,11 @@ const select = doc.getElementById("youtube-quality");
 const explanation = select.closest("label").querySelector("span");
 const sipStep = select.closest(".step");
 sipStep.hidden = false; // laid out, to measure
+const more = select.closest("details");
+if (more) more.open = true; // the menu sits in More options
 const menuUnderWords = select.getBoundingClientRect().top >= explanation.getBoundingClientRect().bottom - 1;
 sipStep.hidden = true;
+if (more) more.open = false;
 
 const settings = gBrowser.addTrustedTab("about:astrelle");
 gBrowser.selectedTab = settings;

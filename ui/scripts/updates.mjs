@@ -11,6 +11,7 @@ import { restart } from "./languages.mjs";
 import { tr } from "./l10n.mjs";
 
 const { Subprocess } = ChromeUtils.importESModule("resource://gre/modules/Subprocess.sys.mjs");
+const { setTimeout, setInterval } = ChromeUtils.importESModule("resource://gre/modules/Timer.sys.mjs");
 
 const CHECK = "aether.updates.check";
 const LAST = "aether.updates.lastCheck"; // seconds

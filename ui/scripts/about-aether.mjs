@@ -10,26 +10,35 @@ const ABOUT = "about:astrelle";
 const MENUS = ["toolbar-context-menu", "sidebar-context-menu"];
 
 // about:astrelle serves the page itself, so it keeps the page's privileges and loads in this
-// (the main) process, like about:preferences.
-const aboutAether = {
+// (the main) process, like about:preferences. about:astrelle-welcome does the same for the welcome,
+// so the address bar names Astrelle there too, not a chrome:// address.
+const aboutPage = page => ({
   QueryInterface: ChromeUtils.generateQI(["nsIAboutModule"]),
   newChannel(uri, loadInfo) {
-    const channel = Services.io.newChannelFromURIWithLoadInfo(Services.io.newURI(PAGE), loadInfo);
+    const channel = Services.io.newChannelFromURIWithLoadInfo(Services.io.newURI(page), loadInfo);
     channel.originalURI = uri;
     return channel;
   },
   getURIFlags: () => Ci.nsIAboutModule.ALLOW_SCRIPT | Ci.nsIAboutModule.IS_SECURE_CHROME_UI,
-  getChromeURI: () => Services.io.newURI(PAGE),
-};
+  getChromeURI: () => Services.io.newURI(page),
+});
+
+export const WELCOME_ABOUT = "about:astrelle-welcome";
+const WELCOME_PAGE = "chrome://aether/content/welcome/welcome.html";
 
 // about:aether, from before the browser was called Astrelle, still works.
-for (const [what, id] of [["astrelle", "{0c5d8e3a-71f4-4b9e-8a26-5d3c9b7e1f42}"], ["aether", "{6f1c7a52-3b0e-4f0a-9d5e-ae7e1e5c2a11}"]]) {
+for (const [what, id, page] of [
+  ["astrelle", "{0c5d8e3a-71f4-4b9e-8a26-5d3c9b7e1f42}", PAGE],
+  ["aether", "{6f1c7a52-3b0e-4f0a-9d5e-ae7e1e5c2a11}", PAGE],
+  ["astrelle-welcome", "{3e8b2f6d-9c41-4a7e-b5d2-71f0c4a9e683}", WELCOME_PAGE],
+]) {
   try {
+    const module = aboutPage(page);
     Components.manager.QueryInterface(Ci.nsIComponentRegistrar).registerFactory(
       Components.ID(id),
       `about:${what}`,
       `@mozilla.org/network/protocol/about;1?what=${what}`,
-      { createInstance: iid => aboutAether.QueryInterface(iid) },
+      { createInstance: iid => module.QueryInterface(iid) },
     );
   } catch {
     // Already registered this run.

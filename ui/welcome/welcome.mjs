@@ -46,6 +46,12 @@ function show(name, dir = "forward") {
   current = incoming;
 
   const index = flow.indexOf(name);
+  stage.dataset.step = name;
+  // "Step 3 of 7": the choices, not the hello and the goodbye.
+  const steps = flow.filter(step => step !== "hello" && step !== "done");
+  const count = $("count");
+  count.hidden = !steps.includes(name);
+  document.l10n.setAttributes(count, "welcome-step-count", { n: steps.indexOf(name) + 1, total: steps.length });
   [...dots.children].forEach((dot, i) => {
     dot.toggleAttribute("current", i === index);
     dot.toggleAttribute("seen", i < index);

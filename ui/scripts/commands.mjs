@@ -16,7 +16,7 @@ const { ShortcutUtils } = ChromeUtils.importESModule("resource://gre/modules/Sho
 import { PALETTES } from "./palette.mjs";
 
 const BASE = "chrome://aether/content/";
-const WELCOME = BASE + "welcome/welcome.html";
+const WELCOME = "about:astrelle-welcome"; // scripts/about-aether.mjs
 // The colour themes' names, as Astrelle Settings shows them (settings.ftl).
 const PALETTE_NAMES = { nebula: "settings-nebula", ocean: "settings-ocean", aurora: "settings-aurora-2",
   sunset: "settings-sunset", rose: "settings-rose", graphite: "settings-graphite" };

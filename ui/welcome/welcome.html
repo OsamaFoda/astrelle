@@ -3,9 +3,9 @@
 <head>
   <meta charset="utf-8">
   <title data-l10n-id="welcome-page-title">Welcome to Astrelle</title>
-  <link rel="icon" href="../icons/astrelle.svg">
-  <link rel="stylesheet" href="welcome.css">
-  <script type="module" src="welcome.mjs"></script>
+  <link rel="icon" href="chrome://aether/content/icons/astrelle.svg">
+  <link rel="stylesheet" href="chrome://aether/content/welcome/welcome.css">
+  <script type="module" src="chrome://aether/content/welcome/welcome.mjs"></script>
   <link rel="localization" href="astrelle/welcome.ftl">
 </head>
 <body>
@@ -17,6 +17,7 @@
         <svg viewBox="0 0 16 16" width="14" height="14"><path d="M13 8H3M7 4 3 8l4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
         <span data-l10n-id="welcome-back">Back</span>
       </button>
+      <p class="count" id="count" hidden></p>
 
       <section class="step" data-step="hello" hidden>
         <p class="eyebrow" data-l10n-id="welcome-hello">Hello</p>
@@ -52,7 +53,7 @@
 
       <section class="step" data-step="colors" hidden>
         <p class="eyebrow" data-l10n-id="welcome-colours">Colours</p>
-        <h1 data-l10n-id="welcome-pick-your-colours">Pick your colours</h1>
+        <h1 data-l10n-id="welcome-pick-your-colours">Which colours do you like?</h1>
         <p class="lead" data-l10n-id="welcome-they-tint-the-background-glow">They tint the background glow, buttons and highlights.</p>
         <div class="swatches" data-pref="palette">
           <button class="swatch" data-value="nebula" aether-palette="nebula"><span></span><span data-l10n-id="welcome-nebula">Nebula</span></button>
@@ -94,14 +95,16 @@
 
       <section class="step" data-step="glass" hidden>
         <p class="eyebrow" data-l10n-id="welcome-glass">Glass</p>
-        <h1 data-l10n-id="welcome-pick-your-style">Pick your style</h1>
+        <h1 data-l10n-id="welcome-pick-your-style">Plain or frosted glass?</h1>
         <p class="lead" data-l10n-id="welcome-standard-or-frosted-glass-over">Standard, or Frosted Glass over your wallpaper.</p>
         <div class="choices" data-pref="glass">
-          <button class="choice slim" data-value="glass">
-            <b data-l10n-id="welcome-standard">Standard</b><small data-l10n-id="welcome-astrelle-s-own-colours-behind">Astrelle's own colours behind the sidebar. Calm, and easy on older computers.</small>
+          <button class="choice" data-value="glass">
+            <span class="mock sidebar solid"><i class="url"></i><i class="tab on"></i><i class="tab"></i><i class="tab"></i><i class="page"></i></span>
+            <b data-l10n-id="welcome-standard">Standard</b><small data-l10n-id="welcome-astrelle-s-own-colours-behind">Solid colours, easy on older computers.</small>
           </button>
-          <button class="choice slim" data-value="liquid">
-            <b data-l10n-id="welcome-frosted-glass">Frosted Glass</b><small data-l10n-id="welcome-glass-over-your-wallpaper-or">Glass over your wallpaper (or your desktop, see-through), with clear pills and edges that catch the light.</small>
+          <button class="choice" data-value="liquid">
+            <span class="mock sidebar frosted"><i class="url"></i><i class="tab on"></i><i class="tab"></i><i class="tab"></i><i class="page"></i></span>
+            <b data-l10n-id="welcome-frosted-glass">Frosted Glass</b><small data-l10n-id="welcome-glass-over-your-wallpaper-or">See-through glass over your wallpaper.</small>
           </button>
         </div>
         <div class="actions">
@@ -114,11 +117,13 @@
         <h1 data-l10n-id="welcome-when-the-last-tab-closes">When the last tab closes</h1>
         <p class="lead" data-l10n-id="welcome-should-astrelle-close-too-or">Should Astrelle close too, or stay open?</p>
         <div class="choices" data-pref="lastTab">
-          <button class="choice slim" data-value="close">
-            <b data-l10n-id="welcome-close-astrelle">Close Astrelle</b><small data-l10n-id="welcome-like-most-browsers-closing-the">Like most browsers: closing the last tab closes the window.</small>
+          <button class="choice" data-value="close">
+            <span class="mock top closing"><i class="tab on"></i><i class="url"></i><i class="page"></i></span>
+            <b data-l10n-id="welcome-close-astrelle">Close Astrelle</b><small data-l10n-id="welcome-like-most-browsers-closing-the">The window closes, as in most browsers.</small>
           </button>
-          <button class="choice slim" data-value="keep">
-            <b data-l10n-id="welcome-keep-it-open">Keep it open</b><small data-l10n-id="welcome-astrelle-stays-open-on-a">Astrelle stays open, on a fresh new tab.</small>
+          <button class="choice" data-value="keep">
+            <span class="mock top keep"><i class="tab on"></i><i class="url"></i><i class="page"></i></span>
+            <b data-l10n-id="welcome-keep-it-open">Keep it open</b><small data-l10n-id="welcome-astrelle-stays-open-on-a">Astrelle stays open on a new tab.</small>
           </button>
         </div>
         <div class="actions">
@@ -127,7 +132,7 @@
       </section>
 
       <section class="step" data-step="protection" hidden>
-        <p class="eyebrow" data-l10n-id="welcome-protection">Veil</p>
+        <p class="eyebrow" data-l10n-id="welcome-protection">Protection</p>
         <h1 data-l10n-id="welcome-turn-on-protection">Turn on protection?</h1>
         <p class="lead" data-l10n-id="welcome-astrelle-can-block-ads-trackers">Astrelle can block ads, trackers and harmful sites for you.</p>
         <ul class="points">
@@ -157,28 +162,33 @@
           <legend data-l10n-id="welcome-your-monthly-data-optional">Your monthly data <span>(optional)</span></legend>
           <label><span data-l10n-id="welcome-budget">Budget</span> <input id="budget-gb" type="number" min="0" step="0.5" placeholder="e.g. 140" data-l10n-id="welcome-e-g-140"> <span data-l10n-id="welcome-gb-2">GB</span></label>
           <label><span data-l10n-id="welcome-renews-on-day">Renews on day</span> <input id="reset-day" type="number" min="1" max="31" value="1"></label>
-          <label><span data-l10n-id="welcome-used-so-far">Used so far</span> <span data-l10n-id="welcome-optional-2">(optional)</span> <input id="used-so-far" type="number" min="0" step="0.1" placeholder="what your carrier says" data-l10n-id="welcome-what-your-carrier-says"> <span data-l10n-id="welcome-gb">GB</span></label>
         </fieldset>
-        <label class="hint"><span data-l10n-id="welcome-highest-youtube-quality-your-choice">Highest YouTube quality: your choice, which saving levels never change (an hour of 1080p uses about 1.5–3 GB; 480p about 0.5–0.7 GB)</span>
-          <select id="youtube-quality">
-            <option value="240" data-l10n-id="welcome-240p">240p</option>
-            <option value="360" data-l10n-id="welcome-360p">360p</option>
-            <option value="480" selected data-l10n-id="welcome-480p">480p</option>
-            <option value="720" data-l10n-id="welcome-720p-hd">720p (HD)</option>
-            <option value="1080" data-l10n-id="welcome-1080p-full-hd">1080p (Full HD)</option>
-            <option value="0" data-l10n-id="welcome-no-limit">No limit</option>
-          </select>
-        </label>
-        <label class="hint"><span data-l10n-id="welcome-disk-space-for-saved-pages">Disk space for saved pages, so sites you revisit load from your computer, not your data</span>
-          <select id="cache-size">
-            <option value="262144" data-l10n-id="welcome-250-mb">250 MB</option>
-            <option value="524288" data-l10n-id="welcome-500-mb">500 MB</option>
-            <option value="1048576" data-l10n-id="welcome-1-gb">1 GB</option>
-            <option value="2097152" data-l10n-id="welcome-2-gb">2 GB</option>
-            <option value="4194304" data-l10n-id="welcome-4-gb">4 GB</option>
-          </select>
-        </label>
-        <p class="hint" data-l10n-id="welcome-sip-s-button-sits-in">Sip's button sits in the toolbar: click it to see what's left.</p>
+        <details class="more">
+          <summary data-l10n-id="welcome-more-options">More options</summary>
+          <fieldset class="budget">
+            <label><span data-l10n-id="welcome-used-so-far">Used so far</span> <span data-l10n-id="welcome-optional-2">(optional)</span> <input id="used-so-far" type="number" min="0" step="0.1" placeholder="what your carrier says" data-l10n-id="welcome-what-your-carrier-says"> <span data-l10n-id="welcome-gb">GB</span></label>
+          </fieldset>
+          <label class="hint"><span data-l10n-id="welcome-highest-youtube-quality-your-choice">Highest YouTube quality: your choice, which saving levels never change (an hour of 1080p uses about 1.5–3 GB; 480p about 0.5–0.7 GB)</span>
+            <select id="youtube-quality">
+              <option value="240" data-l10n-id="welcome-240p">240p</option>
+              <option value="360" data-l10n-id="welcome-360p">360p</option>
+              <option value="480" selected data-l10n-id="welcome-480p">480p</option>
+              <option value="720" data-l10n-id="welcome-720p-hd">720p (HD)</option>
+              <option value="1080" data-l10n-id="welcome-1080p-full-hd">1080p (Full HD)</option>
+              <option value="0" data-l10n-id="welcome-no-limit">No limit</option>
+            </select>
+          </label>
+          <label class="hint"><span data-l10n-id="welcome-disk-space-for-saved-pages">Disk space for saved pages, so sites you revisit load from your computer, not your data</span>
+            <select id="cache-size">
+              <option value="262144" data-l10n-id="welcome-250-mb">250 MB</option>
+              <option value="524288" data-l10n-id="welcome-500-mb">500 MB</option>
+              <option value="1048576" data-l10n-id="welcome-1-gb">1 GB</option>
+              <option value="2097152" data-l10n-id="welcome-2-gb">2 GB</option>
+              <option value="4194304" data-l10n-id="welcome-4-gb">4 GB</option>
+            </select>
+          </label>
+          <p class="hint" data-l10n-id="welcome-sip-s-button-sits-in">Sip's button sits in the toolbar: click it to see what's left.</p>
+        </details>
         <div class="actions">
           <button class="primary" id="sip-on" data-l10n-id="welcome-turn-on-sip">Turn on Sip</button>
           <button class="secondary" id="sip-off" data-l10n-id="welcome-not-now-2">Not now</button>
@@ -218,7 +228,7 @@
             <circle class="planet small" r="4"><animateMotion dur="36s" repeatCount="indefinite" keyPoints="1;0" keyTimes="0;1" calcMode="linear" path="M150 0A150 46 0 1 1-150 0 150 46 0 1 1 150 0"/></circle>
           </g>
         </svg>
-        <img class="orb" src="../icons/astrelle.svg" alt="">
+        <img class="orb" src="chrome://aether/content/icons/astrelle.svg" alt="">
       </div>
 
       <!-- Light or dark, colours and layout: a little Astrelle window that follows each choice -->
@@ -320,7 +330,7 @@
       <div class="scene done" data-scenes="done">
         <span class="ring r1"></span><span class="ring r2"></span>
         <span class="sparks"></span>
-        <img class="orb" src="../icons/astrelle.svg" alt="">
+        <img class="orb" src="chrome://aether/content/icons/astrelle.svg" alt="">
         <span class="done-check"><svg viewBox="0 0 24 24"><path d="M6 12.5l4 4 8-9"/></svg></span>
       </div>
     </div>

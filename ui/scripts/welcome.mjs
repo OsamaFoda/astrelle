@@ -5,9 +5,9 @@
 
 const { AddonManager } = ChromeUtils.importESModule("resource://gre/modules/AddonManager.sys.mjs");
 import { SIP_ID } from "./sip.mjs";
+import { WELCOME_ABOUT as WELCOME } from "./about-aether.mjs"; // registers about:astrelle-welcome
 
 const PREF = "aether.welcome.shown";
-const WELCOME = "chrome://aether/content/welcome/welcome.html";
 
 // Not awaited by the window's other scripts: asking for Sip takes most of a second on a first start.
 export function init(win) {
