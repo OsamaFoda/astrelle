@@ -64,6 +64,9 @@ export function init(win) {
     win.addEventListener(type, () => win.setTimeout(() => (update(), tidyFooters()), 0), true);
   }
 
+  // For the command list (scripts/commands.mjs).
+  win.aetherSplitView = { toggle: () => toggle(win) };
+
   win.addEventListener("keydown", event => {
     if (event.ctrlKey && event.altKey && !event.shiftKey && !event.metaKey && event.code === "KeyS") {
       event.preventDefault();
