@@ -16,7 +16,7 @@
 .tools-and-extensions[orientation="horizontal"] {
   flex-wrap: nowrap !important;
   gap: 0 !important;
-  padding-inline: 4px !important;
+  padding-inline: 8px !important; /* the same columns as the toolbar's tools under them (aether.css) */
   max-width: 100% !important;
   min-width: 0;
   overflow-x: auto !important;

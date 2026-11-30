@@ -1254,7 +1254,34 @@ notification-message::before {
   :is(#unified-extensions-button, #nav-bar-customization-target > [id$="-browser-action"],
       #aether-split-view, #aether-compact-mode, #reset-pbm-toolbar-button, #PanelUI-button) {
     order: 4;
-    translate: 0 var(--aether-tools-drop, 0px);
+    translate: var(--aether-tools-shift, 0px) var(--aether-tools-drop, 0px);
+    /* On the same 32-pixel columns as the sidebar's own tools above them (styles/sidebar-tools.css),
+     * so the two rows line up. */
+    width: 32px;
+    min-width: 32px;
+    margin: 0 !important;
+    padding: 0 !important;
+    justify-content: center;
+    --toolbarbutton-outer-padding: 0px;
+  }
+
+  /* One row: add-on buttons that don't fit it wait in the add-ons menu (the puzzle piece), which
+   * lists them all (scripts/sidebar-urlbar.mjs marks them). */
+  #nav-bar-customization-target > [id$="-browser-action"][aether-overflow] {
+    display: none !important;
+  }
+
+  /* A count on a button (Veil's ads blocked) small, tucked into its corner, not sticking out. */
+  #nav-bar-customization-target > [id$="-browser-action"] .toolbarbutton-badge {
+    align-self: end;
+    justify-self: end;
+    margin: 0 -9px -6px 0 !important;
+    padding: 0 2.5px !important;
+    min-width: 0 !important;
+    border-radius: 5px !important;
+    font-size: 7.5px !important;
+    line-height: 10px !important;
+    box-shadow: 0 0 0 1.5px var(--aether-sky-2);
   }
 }
 

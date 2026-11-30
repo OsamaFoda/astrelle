@@ -39,8 +39,29 @@ export function init(win) {
     return rects.length ? [Math.min(...rects.map(r => r.top)) - moved, Math.max(...rects.map(r => r.bottom)) - moved] : null;
   };
   const px = name => parseFloat(root.style.getPropertyValue(name)) || 0;
+  // The tools at the foot stay one row of 32-pixel columns (styles/aether.css): add-on buttons past
+  // its end, the last ones first, wait in the add-ons menu (the puzzle piece), which lists them all.
+  const COLUMN = 32;
+  const fitTools = () => {
+    const actions = [...doc.querySelectorAll("#nav-bar-customization-target > [id$='-browser-action']")];
+    for (const action of actions) action.removeAttribute("aether-overflow");
+    const sidebar = doc.getElementById("sidebar-container")?.getBoundingClientRect();
+    if (!root.hasAttribute("aether-urlbar-in-sidebar") || !sidebar?.width) return;
+    const shown = [...doc.querySelectorAll(TOOLS)].filter(el => el.checkVisibility());
+    if (!shown.length) return;
+    // From the first column to the sidebar's edge, less the same margin as at the start.
+    const start = Math.min(...shown.map(el => el.getBoundingClientRect().left));
+    let extra = shown.length - Math.floor((sidebar.right - (start - sidebar.left) - start) / COLUMN);
+    for (const action of actions.reverse()) {
+      if (extra <= 0) break;
+      if (!action.checkVisibility()) continue;
+      action.setAttribute("aether-overflow", "");
+      extra--;
+    }
+  };
   const measure = () => {
     const box = toolbox.getBoundingClientRect();
+    fitTools();
     const vars = { "--aether-toolbox-height": box.height, "--aether-toolbox-bottom": 0, "--aether-tools-drop": 0,
       "--aether-ws-drop": 0, "--aether-ws-height": 0, "--aether-ws-top": 0, "--aether-ws-bottom": 0 };
     if (root.hasAttribute("aether-urlbar-in-sidebar") && box.height) {
