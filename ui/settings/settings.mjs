@@ -7,7 +7,7 @@ const { FileUtils } = ChromeUtils.importESModule("resource://gre/modules/FileUti
 import { UBLOCK } from "../scripts/veil.mjs";
 import { follow } from "../scripts/palette.mjs";
 import { starURL } from "../scripts/app-icon.mjs";
-import { CALM_WALLPAPER, desktopWallpaper, SILK_WALLPAPER } from "../scripts/wallpaper.mjs";
+import { CALM_WALLPAPER, chosenWallpaper, desktopWallpaper, SILK_WALLPAPER } from "../scripts/wallpaper.mjs";
 import { thumbnail, wallpaperFiles, wallpaperFolder } from "../scripts/thumbnails.mjs";
 import { CHOICES, protectionState, setProtection, sipState, setSip, readSipBudget, saveSipBudget, followSipSettings, readSipSummary, readSipYoutube, saveSipYoutube, saveSipUsedSoFar, openSip, showSipButton } from "../scripts/choices.mjs";
 import { tr } from "../scripts/l10n.mjs";
@@ -40,9 +40,9 @@ function refresh() {
   $("bookmarks-bar").checked = Services.prefs.getStringPref(BOOKMARKS_BAR, "never") !== "never";
   $("liquid-background").hidden = CHOICES.glass.get() !== "liquid";
   $("wallpapers").hidden = CHOICES.background.get() !== "wallpaper";
-  let wallpaper = Services.prefs.getStringPref(WALLPAPER, "");
+  let wallpaper = chosenWallpaper();
   // With no desktop picture to show (no tile for it), "desktop" shows the theme's.
-  if (wallpaper === "theme" || (wallpaper === "desktop" && !$("wallpapers").querySelector('[data-url="desktop"]'))) wallpaper = "";
+  if (wallpaper === "" || (wallpaper === "desktop" && !$("wallpapers").querySelector('[data-url="desktop"]'))) wallpaper = "theme";
   for (const tile of $("wallpapers").querySelectorAll("[data-url]")) {
     tile.setAttribute("aria-pressed", tile.dataset.url === wallpaper);
   }
@@ -77,11 +77,11 @@ for (const pref of WATCHED) Services.prefs.addObserver(pref, refresh);
 
 // ---- Wallpapers ----
 
-const WALLPAPER = "aether.wallpaper"; // "" for the theme's, "silk", "astrelle-calm", "desktop", or a file: URL
+const WALLPAPER = "aether.wallpaper"; // "theme" (or "") for the theme's, "silk", "astrelle-calm", "desktop", or a file: URL
 
 function wallpaperTile(url, image, label) {
   const tile = document.createElement("button");
-  tile.className = url ? "wallpaper" : "wallpaper theme";
+  tile.className = url === "theme" ? "wallpaper theme" : "wallpaper";
   tile.dataset.url = url;
   tile.title = label || decodeURIComponent(url.split("/").pop());
   if (image) {
@@ -112,7 +112,7 @@ async function choosePicture() {
 
 // A picture outside the folder, chosen here or in another Settings tab, gets a tile.
 function wallpaperChanged() {
-  const url = Services.prefs.getStringPref(WALLPAPER, "");
+  const url = chosenWallpaper();
   if (![...$("wallpapers").querySelectorAll("[data-url]")].some(tile => tile.dataset.url === url)) buildWallpapers();
 }
 Services.prefs.addObserver(WALLPAPER, wallpaperChanged);
@@ -122,15 +122,15 @@ Services.prefs.addObserver(WALLPAPER, wallpaperChanged);
 // "Choose a picture…".
 async function buildWallpapers() {
   const tiles = [
-    wallpaperTile("", null, tr("astrelle-wallpaper-theme")),
+    wallpaperTile("theme", null, tr("astrelle-wallpaper-theme")),
     wallpaperTile("silk", SILK_WALLPAPER, tr("astrelle-wallpaper-silk")),
     wallpaperTile("astrelle-calm", CALM_WALLPAPER, tr("astrelle-wallpaper-calm")),
   ];
   const desktop = await desktopWallpaper(matchMedia("(prefers-color-scheme: dark)").matches);
   if (desktop) tiles.push(wallpaperTile("desktop", desktop, tr("astrelle-wallpaper-desktop")));
   const urls = await wallpaperFiles();
-  const chosen = Services.prefs.getStringPref(WALLPAPER, "");
-  if (chosen && chosen !== "desktop" && !urls.includes(chosen)) urls.unshift(chosen);
+  const chosen = chosenWallpaper();
+  if (chosen.startsWith("file:") && !urls.includes(chosen)) urls.unshift(chosen);
   tiles.push(...urls.map(url => wallpaperTile(url, url)));
   const choose = Object.assign(document.createElement("button"), { className: "wallpaper choose", textContent: tr("astrelle-choose-picture") });
   choose.addEventListener("click", choosePicture);

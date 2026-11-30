@@ -540,6 +540,7 @@ toolbarbutton:hover:active .toolbarbutton-badge-stack {
           #navigator-toolbox [open="true"]:not(tab), :is(#notification-popup, #identity-popup, #permission-popup, #protections-popup, #appMenu-popup, #downloadsPanel,
           #unified-extensions-panel, #widget-overflow, #customizationui-widget-panel, #editBookmarkPanel)[panelopen])) {
       #sidebar-container,
+      #sidebar-container::after,
       &[aether-urlbar-in-sidebar] :is(#navigator-toolbox, #urlbar) {
         transform: none;
         translate: none;
@@ -568,6 +569,7 @@ toolbarbutton:hover:active .toolbarbutton-badge-stack {
      * sidebar was away, it brings the sidebar out with it, not after the usual pause. */
     &:has(#sidebar-box:not([hidden])) {
       #sidebar-container,
+      #sidebar-container::after,
       &[aether-urlbar-in-sidebar] :is(#navigator-toolbox, #urlbar) {
         transform: none;
         translate: none;
@@ -1659,6 +1661,31 @@ notification-message::before {
     background: linear-gradient(var(--aether-frost), var(--aether-frost)),
                 var(--aether-wallpaper-glass) center / cover no-repeat fixed !important;
     backdrop-filter: none;
+  }
+}
+
+/* In compact mode the sidebar slides in and out beside the page, and a picture fixed to the window
+ * slides along with anything sliding, so the wallpaper in its glass moved as it came and went, and
+ * jumped back as it stopped. There the glass is a layer of its own, the window's size and lined up
+ * with it, sliding the other way the same distance at the same pace (brought out with the sidebar,
+ * above): the sidebar moves over a wallpaper that stays still, like glass. (Hovering over the page,
+ * its glass is the page's, below.) */
+:root[aether-compact][aether-vertical][aether-liquid][aether-wallpaper][aether-wallpaper-glass]:not([aether-over], [inFullscreen], [inDOMFullscreen], [privatebrowsingmode="temporary"]) #sidebar-container {
+  overflow: clip;
+
+  &::after {
+    content: "";
+    position: absolute;
+    inset-inline-start: calc(-1 * var(--aether-compact-inset));
+    top: calc(-1 * var(--aether-compact-inset));
+    width: 100vw;
+    height: 100vh;
+    z-index: -1;
+    background: linear-gradient(var(--aether-frost), var(--aether-frost)),
+                var(--aether-wallpaper-glass) center / cover no-repeat;
+    transform: translateX(calc(var(--aether-dir) * (var(--aether-sidebar-width, 250px) + var(--aether-compact-inset) + 8px)));
+    transition: var(--aether-conceal);
+    pointer-events: none;
   }
 }
 

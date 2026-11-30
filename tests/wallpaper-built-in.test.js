@@ -1,8 +1,8 @@
 // timeout: 60
-// Frosted Glass on a wallpaper: by default it's the theme's, on the window and the home page alike.
-// Astrelle Settings lists it first, chosen, then Astrelle's own two (black silk, and a calm sky),
-// with their pictures; chosen, they're on the window and the home page, whose text turns light on
-// them, dark as they are, even in light mode (as here). Whoever had Astrelle's earlier, busier sky
+// Frosted Glass on a wallpaper: by default it's Silk, Astrelle's own, on the window and the home page
+// alike. Astrelle Settings lists the theme's first, then Astrelle's own two (black silk, chosen, and a
+// calm sky), with their pictures; chosen, they're on the window and the home page, whose text turns
+// light on them, dark as they are, even in light mode (as here). The theme's, chosen, stays chosen. Whoever had Astrelle's earlier, busier sky
 // gets the calm one in a new window.
 const wait = ms => new Promise(r => setTimeout(r, ms));
 Services.prefs.setBoolPref("aether.liquidGlass", true);
@@ -21,7 +21,7 @@ const sdoc = settings.linkedBrowser.contentDocument;
 const tiles = [...sdoc.querySelectorAll("#wallpapers [data-url]")];
 const img = tiles[1]?.querySelector("img");
 for (let i = 0; i < 40 && !(img?.complete && img.naturalWidth); i++) await wait(250);
-out.tiles = tiles.slice(0, 3).map(t => `${t.dataset.url || "(default)"}:${t.querySelector("span")?.textContent}:${t.getAttribute("aria-pressed")}`);
+out.tiles = tiles.slice(0, 3).map(t => `${t.dataset.url}:${t.querySelector("span")?.textContent}:${t.getAttribute("aria-pressed")}`);
 out.thumbnailSmall = img?.naturalWidth > 0 && img.naturalWidth < 1000;
 for (const i of [1, 2]) {
   tiles[i].click();
@@ -44,9 +44,9 @@ out.earlierSky = Services.prefs.getStringPref("aether.wallpaper", "");
 win.close();
 Services.prefs.clearUserPref("aether.wallpaper");
 Services.prefs.clearUserPref("aether.liquidGlass");
-const ok = out.byDefault.join() === "theme,theme"
-  && out.tiles.join() === "(default):Your theme:true,silk:Silk:false,astrelle-calm:Calm sky (legacy):false" && out.thumbnailSmall
+const ok = out.byDefault.join() === "picture,picture"
+  && out.tiles.join() === "theme:Your theme:false,silk:Silk:true,astrelle-calm:Calm sky (legacy):false" && out.thumbnailSmall
   && out.silk.join() === "silk,silk.jpg,silk.jpg,dark,light text"
   && out["astrelle-calm"].join() === "astrelle-calm,astrelle-calm.jpg,astrelle-calm.jpg,dark,light text"
-  && out.frosted && out.back.join() === ",theme,theme" && out.earlierSky === "astrelle-calm";
+  && out.frosted && out.back.join() === "theme,theme,theme" && out.earlierSky === "astrelle-calm";
 return { ok, ...out };

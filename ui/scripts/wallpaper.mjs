@@ -6,8 +6,9 @@
 // silk, wallpapers/silk.jpg, drawn by branding-src/silk.py, or a calm sky, an aurora over hills,
 // wallpapers/astrelle-calm.jpg, drawn by branding-src/wallpaper.py), the desktop's own (asked of
 // GNOME, and again when the window comes forward), or a picture chosen in Astrelle Settings. Prefs:
-// aether.background, and aether.wallpaper ("" for the theme's, "silk", "astrelle-calm", "desktop",
-// or a file: URL). The look is in aether.css (:root[aether-wallpaper]).
+// aether.background, and aether.wallpaper ("theme", or "" as it was, for the theme's, "silk", the
+// default, "astrelle-calm", "desktop", or a file: URL). The look is in aether.css
+// (:root[aether-wallpaper]).
 
 const { Subprocess } = ChromeUtils.importESModule("resource://gre/modules/Subprocess.sys.mjs");
 import { thumbnail, wallpaperFiles } from "./thumbnails.mjs";
@@ -16,6 +17,8 @@ const BACKGROUND = "aether.background";
 const WALLPAPER = "aether.wallpaper";
 const PREFS = [BACKGROUND, WALLPAPER, "aether.liquidGlass"];
 export const SILK_WALLPAPER = "chrome://aether/content/wallpapers/silk.jpg";
+// The wallpaper chosen, Silk unless another is.
+export const chosenWallpaper = () => Services.prefs.getStringPref(WALLPAPER, "silk");
 export const CALM_WALLPAPER = "chrome://aether/content/wallpapers/astrelle-calm.jpg";
 
 // GNOME's wallpaper for the light or dark look, as a file: URL, asked of GNOME's own `gsettings`
@@ -39,11 +42,11 @@ export async function desktopWallpaper(dark) {
 
 // "theme", or a picture's URL. The desktop's, when there's none a page can show, is the theme's.
 export async function wallpaperURL(win) {
-  const chosen = Services.prefs.getStringPref(WALLPAPER, "");
+  const chosen = chosenWallpaper();
   if (chosen === "desktop") return (await desktopWallpaper(win.matchMedia("(prefers-color-scheme: dark)").matches)) || "theme";
   if (chosen === "silk") return SILK_WALLPAPER;
   if (chosen === "astrelle-calm") return CALM_WALLPAPER;
-  return chosen && chosen !== "theme" ? chosen : "theme"; // ("theme" was the theme's, briefly)
+  return chosen && chosen !== "theme" ? chosen : "theme";
 }
 
 // A little after Astrelle starts, while nothing else is going on, make the wallpaper thumbnails
@@ -100,7 +103,7 @@ async function showable(win, url) {
 export function init(win) {
   // Astrelle's busier sky (with its earlier icons' eclipse, galaxy and comets) is gone: whoever had
   // it has the calm one.
-  if (Services.prefs.getStringPref(WALLPAPER, "") === "astrelle") Services.prefs.setStringPref(WALLPAPER, "astrelle-calm");
+  if (chosenWallpaper() === "astrelle") Services.prefs.setStringPref(WALLPAPER, "astrelle-calm");
   makeThumbnails(win);
   const root = win.document.documentElement;
   const dark = win.matchMedia("(prefers-color-scheme: dark)");
