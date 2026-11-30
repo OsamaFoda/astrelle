@@ -116,10 +116,10 @@ export function init(win) {
     appear(Boolean(tab));
   }
 
-  // Coming, the card grows from nothing on Astrelle's spring, rising and fading in, so the tabs above
-  // make room for it smoothly rather than jump. Going, it slides out to the sidebar's edge (the left,
-  // or the right in right-to-left languages), as the sidebar itself does in compact mode, and then
-  // the room it took closes up.
+  // Coming, room opens for the card, so the tabs above move aside smoothly rather than jump, and it
+  // slides in from the sidebar's edge (the left, or the right in right-to-left languages) on
+  // Astrelle's spring. Going, it slides back out to that edge, as the sidebar itself does in compact
+  // mode, and then the room it took closes up.
   let moving = null;
   function appear(on) {
     if (on === !card.hidden && !moving?.leaving) return;
@@ -135,7 +135,11 @@ export function init(win) {
     // Out with plain glides: a spring's overshoot would show the card again as it goes.
     const edge = `${(resting.direction === "rtl" ? 1 : -1) * (card.getBoundingClientRect().width + 16)}px 0`;
     moving = on
-      ? card.animate([none, full], { duration, easing: SPRING })
+      ? card.animate([
+        { ...none, translate: edge, scale: "1", easing: "cubic-bezier(0.3, 0, 0.2, 1)" },
+        { ...full, translate: edge, opacity: 0, offset: 0.35, easing: SPRING },
+        full,
+      ], { duration: duration * 1.4 })
       : card.animate([
         { ...full, easing: "cubic-bezier(0.4, 0, 0.9, 0.6)" },
         { ...full, translate: edge, opacity: 0, offset: 0.6, easing: "cubic-bezier(0.3, 0, 0.2, 1)" },

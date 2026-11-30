@@ -67,6 +67,17 @@ await wait(3000);
 gBrowser.selectedTab = other;
 await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
 out.animatesIn = card.getAnimations().length > 0;
+// Coming, it slides in from the sidebar's edge (the left here): partway, it's left of where it lands.
+const coming = card.getAnimations()[0];
+if (coming) {
+  coming.pause();
+  const length = coming.effect.getComputedTiming().duration;
+  coming.currentTime = length;
+  const lands = card.getBoundingClientRect().left;
+  coming.currentTime = length * 0.5;
+  out.slidesIn = Math.round(card.getBoundingClientRect().left - lands);
+  coming.play();
+}
 await wait(900);
 out.plainShown = !card.hidden && q(".aether-media-title").textContent === "Plain page";
 out.plainButtons = !q(".aether-media-previous").hidden && !q(".aether-media-next").hidden && !q(".aether-media-next").disabled;
@@ -94,5 +105,5 @@ out.slidesLeft = Math.round(card.getBoundingClientRect().left - restingLeft);
 going?.play();
 const ok = out.soundPlaying && out.shown && out.clearOfWorkspaces && out.title === "Test Song" && out.artist === "Test Artist" && out.prev && out.next && out.playing && out.progress
   && out.pausedByCard && out.playingAgain && out.nextReachedPage === "next pressed" && out.muted && out.wentToTab && out.backWhenAway && out.closed
-  && out.animatesIn && out.plainShown && out.plainButtons && out.lineIsSlider && out.clickedMiddle === "at 30" && out.homeKey === "at 0" && out.skippedToEnd === "at 60" && out.animatesOut && out.slidesLeft < -40;
+  && out.animatesIn && out.plainShown && out.plainButtons && out.lineIsSlider && out.clickedMiddle === "at 30" && out.homeKey === "at 0" && out.skippedToEnd === "at 60" && out.animatesOut && out.slidesLeft < -40 && out.slidesIn < -20;
 return { ok, ...out };
