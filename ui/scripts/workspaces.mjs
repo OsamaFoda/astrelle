@@ -9,7 +9,7 @@ const { CustomizableUI } = ChromeUtils.importESModule("moz-src:///browser/compon
 const { SessionStore } = ChromeUtils.importESModule("resource:///modules/sessionstore/SessionStore.sys.mjs");
 import { tr } from "./l10n.mjs";
 import { COMMANDS, shortcutsOf } from "./commands.mjs";
-import { SPRING } from "./tab-lens.mjs";
+import { SPRING, SWELL } from "./tab-lens.mjs";
 
 const LIST = "aether.workspaces"; // [{ id, name }], shared by all windows
 // Where each deleted workspace's tabs went, { deletedId: heirId }, so every window sends them to
@@ -270,13 +270,16 @@ export function init(win) {
         item.scrollLeft = left - (item.clientWidth - shown.offsetWidth) / 2;
       }
     }
-    if (from && shown && shown.dataset.ws !== from.id) slideGlass(item, from.box, shown);
+    if (from && shown && shown.dataset.ws !== from.id) slideGlass(item, from.box, shown, buttons.find(button => button.dataset.ws === from.id));
   }
 
   // As the tabs' highlight does (scripts/tab-lens.mjs, the same setting): the glass slides from
-  // the workspace you left to the one you're in, stretching a little on the way, and settles. A
+  // the workspace you left to the one you're in and settles. Between names of much the same length
+  // it stretches a little along the way it travels (sideways, or down to another row); between a
+  // short one and a long one, the change of length is the stretch, in step with the slide, so both
+  // its ends move steadily one way. The names' colours change as it goes, not before it leaves. A
   // stand-in makes the trip, as the buttons are new each time; the button's own glass waits.
-  function slideGlass(item, start, to) {
+  function slideGlass(item, start, to, left) {
     if (!Services.prefs.getBoolPref("aether.tabLens", true) || win.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     if (!start.width) return;
     const end = to.getBoundingClientRect();
@@ -290,17 +293,35 @@ export function init(win) {
     lens.className = "aether-ws-lens";
     Object.assign(lens.style, { left: `${end.left - box.left + item.scrollLeft}px`, top: `${end.top - box.top}px`, width: `${end.width}px`, height: `${end.height}px` });
     item.append(lens);
+    // The button's own glass hands over to the stand-in at once, both ways: fading, it would show
+    // a second, faint glass where the trip ends as it starts, and dip as it ends.
+    const handOver = () => to.getAnimations().forEach(a => a.transitionProperty && a.finish());
     to.setAttribute("aether-lens-moving", "");
-    const stretch = Math.min(1 + distance / 600, 1.15);
+    handOver();
+    const stretch = Math.min(1 + distance / 1200, 1.15);
+    const [midX, midY] = Math.abs(dy) > Math.abs(dx) ? [1 / Math.sqrt(stretch), stretch] : [stretch, 1 / Math.sqrt(stretch)];
     const duration = Math.min(380 + distance * 0.35, 620);
     const slide = lens.animate([{ translate: `${dx}px ${dy}px`, offset: 0 }], { duration, easing: SPRING });
-    lens.animate([
-      { scale: `${start.width / end.width} 1`, easing: "cubic-bezier(0.45, 0, 0.55, 1)" },
-      { scale: `${stretch} ${1 / Math.sqrt(stretch)}`, offset: 0.4, easing: "cubic-bezier(0.45, 0, 0.55, 1)" },
-    ], { duration: duration * 0.9 });
+    const [sx, sy] = [start.width / end.width, start.height / end.height];
+    if (Math.abs(sx - 1) > 0.25 || Math.abs(sy - 1) > 0.25) {
+      lens.animate([{ scale: `${sx} ${sy}`, offset: 0 }], { duration, easing: SPRING });
+    } else {
+      lens.animate([
+        { scale: `${sx} ${sy}`, easing: SWELL },
+        { scale: `${midX} ${midY}`, offset: 0.4, easing: SWELL },
+      ], { duration: duration * 0.9 });
+    }
+    // The name the glass arrives at takes the theme's colour as it gets there; the one it left
+    // lets it go as it leaves.
+    if (left) {
+      const [on, off] = [win.getComputedStyle(to).color, win.getComputedStyle(left).color];
+      to.animate([{ color: off, offset: 0 }], { duration: duration * 0.6, easing: "ease-in-out" });
+      left.animate([{ color: on, offset: 0 }], { duration: duration * 0.4, easing: "ease-out" });
+    }
     slide.finished.catch(() => {}).finally(() => {
       lens.remove();
       to.removeAttribute("aether-lens-moving");
+      handOver();
     });
   }
 

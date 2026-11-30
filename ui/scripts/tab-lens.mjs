@@ -14,7 +14,7 @@ export const SPRING = `linear(${Array.from({ length: 41 }, (_, i) => {
   const x = 1 - Math.exp(-damping * stiffness * t) * (Math.cos(wobble * t) + (damping * stiffness / wobble) * Math.sin(wobble * t));
   return i === 40 ? 1 : x.toFixed(4);
 }).join(", ")})`;
-const SWELL = "cubic-bezier(0.45, 0, 0.55, 1)";
+export const SWELL = "cubic-bezier(0.45, 0, 0.55, 1)";
 
 export function init(win) {
   const reducedMotion = win.matchMedia("(prefers-reduced-motion: reduce)");
