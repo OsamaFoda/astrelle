@@ -1,4 +1,4 @@
-<p align="center"><img src="branding/default128.png" width="96" alt=""></p>
+<p align="center"><img src="ui/icons/star.png" width="112" alt=""></p>
 
 <h1 align="center">Astrelle</h1>
 

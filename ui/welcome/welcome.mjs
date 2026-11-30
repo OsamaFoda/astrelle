@@ -6,7 +6,7 @@
 // choices in scripts/choices.mjs.
 
 import { follow } from "../scripts/palette.mjs";
-import { iconURL } from "../scripts/app-icon.mjs";
+import { starURL } from "../scripts/app-icon.mjs";
 import { CHOICES, setProtection, setSip, saveSipBudget, saveSipUsedSoFar, saveSipYoutube } from "../scripts/choices.mjs";
 import { tr } from "../scripts/l10n.mjs";
 
@@ -110,7 +110,7 @@ function refresh() {
   preview.toggleAttribute("compact", compact);
   preview.toggleAttribute("liquid", liquid);
   $("theme-badge").dataset.theme = CHOICES.theme.get();
-  const icon = iconURL();
+  const icon = starURL();
   document.querySelector('link[rel="icon"]').href = icon;
   for (const img of document.querySelectorAll(".orb")) {
     if (img.src === icon) continue;

@@ -7,7 +7,7 @@ const { PlacesUtils } = ChromeUtils.importESModule("resource://gre/modules/Place
 const { PrivateBrowsingUtils } = ChromeUtils.importESModule("resource://gre/modules/PrivateBrowsingUtils.sys.mjs");
 const { BrowserUtils } = ChromeUtils.importESModule("resource://gre/modules/BrowserUtils.sys.mjs");
 import { follow } from "../scripts/palette.mjs";
-import { iconURL } from "../scripts/app-icon.mjs";
+import { starURL } from "../scripts/app-icon.mjs";
 import { wallpaperURL } from "../scripts/wallpaper.mjs";
 import { followSipSettings, openSip, readSipSummary } from "../scripts/choices.mjs";
 import { SIP_ID } from "../scripts/sip.mjs";
@@ -19,7 +19,7 @@ const SHORTCUTS = 8;
 
 const $ = id => document.getElementById(id);
 
-document.querySelector('link[rel="icon"]').href = iconURL();
+document.querySelector('link[rel="icon"]').href = starURL();
 const chromeWindow = () => window.browsingContext.topChromeWindow;
 
 function readList(pref) {

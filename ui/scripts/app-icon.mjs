@@ -1,6 +1,7 @@
-// Astrelle's icon: a glass star on a black tile (icons/astrelle.svg, built by branding-src/icon.py),
-// the same everywhere: the window and About (builds carry it, from branding/), the pages, the
-// launcher, the Flatpak. The desktop takes the icon from Astrelle's
+// Astrelle's star, everywhere: alone (icons/star.png) on its pages, their tabs, the address bar and
+// About, and on a black rounded square as the app icon (icons/astrelle.svg), which needs something
+// behind it: the window (builds carry it, from branding/), the launcher, the Flatpak. Both built by
+// branding-src/icon.py. The desktop takes the icon from Astrelle's
 // launcher (aether.desktop in ~/.local/share/applications), so this keeps a copy of the icon beside
 // it and points the launcher at the copy: a launcher that showed an icon chosen before (there were
 // several, once) shows this one. In the Flatpak, the icon is its package's (from branding/ too).
@@ -8,9 +9,14 @@
 const { AppConstants } = ChromeUtils.importESModule("resource://gre/modules/AppConstants.sys.mjs");
 
 export const ICON_URL = "chrome://aether/content/icons/astrelle.svg";
+export const STAR_URL = "chrome://aether/content/icons/star.png";
 
 export function iconURL() {
   return ICON_URL;
+}
+
+export function starURL() {
+  return STAR_URL;
 }
 
 export function inFlatpak() {

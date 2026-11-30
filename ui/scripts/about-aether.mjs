@@ -2,7 +2,7 @@
 // it: "Astrelle Settings" in the ≡ menu, "Astrelle" at the top of Firefox's own Settings, and
 // "Astrelle Settings…" in the sidebar and toolbar right-click menus.
 
-import { iconURL } from "./app-icon.mjs";
+import { starURL } from "./app-icon.mjs";
 import { tr } from "./l10n.mjs";
 
 const PAGE = "chrome://aether/content/settings/settings.html";
@@ -83,7 +83,7 @@ export function init(win) {
     if (!nav || page.getElementById("category-aether")) return;
     const button = page.createElement("moz-page-nav-button");
     button.id = "category-aether";
-    button.setAttribute("iconsrc", iconURL());
+    button.setAttribute("iconsrc", starURL());
     button.textContent = "Astrelle";
     button.addEventListener("click", clicked => {
       clicked.stopImmediatePropagation();

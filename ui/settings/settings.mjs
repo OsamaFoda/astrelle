@@ -6,7 +6,7 @@ const { AddonManager } = ChromeUtils.importESModule("resource://gre/modules/Addo
 const { FileUtils } = ChromeUtils.importESModule("resource://gre/modules/FileUtils.sys.mjs");
 import { UBLOCK } from "../scripts/veil.mjs";
 import { follow } from "../scripts/palette.mjs";
-import { iconURL } from "../scripts/app-icon.mjs";
+import { starURL } from "../scripts/app-icon.mjs";
 import { ASTRELLE_WALLPAPER, CALM_WALLPAPER, desktopWallpaper } from "../scripts/wallpaper.mjs";
 import { thumbnail, wallpaperFiles, wallpaperFolder } from "../scripts/thumbnails.mjs";
 import { CHOICES, protectionState, setProtection, sipState, setSip, readSipBudget, saveSipBudget, followSipSettings, readSipSummary, readSipYoutube, saveSipYoutube, saveSipUsedSoFar, openSip, showSipButton } from "../scripts/choices.mjs";
@@ -46,7 +46,7 @@ function refresh() {
   for (const tile of $("wallpapers").querySelectorAll("[data-url]")) {
     tile.setAttribute("aria-pressed", tile.dataset.url === wallpaper);
   }
-  const icon = iconURL();
+  const icon = starURL();
   $("logo").src = icon;
   document.querySelector('link[rel="icon"]').href = icon;
 }
