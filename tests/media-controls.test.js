@@ -54,7 +54,7 @@ q(".aether-media-title").click(); await wait(800);
 out.wentToTab = gBrowser.selectedTab === song && card.hidden;
 gBrowser.selectedTab = other; await wait(800);
 out.backWhenAway = !card.hidden;
-q(".aether-media-close").click(); await wait(300);
+q(".aether-media-close").click(); await wait(500); // it slides out first
 out.closed = card.hidden;
 // A site without previous/next of its own: back to the start, and on to the end.
 await IOUtils.writeUTF8(PathUtils.join(dir, "plain.html"), `<!doctype html><title>Plain page</title><audio id=a src="tone.wav" autoplay></audio><script>
@@ -84,9 +84,15 @@ await wait(800);
 out.homeKey = plain.linkedBrowser.contentTitle;
 q(".aether-media-next").click(); await wait(800);
 out.skippedToEnd = plain.linkedBrowser.contentTitle;
+const restingLeft = card.getBoundingClientRect().left;
 gBrowser.selectedTab = plain; await wait(200);
 out.animatesOut = card.getAnimations().length > 0;
+// Going, it slides out to the sidebar's edge (the left here): frozen partway, it's well left of where it was.
+const going = card.getAnimations()[0];
+if (going) { going.pause(); going.currentTime = going.effect.getComputedTiming().duration * 0.45; }
+out.slidesLeft = Math.round(card.getBoundingClientRect().left - restingLeft);
+going?.play();
 const ok = out.soundPlaying && out.shown && out.clearOfWorkspaces && out.title === "Test Song" && out.artist === "Test Artist" && out.prev && out.next && out.playing && out.progress
   && out.pausedByCard && out.playingAgain && out.nextReachedPage === "next pressed" && out.muted && out.wentToTab && out.backWhenAway && out.closed
-  && out.animatesIn && out.plainShown && out.plainButtons && out.lineIsSlider && out.clickedMiddle === "at 30" && out.homeKey === "at 0" && out.skippedToEnd === "at 60" && out.animatesOut;
+  && out.animatesIn && out.plainShown && out.plainButtons && out.lineIsSlider && out.clickedMiddle === "at 30" && out.homeKey === "at 0" && out.skippedToEnd === "at 60" && out.animatesOut && out.slidesLeft < -40;
 return { ok, ...out };
