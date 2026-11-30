@@ -168,3 +168,4 @@ astrelle-command-clear-history = امسح التأريخ الحديث
     .keywords = حذف الكعكات الذاكرة المؤقتة السجل
 astrelle-command-advanced-settings = إعدادات متقدمة
     .keywords = فايرفوكس firefox تفضيلات خيارات
+astrelle-media-position = موضع التشغيل (انقر أو اسحب لتغييره)

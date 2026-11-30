@@ -166,3 +166,4 @@ astrelle-command-clear-history = 最近の履歴を消去
     .keywords = 削除 Cookie キャッシュ
 astrelle-command-advanced-settings = 詳細設定
     .keywords = Firefox 設定 オプション
+astrelle-media-position = 再生位置（クリックまたはドラッグで移動）

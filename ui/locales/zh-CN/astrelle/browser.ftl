@@ -166,3 +166,4 @@ astrelle-command-clear-history = 清除最近的历史记录
     .keywords = 删除 Cookie 缓存
 astrelle-command-advanced-settings = 高级设置
     .keywords = Firefox 首选项 选项
+astrelle-media-position = 播放位置（点击或拖动以调整）

@@ -167,3 +167,4 @@ astrelle-command-clear-history = Borrar historial reciente
     .keywords = eliminar cookies caché
 astrelle-command-advanced-settings = Ajustes avanzados
     .keywords = Firefox preferencias opciones
+astrelle-media-position = Posición (haz clic o arrastra para cambiarla)

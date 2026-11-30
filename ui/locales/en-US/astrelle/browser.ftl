@@ -168,3 +168,4 @@ astrelle-command-clear-history = Clear recent history
     .keywords = delete cookies cache
 astrelle-command-advanced-settings = Advanced settings
     .keywords = firefox preferences options
+astrelle-media-position = Where it is (click or drag to move it)

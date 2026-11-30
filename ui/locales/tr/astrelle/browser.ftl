@@ -166,3 +166,4 @@ astrelle-command-clear-history = Yakın geçmişi temizle
     .keywords = sil çerezler önbellek
 astrelle-command-advanced-settings = Gelişmiş ayarlar
     .keywords = Firefox tercihler seçenekler
+astrelle-media-position = Konum (değiştirmek için tıklayın veya sürükleyin)

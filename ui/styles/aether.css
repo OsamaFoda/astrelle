@@ -1193,6 +1193,26 @@ notification-message::before {
   font-weight: 600;
 }
 
+/* The glass sliding to the workspace you're in (scripts/workspaces.mjs), under its name. */
+#aether-workspaces {
+  position: relative;
+  isolation: isolate; /* the sliding glass stays behind the names, in front of the toolbar */
+}
+
+.aether-ws-lens {
+  position: absolute;
+  z-index: -1;
+  border-radius: 8px;
+  background: var(--aether-sheen), var(--aether-glass);
+  box-shadow: var(--aether-rim), var(--aether-shadow);
+  pointer-events: none;
+}
+
+.aether-ws[active][aether-lens-moving] {
+  background: transparent;
+  box-shadow: none;
+}
+
 .aether-ws-add {
   opacity: 0.7;
   font-size: 15px;
@@ -1789,8 +1809,49 @@ split-view-footer[aether-own-page] {
   position: absolute;
   inset: auto 10px 4px;
   height: 2px;
-  border-radius: 1px;
+  border-radius: 2px;
   background: color-mix(in srgb, currentColor 15%, transparent);
+  cursor: pointer;
+  transition: height var(--aether-quick, 160ms) ease;
+}
+
+/* A taller strip to aim at than the line itself. */
+.aether-media-track::before {
+  content: "";
+  position: absolute;
+  inset: -7px 0 -4px;
+}
+
+.aether-media-track:is(:hover, :focus-visible, [dragging]) {
+  height: 4px;
+}
+
+.aether-media-track:focus-visible {
+  outline: 2px solid var(--aether-accent);
+  outline-offset: 3px;
+}
+
+/* A dot at the end of the line while you aim at it or drag it. */
+.aether-media-bar {
+  position: relative;
+}
+
+.aether-media-bar::after {
+  content: "";
+  position: absolute;
+  inset-inline-end: -5px;
+  top: 50%;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--aether-accent);
+  translate: 0 -50%;
+  scale: 0;
+  transition: scale var(--aether-quick, 160ms) ease;
+}
+
+.aether-media-track:is(:hover, :focus-visible, [dragging]) .aether-media-bar::after {
+  scale: 1;
 }
 
 .aether-media-track[hidden] {

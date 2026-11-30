@@ -70,11 +70,23 @@ out.animatesIn = card.getAnimations().length > 0;
 await wait(900);
 out.plainShown = !card.hidden && q(".aether-media-title").textContent === "Plain page";
 out.plainButtons = !q(".aether-media-previous").hidden && !q(".aether-media-next").hidden && !q(".aether-media-next").disabled;
+// The line seeks: a click halfway goes to the middle; Home, to the start.
+const line = q(".aether-media-track"), lineBox = line.getBoundingClientRect();
+const at = x => ({ clientX: x, clientY: lineBox.top + 1, button: 0, pointerId: 1, bubbles: true });
+out.lineIsSlider = line.getAttribute("role") === "slider" && Number(line.getAttribute("aria-valuemax")) === 60;
+line.dispatchEvent(new PointerEvent("pointerdown", at(lineBox.left + lineBox.width / 2)));
+line.dispatchEvent(new PointerEvent("pointerup", at(lineBox.left + lineBox.width / 2)));
+await wait(800);
+out.clickedMiddle = plain.linkedBrowser.contentTitle;
+line.focus();
+line.dispatchEvent(new KeyboardEvent("keydown", { key: "Home", bubbles: true }));
+await wait(800);
+out.homeKey = plain.linkedBrowser.contentTitle;
 q(".aether-media-next").click(); await wait(800);
 out.skippedToEnd = plain.linkedBrowser.contentTitle;
 gBrowser.selectedTab = plain; await wait(200);
 out.animatesOut = card.getAnimations().length > 0;
 const ok = out.soundPlaying && out.shown && out.clearOfWorkspaces && out.title === "Test Song" && out.artist === "Test Artist" && out.prev && out.next && out.playing && out.progress
   && out.pausedByCard && out.playingAgain && out.nextReachedPage === "next pressed" && out.muted && out.wentToTab && out.backWhenAway && out.closed
-  && out.animatesIn && out.plainShown && out.plainButtons && out.skippedToEnd === "at 60" && out.animatesOut;
+  && out.animatesIn && out.plainShown && out.plainButtons && out.lineIsSlider && out.clickedMiddle === "at 30" && out.homeKey === "at 0" && out.skippedToEnd === "at 60" && out.animatesOut;
 return { ok, ...out };

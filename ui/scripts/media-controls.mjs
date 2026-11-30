@@ -44,6 +44,8 @@ export function init(win) {
   const mute = html("button", "aether-media-button aether-media-mute", controls);
   const track = html("div", "aether-media-track", card);
   const bar = html("div", "aether-media-bar", track);
+  track.setAttribute("role", "slider");
+  track.tabIndex = 0;
   main.append(card);
 
   for (const [button, id] of [[close, "astrelle-media-close"], [previous, "astrelle-media-previous"], [next, "astrelle-media-next"]]) {
@@ -197,8 +199,13 @@ export function init(win) {
     }
     track.hidden = false;
     const rate = position.playbackRate || 1;
-    const elapsed = position.playing ? ((win.performance.now() - position.at) / 1000) * rate : 0;
-    const now = Math.min(position.position + elapsed, position.duration);
+    const now = currentTime(position);
+    track.setAttribute("aria-label", tr("astrelle-media-position"));
+    track.setAttribute("aria-valuemin", 0);
+    track.setAttribute("aria-valuemax", Math.round(position.duration));
+    track.setAttribute("aria-valuenow", Math.round(now));
+    track.setAttribute("aria-valuetext", `${clock(now)} / ${clock(position.duration)}`);
+    if (dragging) return; // the line follows the pointer meanwhile
     bar.style.transition = "none";
     bar.style.width = `${(now / position.duration) * 100}%`;
     if (!playing) return;
@@ -206,6 +213,67 @@ export function init(win) {
     bar.style.transition = `width ${(position.duration - now) / rate}s linear`;
     bar.style.width = "100%";
   }
+
+  // Where it is now, in seconds: the last position it gave, and the time it has played since.
+  function currentTime(position) {
+    const elapsed = position.playing ? ((win.performance.now() - position.at) / 1000) * (position.playbackRate || 1) : 0;
+    return Math.min(position.position + elapsed, position.duration);
+  }
+  const clock = seconds => {
+    const s = Math.floor(seconds % 60), m = Math.floor(seconds / 60) % 60, h = Math.floor(seconds / 3600);
+    return (h ? `${h}:${String(m).padStart(2, "0")}` : `${m}`) + `:${String(s).padStart(2, "0")}`;
+  };
+
+  // The line is a slider too: click or drag along it to go to that point, or use the arrow keys
+  // (5 seconds), Page Up and Down (a tenth of it), Home and End. Left to right whatever the
+  // language, as a timeline is.
+  let dragging = false;
+  function seek(seconds) {
+    const position = positions.get(controller);
+    if (!position?.duration) return;
+    const to = Math.max(0, Math.min(seconds, position.duration - 0.25));
+    controller.seekTo(to);
+    // Where it went, until the page says so itself (and if it doesn't).
+    positions.set(controller, { ...position, position: to, at: win.performance.now() });
+    progress(controller.isPlaying);
+  }
+  const fraction = event => {
+    const box = track.getBoundingClientRect();
+    return Math.max(0, Math.min(1, (event.clientX - box.left) / box.width));
+  };
+  track.addEventListener("pointerdown", event => {
+    if (event.button !== 0 || !positions.get(controller)?.duration) return;
+    event.preventDefault();
+    try {
+      track.setPointerCapture(event.pointerId); // drags on past the line's ends
+    } catch {}
+    dragging = true;
+    track.toggleAttribute("dragging", true);
+    bar.style.transition = "none";
+    bar.style.width = `${fraction(event) * 100}%`;
+  });
+  track.addEventListener("pointermove", event => {
+    if (dragging) bar.style.width = `${fraction(event) * 100}%`;
+  });
+  const drop = event => {
+    if (!dragging) return;
+    dragging = false;
+    track.toggleAttribute("dragging", false);
+    if (event.type === "pointerup") seek(fraction(event) * positions.get(controller).duration);
+    else progress(controller?.isPlaying);
+  };
+  track.addEventListener("pointerup", drop);
+  track.addEventListener("pointercancel", drop);
+  track.addEventListener("keydown", event => {
+    const position = positions.get(controller);
+    if (!position?.duration) return;
+    const now = currentTime(position);
+    const to = { ArrowRight: now + 5, ArrowLeft: now - 5, ArrowUp: now + 5, ArrowDown: now - 5,
+      PageUp: now + position.duration / 10, PageDown: now - position.duration / 10, Home: 0, End: position.duration }[event.key];
+    if (to === undefined) return;
+    event.preventDefault();
+    seek(to);
+  });
 
   // (After watch()'s own listeners, which were added first: the position is current by now.)
   const onController = () => update();

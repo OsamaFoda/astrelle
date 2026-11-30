@@ -9,6 +9,7 @@ const { CustomizableUI } = ChromeUtils.importESModule("moz-src:///browser/compon
 const { SessionStore } = ChromeUtils.importESModule("resource:///modules/sessionstore/SessionStore.sys.mjs");
 import { tr } from "./l10n.mjs";
 import { COMMANDS, shortcutsOf } from "./commands.mjs";
+import { SPRING } from "./tab-lens.mjs";
 
 const LIST = "aether.workspaces"; // [{ id, name }], shared by all windows
 // Where each deleted workspace's tabs went, { deletedId: heirId }, so every window sends them to
@@ -201,12 +202,15 @@ export function init(win) {
   // switch to, so it's just "+".
   function render(item = doc.getElementById(WIDGET)) {
     if (!item) return;
+    const before = item.querySelector(".aether-ws[active]");
+    const from = before && { id: before.dataset.ws, box: before.getBoundingClientRect() };
     const current = active();
     const list = workspaces();
     const buttons = list.length < 2 ? [] : list.map(ws => {
       const button = doc.createElement("button");
       button.className = "aether-ws";
       button.textContent = ws.name;
+      button.dataset.ws = ws.id;
       button.title = tr("astrelle-workspace-button-title", { name: ws.name });
       button.toggleAttribute("active", ws.id === current);
       button.setAttribute("aria-pressed", String(ws.id === current)); // read out as the one you're in
@@ -236,11 +240,43 @@ export function init(win) {
     // Keep the workspace you're in scrolled into view (on a narrow top toolbar).
     const shown = buttons.find(button => button.hasAttribute("active"));
     if (shown && item.scrollWidth > item.clientWidth) {
-      const left = shown.offsetLeft - item.offsetLeft;
+      const left = shown.getBoundingClientRect().left - item.getBoundingClientRect().left + item.scrollLeft;
       if (left < item.scrollLeft || left + shown.offsetWidth > item.scrollLeft + item.clientWidth) {
         item.scrollLeft = left - (item.clientWidth - shown.offsetWidth) / 2;
       }
     }
+    if (from && shown && shown.dataset.ws !== from.id) slideGlass(item, from.box, shown);
+  }
+
+  // As the tabs' highlight does (scripts/tab-lens.mjs, the same setting): the glass slides from
+  // the workspace you left to the one you're in, stretching a little on the way, and settles. A
+  // stand-in makes the trip, as the buttons are new each time; the button's own glass waits.
+  function slideGlass(item, start, to) {
+    if (!Services.prefs.getBoolPref("aether.tabLens", true) || win.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (!start.width) return;
+    const end = to.getBoundingClientRect();
+    const box = item.getBoundingClientRect();
+    const dx = start.left + start.width / 2 - (end.left + end.width / 2);
+    const dy = start.top + start.height / 2 - (end.top + end.height / 2);
+    const distance = Math.hypot(dx, dy);
+    if (!end.width || distance < 1 || distance > 2000) return;
+    item.querySelector(".aether-ws-lens")?.remove();
+    const lens = doc.createElement("div");
+    lens.className = "aether-ws-lens";
+    Object.assign(lens.style, { left: `${end.left - box.left + item.scrollLeft}px`, top: `${end.top - box.top}px`, width: `${end.width}px`, height: `${end.height}px` });
+    item.append(lens);
+    to.setAttribute("aether-lens-moving", "");
+    const stretch = Math.min(1 + distance / 600, 1.15);
+    const duration = Math.min(380 + distance * 0.35, 620);
+    const slide = lens.animate([{ translate: `${dx}px ${dy}px`, offset: 0 }], { duration, easing: SPRING });
+    lens.animate([
+      { scale: `${start.width / end.width} 1`, easing: "cubic-bezier(0.45, 0, 0.55, 1)" },
+      { scale: `${stretch} ${1 / Math.sqrt(stretch)}`, offset: 0.4, easing: "cubic-bezier(0.45, 0, 0.55, 1)" },
+    ], { duration: duration * 0.9 });
+    slide.finished.catch(() => {}).finally(() => {
+      lens.remove();
+      to.removeAttribute("aether-lens-moving");
+    });
   }
 
   let menu = null;

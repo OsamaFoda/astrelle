@@ -26,4 +26,5 @@ frames = 0;
 await wait(1000);
 out.restingAgain = frames;
 for (const p of ["aether.liquidGlass", "aether.background", "aether.compactMode"]) Services.prefs.clearUserPref(p);
-return { ok: out.wallpaper && out.restingFrames === 0 && out.slidingFrames > 5 && out.restingAgain === 0, ...out };
+// Sliding draws frames (fewer on a machine busy with other test browsers: 5, once); resting, none.
+return { ok: out.wallpaper && out.restingFrames === 0 && out.slidingFrames > 2 && out.restingAgain === 0, ...out };

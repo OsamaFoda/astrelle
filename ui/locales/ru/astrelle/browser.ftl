@@ -169,3 +169,4 @@ astrelle-command-clear-history = Удалить недавнюю историю
     .keywords = очистить куки кэш журнал
 astrelle-command-advanced-settings = Расширенные настройки
     .keywords = Firefox параметры опции
+astrelle-media-position = Позиция (щёлкните или перетащите, чтобы изменить)
