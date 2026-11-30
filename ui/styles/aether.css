@@ -1285,6 +1285,92 @@ notification-message::before {
   }
 }
 
+/* ---- Tabs, tidied (both layouts unless said) ----
+ * Pinned tabs in the sidebar: glass tiles, four to a row, with bigger icons (with tabs on top
+ * they're tiles already). Rows a little shorter. A long name fades out at its end instead of being
+ * cut. The ✕ shows when you point at the tab. Indicators kept quiet: Firefox's dot for every tab
+ * whose name changed while you were elsewhere (nearly every tab loading behind you) is gone; a tab
+ * that asks for you gets a small dot in the theme's colour; a tab not loaded yet has a dimmed icon. */
+#pinned-tabs-container[orient="vertical"]::part(items-wrapper) {
+  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  grid-auto-rows: 44px !important;
+}
+
+#pinned-tabs-container[orient="vertical"] .tab-icon-image {
+  width: 18px;
+  height: 18px;
+}
+
+#tabbrowser-tabs[orient="vertical"] {
+  --tab-block-margin: 1px;
+}
+
+.tab-label-container[textoverflow] {
+  mask-image: linear-gradient(to left, transparent, #000 2.2em) !important;
+
+  &:-moz-locale-dir(rtl) {
+    mask-image: linear-gradient(to right, transparent, #000 2.2em) !important;
+  }
+}
+
+.tabbrowser-tab:not([pinned]) .tab-close-button {
+  transition: opacity var(--aether-quick, 160ms) ease;
+}
+
+.tabbrowser-tab:not(:hover, :focus-within, [pinned]) .tab-close-button {
+  opacity: 0;
+}
+
+#tabbrowser-tabs .tabbrowser-tab > .tab-stack > .tab-content[titlechanged]:not([attention]) {
+  background-image: none !important;
+}
+
+#tabbrowser-tabs .tabbrowser-tab > .tab-stack > .tab-content[attention]:not([selected]) {
+  --tab-attention-dot-color: var(--aether-accent);
+}
+
+.tabbrowser-tab[pending] .tab-icon-image {
+  opacity: 0.55;
+}
+
+/* Workspaces: the one you're in by name, the others as small dots that open into their names as
+ * you point at them (and say them when you rest on them). In the sidebar's foot and in the top
+ * toolbar alike. */
+.aether-ws:not([active], .aether-ws-add) {
+  position: relative;
+  max-width: 22px;
+  min-width: 22px;
+  padding-inline: 0;
+  overflow: hidden;
+  color: transparent;
+  white-space: nowrap;
+  transition: max-width var(--aether-spring-time, 420ms) var(--aether-spring), padding var(--aether-spring-time, 420ms) var(--aether-spring),
+              color var(--aether-quick, 160ms) ease, background-color var(--aether-quick, 160ms) ease;
+
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    margin: auto;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--aether-text);
+    opacity: 0.45;
+    transition: opacity var(--aether-quick, 160ms) ease;
+  }
+
+  &:is(:hover, :focus-visible) {
+    max-width: 140px;
+    padding-inline: 10px;
+    color: var(--aether-text);
+
+    &::before {
+      opacity: 0;
+    }
+  }
+}
+
 /* Firefox's own sidebar button: Compact Mode does its job (scripts/compact-mode.mjs). Firefox
  * puts it back on the toolbar whenever its sidebar setting comes back on, and taking it off the
  * toolbar switches the tabs to the top, so it stays there unseen. */

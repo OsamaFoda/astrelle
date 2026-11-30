@@ -28,3 +28,9 @@
     flex: none;
   }
 }
+
+/* A thin line between the workspaces above and the tools (aether.css keeps them in their groups). */
+#sidebar-tools-and-extensions-splitter {
+  border-top: 1px solid color-mix(in srgb, currentColor 14%, transparent) !important;
+}
+
