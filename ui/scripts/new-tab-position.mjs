@@ -1,25 +1,21 @@
 import { tr } from "./l10n.mjs";
-// With vertical tabs, where a new tab (Ctrl+T, the + button) goes: to the top of the list, just
-// below pinned tabs, like Zen, or to the end. The aether.newTabsAt pref ("top" or "bottom", in
-// Astrelle Settings) decides, and the "+ New Tab" button moves to the same end (styles/aether.css,
-// :root[aether-newtabs-top]). With top tabs new tabs always go at the end
-// (browser.tabs.insertAfterCurrent is off in aether.cfg). Tabs opened from links are left where
-// Firefox puts them.
+// With vertical tabs, a new tab (Ctrl+T, the + button) goes to the top of the list, just below
+// pinned tabs, like Zen, and the "+ New Tab" button sits there too (styles/aether.css,
+// :root[aether-newtabs-top]). (There was a choice of the end of the list, aether.newTabsAt; its
+// animations went wrong, so it's gone, and a profile that had it is moved to the top.) With top
+// tabs new tabs always go at the end (browser.tabs.insertAfterCurrent is off in aether.cfg). Tabs
+// opened from links are left where Firefox puts them.
 
-const PREF = "aether.newTabsAt";
 const VERTICAL_TABS = "sidebar.verticalTabs";
 
 export function init(win) {
   const { gBrowser, BrowserCommands } = win;
-  const atTop = () => Services.prefs.getBoolPref(VERTICAL_TABS, false) && Services.prefs.getStringPref(PREF, "top") === "top";
+  Services.prefs.clearUserPref("aether.newTabsAt");
+  const atTop = () => Services.prefs.getBoolPref(VERTICAL_TABS, false);
 
   const update = () => win.document.documentElement.toggleAttribute("aether-newtabs-top", atTop());
-  Services.prefs.addObserver(PREF, update);
   Services.prefs.addObserver(VERTICAL_TABS, update);
-  win.addEventListener("unload", () => {
-    Services.prefs.removeObserver(PREF, update);
-    Services.prefs.removeObserver(VERTICAL_TABS, update);
-  }, { once: true });
+  win.addEventListener("unload", () => Services.prefs.removeObserver(VERTICAL_TABS, update), { once: true });
   update();
 
   // In the sidebar, the far end of "+ New Tab" (the right, or the left in right-to-left

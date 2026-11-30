@@ -54,10 +54,6 @@ export const CHOICES = {
     get: () => Services.prefs.getIntPref("browser.startup.page", 3) === 3 ? "continue" : "fresh",
     set: value => Services.prefs.setIntPref("browser.startup.page", value === "continue" ? 3 : 1),
   },
-  newTabs: {
-    get: () => Services.prefs.getStringPref("aether.newTabsAt", "top") === "bottom" ? "bottom" : "top",
-    set: value => Services.prefs.setStringPref("aether.newTabsAt", value),
-  },
 };
 
 // "on", "off", or "missing" (not installed).

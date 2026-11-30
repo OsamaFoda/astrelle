@@ -15,7 +15,6 @@ const follow = async glass => {
 // Every frame lies between where the glass left from and where it lands (give or take the spring).
 const between = (tops, from, to) => tops.every(top => top >= Math.min(from, to) - 8 && top <= Math.max(from, to) + 8);
 Services.prefs.setBoolPref("sidebar.verticalTabs", true);
-Services.prefs.setStringPref("aether.newTabsAt", "top");
 await wait(1000);
 for (let i = 0; i < 5; i++) gBrowser.addTab(`data:text/html,<title>t${i}</title>x`, { triggeringPrincipal: system });
 await wait(1500);
