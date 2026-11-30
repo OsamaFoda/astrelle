@@ -232,6 +232,11 @@
 
     <section class="card" id="more">
       <h2 data-l10n-id="settings-more">More</h2>
+      <label class="switch">
+        <input type="checkbox" data-bool-pref="aether.updates.check" data-default="true">
+        <span class="switch-text"><b data-l10n-id="settings-check-updates">Tell me about new versions</b><small data-l10n-id="settings-check-updates-hint">Once a day Astrelle asks GitHub whether a newer Astrelle is out, and if so a bar above the page says so. Nothing about you is sent.</small></span>
+        <span class="toggle" aria-hidden="true"></span>
+      </label>
       <div class="actions">
         <button class="secondary" data-open="chrome://aether/content/welcome/welcome.html" data-l10n-id="settings-show-the-welcome-again">Show the welcome again</button>
         <button class="secondary" id="sidebar-tools" data-l10n-id="settings-sidebar-tools">Sidebar tools</button>

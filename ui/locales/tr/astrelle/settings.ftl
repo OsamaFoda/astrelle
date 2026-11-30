@@ -122,3 +122,5 @@ settings-language-search =
 settings-language-list =
     .aria-label = Diller
 settings-language-none = Eşleşen dil yok
+settings-check-updates = Yeni sürümlerden haberdar et
+settings-check-updates-hint = Astrelle günde bir kez GitHub'a daha yeni bir sürüm çıkıp çıkmadığını sorar; çıktıysa sayfanın üstündeki bir çubuk bunu söyler. Sizinle ilgili hiçbir şey gönderilmez.

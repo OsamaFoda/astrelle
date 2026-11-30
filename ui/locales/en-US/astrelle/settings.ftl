@@ -122,3 +122,5 @@ settings-language-search =
 settings-language-list =
     .aria-label = Languages
 settings-language-none = No language matches that
+settings-check-updates = Tell me about new versions
+settings-check-updates-hint = Once a day Astrelle asks GitHub whether a newer Astrelle is out, and if so a bar above the page says so. Nothing about you is sent.
