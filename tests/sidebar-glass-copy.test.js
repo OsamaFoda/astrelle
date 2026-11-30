@@ -7,7 +7,7 @@ const root = document.documentElement;
 const side = document.getElementById("sidebar-container");
 Services.prefs.setBoolPref("aether.liquidGlass", true);
 Services.prefs.setStringPref("aether.background", "wallpaper");
-Services.prefs.setStringPref("aether.wallpaper", "astrelle");
+Services.prefs.setStringPref("aether.wallpaper", "silk");
 for (let i = 0; i < 120 && !root.hasAttribute("aether-wallpaper-glass"); i++) await wait(250);
 const ready = root.hasAttribute("aether-wallpaper-glass");
 const glass = root.style.getPropertyValue("--aether-wallpaper-glass");

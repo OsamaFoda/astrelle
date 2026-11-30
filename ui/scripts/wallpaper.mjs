@@ -2,12 +2,12 @@
 // setting), or a wallpaper drawn inside Astrelle ("wallpaper", the default). Firefox can blur only
 // what shares the browser area with the glass, never what's behind the window, so over the
 // wallpaper the sidebar is real frosted glass, on any computer. The wallpaper is one made from
-// the colour theme (styles/palettes.css, --p-wallpaper, the default), one of Astrelle's own (its
-// icons as one night sky, wallpapers/astrelle.jpg, or its calm sky without the comets and the
-// galaxy, both drawn by branding-src/wallpaper.py), the desktop's own (asked of GNOME, and again
-// when the window comes forward), or a picture chosen in Astrelle Settings. Prefs:
-// aether.background, and aether.wallpaper ("" for the theme's, "astrelle", "astrelle-calm",
-// "desktop", or a file: URL). The look is in aether.css (:root[aether-wallpaper]).
+// the colour theme (styles/palettes.css, --p-wallpaper, the default), one of Astrelle's own (black
+// silk, wallpapers/silk.jpg, drawn by branding-src/silk.py, or a calm sky, an aurora over hills,
+// wallpapers/astrelle-calm.jpg, drawn by branding-src/wallpaper.py), the desktop's own (asked of
+// GNOME, and again when the window comes forward), or a picture chosen in Astrelle Settings. Prefs:
+// aether.background, and aether.wallpaper ("" for the theme's, "silk", "astrelle-calm", "desktop",
+// or a file: URL). The look is in aether.css (:root[aether-wallpaper]).
 
 const { Subprocess } = ChromeUtils.importESModule("resource://gre/modules/Subprocess.sys.mjs");
 import { thumbnail, wallpaperFiles } from "./thumbnails.mjs";
@@ -15,7 +15,7 @@ import { thumbnail, wallpaperFiles } from "./thumbnails.mjs";
 const BACKGROUND = "aether.background";
 const WALLPAPER = "aether.wallpaper";
 const PREFS = [BACKGROUND, WALLPAPER, "aether.liquidGlass"];
-export const ASTRELLE_WALLPAPER = "chrome://aether/content/wallpapers/astrelle.jpg";
+export const SILK_WALLPAPER = "chrome://aether/content/wallpapers/silk.jpg";
 export const CALM_WALLPAPER = "chrome://aether/content/wallpapers/astrelle-calm.jpg";
 
 // GNOME's wallpaper for the light or dark look, as a file: URL, asked of GNOME's own `gsettings`
@@ -41,7 +41,7 @@ export async function desktopWallpaper(dark) {
 export async function wallpaperURL(win) {
   const chosen = Services.prefs.getStringPref(WALLPAPER, "");
   if (chosen === "desktop") return (await desktopWallpaper(win.matchMedia("(prefers-color-scheme: dark)").matches)) || "theme";
-  if (chosen === "astrelle") return ASTRELLE_WALLPAPER;
+  if (chosen === "silk") return SILK_WALLPAPER;
   if (chosen === "astrelle-calm") return CALM_WALLPAPER;
   return chosen && chosen !== "theme" ? chosen : "theme"; // ("theme" was the theme's, briefly)
 }
@@ -98,6 +98,9 @@ async function showable(win, url) {
 }
 
 export function init(win) {
+  // Astrelle's busier sky (with its earlier icons' eclipse, galaxy and comets) is gone: whoever had
+  // it has the calm one.
+  if (Services.prefs.getStringPref(WALLPAPER, "") === "astrelle") Services.prefs.setStringPref(WALLPAPER, "astrelle-calm");
   makeThumbnails(win);
   const root = win.document.documentElement;
   const dark = win.matchMedia("(prefers-color-scheme: dark)");

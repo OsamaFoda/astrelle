@@ -6,9 +6,10 @@ The drawings are Astrelle's earlier icons (branding-src/icons/), the sources of 
     magick -background none -density 192 /tmp/astrelle.svg -crop 3840x2160+480+0 +repage \
         -quality 90 ui/wallpapers/astrelle.jpg
 
-(Rendered at twice its size, 4K, less PAD on each side.) It's one of the wallpapers Astrelle
-Settings offers (scripts/wallpaper.mjs). Its calm sky, wallpapers/astrelle-calm.jpg, is the same drawn
-with --without=comets,galaxy.
+(Rendered at twice its size, 4K, less PAD on each side.) Astrelle Settings offers its calm sky
+(scripts/wallpaper.mjs), wallpapers/astrelle-calm.jpg: the aurora over its hills and the stars, drawn
+with --without=comets,galaxy,eclipse (Astrelle's icon is now the glass star, so the old icons' own
+pictures are left out).
 """
 import math
 import random
@@ -107,7 +108,7 @@ def main(icons, out, without=()):
   <!-- The galaxy, far off. -->
   {"" if "galaxy" in without else f'<g transform="translate(330 215) scale(.62) translate(-256 -256)" opacity=".9">{galaxy}</g>'}
   <!-- The eclipse, the sun or moon. -->
-  <g transform="translate(1600 210) scale(.78) translate(-256 -256)">{eclipse}</g>
+  {"" if "eclipse" in without else f'<g transform="translate(1600 210) scale(.78) translate(-256 -256)">{eclipse}</g>'}
   <!-- The comets, a shower. -->
   {"" if "comets" in without else shower}
   <!-- The aurora: its curtains, stretched into waves across the sky, over its hills. -->
@@ -119,6 +120,6 @@ def main(icons, out, without=()):
 
 
 if __name__ == "__main__":
-    # e.g. --without=comets,galaxy for a quieter sky
+    # e.g. --without=comets,galaxy,eclipse for the calm sky
     without = next((a.split("=", 1)[1].split(",") for a in sys.argv[3:] if a.startswith("--without=")), ())
     main(sys.argv[1], sys.argv[2], without)

@@ -1,8 +1,9 @@
 // timeout: 60
 // Frosted Glass on a wallpaper: by default it's the theme's, on the window and the home page alike.
-// Astrelle Settings lists it first, chosen, then Astrelle's own two (its icons as one night sky, and
-// its calm sky), with their pictures; chosen, they're on the window and the home page, whose text
-// turns light on their dark sky even in light mode (as here).
+// Astrelle Settings lists it first, chosen, then Astrelle's own two (black silk, and a calm sky),
+// with their pictures; chosen, they're on the window and the home page, whose text turns light on
+// them, dark as they are, even in light mode (as here). Whoever had Astrelle's earlier, busier sky
+// gets the calm one in a new window.
 const wait = ms => new Promise(r => setTimeout(r, ms));
 Services.prefs.setBoolPref("aether.liquidGlass", true);
 Services.prefs.clearUserPref("aether.wallpaper");
@@ -35,11 +36,17 @@ out.frosted = /^url\("file:.*\.jpg"\)$/.test(root.style.getPropertyValue("--aeth
 tiles[0].click();
 await wait(800);
 out.back = [Services.prefs.getStringPref("aether.wallpaper", "(cleared)"), root.getAttribute("aether-wallpaper"), page().getAttribute("aether-wallpaper")];
+Services.prefs.setStringPref("aether.wallpaper", "astrelle");
+const win = OpenBrowserWindow();
+await new Promise(r => win.addEventListener("load", r, { once: true }));
+await wait(1500);
+out.earlierSky = Services.prefs.getStringPref("aether.wallpaper", "");
+win.close();
 Services.prefs.clearUserPref("aether.wallpaper");
 Services.prefs.clearUserPref("aether.liquidGlass");
 const ok = out.byDefault.join() === "theme,theme"
-  && out.tiles.join() === "(default):Your theme:true,astrelle:Astrelle:false,astrelle-calm:Calm sky:false" && out.thumbnailSmall
-  && out.astrelle.join() === "astrelle,astrelle.jpg,astrelle.jpg,dark,light text"
+  && out.tiles.join() === "(default):Your theme:true,silk:Silk:false,astrelle-calm:Calm sky (legacy):false" && out.thumbnailSmall
+  && out.silk.join() === "silk,silk.jpg,silk.jpg,dark,light text"
   && out["astrelle-calm"].join() === "astrelle-calm,astrelle-calm.jpg,astrelle-calm.jpg,dark,light text"
-  && out.frosted && out.back.join() === ",theme,theme";
+  && out.frosted && out.back.join() === ",theme,theme" && out.earlierSky === "astrelle-calm";
 return { ok, ...out };

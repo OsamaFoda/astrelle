@@ -7,7 +7,7 @@ const { FileUtils } = ChromeUtils.importESModule("resource://gre/modules/FileUti
 import { UBLOCK } from "../scripts/veil.mjs";
 import { follow } from "../scripts/palette.mjs";
 import { starURL } from "../scripts/app-icon.mjs";
-import { ASTRELLE_WALLPAPER, CALM_WALLPAPER, desktopWallpaper } from "../scripts/wallpaper.mjs";
+import { CALM_WALLPAPER, desktopWallpaper, SILK_WALLPAPER } from "../scripts/wallpaper.mjs";
 import { thumbnail, wallpaperFiles, wallpaperFolder } from "../scripts/thumbnails.mjs";
 import { CHOICES, protectionState, setProtection, sipState, setSip, readSipBudget, saveSipBudget, followSipSettings, readSipSummary, readSipYoutube, saveSipYoutube, saveSipUsedSoFar, openSip, showSipButton } from "../scripts/choices.mjs";
 import { tr } from "../scripts/l10n.mjs";
@@ -77,7 +77,7 @@ for (const pref of WATCHED) Services.prefs.addObserver(pref, refresh);
 
 // ---- Wallpapers ----
 
-const WALLPAPER = "aether.wallpaper"; // "" for the theme's, "astrelle", "astrelle-calm", "desktop", or a file: URL
+const WALLPAPER = "aether.wallpaper"; // "" for the theme's, "silk", "astrelle-calm", "desktop", or a file: URL
 
 function wallpaperTile(url, image, label) {
   const tile = document.createElement("button");
@@ -123,7 +123,7 @@ Services.prefs.addObserver(WALLPAPER, wallpaperChanged);
 async function buildWallpapers() {
   const tiles = [
     wallpaperTile("", null, tr("astrelle-wallpaper-theme")),
-    wallpaperTile("astrelle", ASTRELLE_WALLPAPER, tr("astrelle-wallpaper-astrelle")),
+    wallpaperTile("silk", SILK_WALLPAPER, tr("astrelle-wallpaper-silk")),
     wallpaperTile("astrelle-calm", CALM_WALLPAPER, tr("astrelle-wallpaper-calm")),
   ];
   const desktop = await desktopWallpaper(matchMedia("(prefers-color-scheme: dark)").matches);
