@@ -22,17 +22,29 @@ function dataHome() {
     PathUtils.join(Services.dirsvc.get("Home", Ci.nsIFile).path, ".local", "share");
 }
 
-async function updateLauncher() {
+// The copy is named after what's in it (astrelle-<hash>.svg): the desktop remembers an icon by its
+// file name, so a new icon under the old name kept showing the old one until the next login.
+// Older copies, and the icons once offered to choose from, are removed.
+export async function updateLauncher() {
   const launcher = PathUtils.join(dataHome(), "applications", "aether.desktop");
   if (!(await IOUtils.exists(launcher))) return;
   const source = Cc["@mozilla.org/chrome/chrome-registry;1"].getService(Ci.nsIChromeRegistry)
     .convertChromeURL(Services.io.newURI(ICON_URL)).QueryInterface(Ci.nsIFileURL).file.path;
-  const copy = PathUtils.join(dataHome(), "aether", "icons", "astrelle.svg");
-  await IOUtils.makeDirectory(PathUtils.parent(copy));
-  await IOUtils.copy(source, copy);
+  const bytes = await IOUtils.read(source);
+  const hash = Cc["@mozilla.org/security/hash;1"].createInstance(Ci.nsICryptoHash);
+  hash.init(Ci.nsICryptoHash.SHA256);
+  hash.update(bytes, bytes.length);
+  const name = `astrelle-${[...hash.finish(false)].slice(0, 6).map(c => c.charCodeAt(0).toString(16).padStart(2, "0")).join("")}.svg`;
+  const folder = PathUtils.join(dataHome(), "aether", "icons");
+  const copy = PathUtils.join(folder, name);
+  await IOUtils.makeDirectory(folder);
+  if (!(await IOUtils.exists(copy))) await IOUtils.write(copy, bytes);
   const text = await IOUtils.readUTF8(launcher);
   const updated = text.replace(/^Icon=.*$/m, `Icon=${copy}`);
   if (updated !== text) await IOUtils.writeUTF8(launcher, updated);
+  for (const file of await IOUtils.getChildren(folder)) {
+    if (file !== copy && file.endsWith(".svg")) await IOUtils.remove(file);
+  }
 }
 
 let started = false;

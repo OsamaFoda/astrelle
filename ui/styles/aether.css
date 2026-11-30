@@ -386,9 +386,18 @@ toolbarbutton:hover:active .toolbarbutton-badge-stack {
     padding-bottom: var(--aether-toolbox-bottom, 0px) !important;
   }
 
-  /* The tabs end above the workspaces' row. */
+  /* The tabs end above the workspaces' row; with the media card under them (it follows the tab
+     list), the card does instead. */
   #vertical-tabs {
     padding-bottom: var(--aether-ws-height, 0px) !important;
+  }
+
+  sidebar-main:has(> .aether-media:not([hidden])) > #vertical-tabs {
+    padding-bottom: 0 !important;
+  }
+
+  sidebar-main > .aether-media:not([hidden]) {
+    margin-bottom: calc(var(--aether-ws-height, 0px) + 6px);
   }
 
   #tabbrowser-tabbox {

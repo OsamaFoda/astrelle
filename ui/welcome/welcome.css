@@ -176,7 +176,12 @@ main[data-dir="back"] {
   min-height: 0;
   display: flex;
   flex-direction: column;
+  overflow-x: hidden;
   overflow-y: auto;
+  scrollbar-width: none; /* it scrolls (wheel, touch, keys) without a bar */
+  /* Room inside for the buttons' glow and focus ring, which the scrolling box would cut. */
+  margin-inline: -12px;
+  padding-inline: 12px;
 }
 
 .step[hidden] {
@@ -189,7 +194,12 @@ main[data-dir="back"] {
   /* A long step (Sip, with More options open) scrolls under its buttons, which stay in sight. */
   position: sticky;
   bottom: 0;
-  padding-bottom: 2px;
+  padding-bottom: 12px;
+}
+
+/* Only when the step is longer than the panel does a frosted strip keep its words from showing
+   through the buttons (welcome.mjs sets [scrolls]). */
+.step[scrolls] > .actions {
   background-color: var(--glass);
   backdrop-filter: blur(18px);
   mask-image: linear-gradient(to bottom, transparent, #000 18px);

@@ -37,6 +37,10 @@ const out = {
   prev: !q(".aether-media-previous").hidden, next: !q(".aether-media-next").hidden, playing: q(".aether-media-play").hasAttribute("playing"),
   progress: !q(".aether-media-track").hidden,
 };
+// The card and the workspaces' row (moved down to the sidebar's foot) don't cover each other.
+const cardBox = card.getBoundingClientRect(), wsBox = document.getElementById("aether-workspaces")?.getBoundingClientRect();
+out.clearOfWorkspaces = !wsBox || cardBox.bottom <= wsBox.top + 1 || cardBox.top >= wsBox.bottom - 1;
+out.cardBox = [Math.round(cardBox.top), Math.round(cardBox.bottom)]; out.wsBox = wsBox && [Math.round(wsBox.top), Math.round(wsBox.bottom)];
 q(".aether-media-play").click(); await wait(1000);
 out.pausedByCard = !song.linkedBrowser.browsingContext.mediaController.isPlaying && !q(".aether-media-play").hasAttribute("playing");
 q(".aether-media-play").click(); await wait(1000);
@@ -70,7 +74,7 @@ q(".aether-media-next").click(); await wait(800);
 out.skippedToEnd = plain.linkedBrowser.contentTitle;
 gBrowser.selectedTab = plain; await wait(200);
 out.animatesOut = card.getAnimations().length > 0;
-const ok = out.soundPlaying && out.shown && out.title === "Test Song" && out.artist === "Test Artist" && out.prev && out.next && out.playing && out.progress
+const ok = out.soundPlaying && out.shown && out.clearOfWorkspaces && out.title === "Test Song" && out.artist === "Test Artist" && out.prev && out.next && out.playing && out.progress
   && out.pausedByCard && out.playingAgain && out.nextReachedPage === "next pressed" && out.muted && out.wentToTab && out.backWhenAway && out.closed
   && out.animatesIn && out.plainShown && out.plainButtons && out.skippedToEnd === "at 60" && out.animatesOut;
 return { ok, ...out };

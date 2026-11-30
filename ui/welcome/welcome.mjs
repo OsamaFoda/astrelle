@@ -47,6 +47,8 @@ function show(name, dir = "forward") {
 
   const index = flow.indexOf(name);
   stage.dataset.step = name;
+  markScrolling(incoming);
+  setTimeout(() => markScrolling(incoming), 1200); // once its words have risen into place
   // "Step 3 of 7": the choices, not the hello and the goodbye.
   const steps = flow.filter(step => step !== "hello" && step !== "done");
   const count = $("count");
@@ -64,6 +66,14 @@ function show(name, dir = "forward") {
   else orbits.pauseAnimations();
   if (name === "done") summarize();
 }
+
+// Whether a step is longer than its panel (Sip, with More options open; a small window), so its
+// buttons need the frosted strip behind them.
+function markScrolling(step) {
+  step.toggleAttribute("scrolls", step.scrollHeight > step.clientHeight + 1);
+}
+new ResizeObserver(() => current && markScrolling(current)).observe(document.querySelector(".panel"));
+for (const more of document.querySelectorAll("details")) more.addEventListener("toggle", () => markScrolling(more.closest(".step")));
 
 function next(from) {
   show(flow[flow.indexOf(from.dataset.step) + 1]);
