@@ -128,6 +128,10 @@ export function init(win) {
   function switchTo(id) {
     if (id === active()) return;
     const from = active();
+    // Where the tab you leave has its glass now, for the highlight to slide from (scripts/tab-lens.mjs):
+    // the tabs about to show may sit above it in the list and push it down until they're hidden.
+    const leaving = gBrowser.selectedTab;
+    win.aetherLensFrom = { tab: leaving, rect: leaving.querySelector(".tab-background")?.getBoundingClientRect() };
     SessionStore.setCustomWindowValue(win, KEY, id);
     const tabs = tabsIn(id);
     tabs.forEach(t => gBrowser.showTab(t));
@@ -135,6 +139,7 @@ export function init(win) {
     const last = tabs.sort((a, b) => b.lastAccessed - a.lastAccessed)[0];
     if (last) gBrowser.selectedTab = last;
     else win.BrowserCommands.openTab();
+    win.aetherLensFrom = null;
     apply();
     glideIn(from, id);
   }
