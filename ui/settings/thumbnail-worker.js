@@ -24,9 +24,19 @@ async function decode(path) {
 onmessage = async ({ data: { id, path, copy, frosted } }) => {
   try {
     const picture = await decode(path);
-    const canvas = new OffscreenCanvas(320, Math.round(320 * picture.height / picture.width));
+    const width = frosted === "glass" ? 480 : 320;
+    const canvas = new OffscreenCanvas(width, Math.round(width * picture.height / picture.width));
     const context = canvas.getContext("2d");
-    if (frosted) {
+    if (frosted === "glass") {
+      // The sidebar's frosted glass, made once: blurred and brightened as the glass blurs what's
+      // behind it (30 px on a 1920-pixel-wide window, saturated 170%), so the sidebar can show it
+      // instead of blurring the wallpaper again whenever anything in it moves. Over the plain
+      // picture, which shows where the blur fades at the edges.
+      context.imageSmoothingQuality = "high";
+      context.drawImage(picture, 0, 0, canvas.width, canvas.height);
+      context.filter = `blur(${(30 * width) / 1920}px) saturate(170%)`;
+      context.drawImage(picture, 0, 0, canvas.width, canvas.height);
+    } else if (frosted) {
       // Shrunk to a few dozen pixels and smoothly stretched back: the picture as if through
       // frosted glass, without the cost of blurring it on every frame.
       let tiny = picture;

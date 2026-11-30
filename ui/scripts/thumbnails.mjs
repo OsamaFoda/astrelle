@@ -65,7 +65,7 @@ export function thumbnail(url, win, { frosted = false, patience = PATIENCE } = {
     try {
       const path = Services.io.newURI(url).QueryInterface(Ci.nsIFileURL).file.path;
       const { lastModified } = await IOUtils.stat(path);
-      const key = new Uint8Array(await win.crypto.subtle.digest("SHA-1", new TextEncoder().encode(`${path}|${lastModified}${frosted ? "|frosted" : ""}`)));
+      const key = new Uint8Array(await win.crypto.subtle.digest("SHA-1", new TextEncoder().encode(`${path}|${lastModified}${frosted === "glass" ? "|glass" : frosted ? "|frosted" : ""}`)));
       const copy = PathUtils.join(THUMBNAILS, `${[...key].map(b => b.toString(16).padStart(2, "0")).join("")}.jpg`);
       if (!(await IOUtils.exists(copy))) {
         const { ok, error } = await makeCopy(win, path, copy, frosted, patience);

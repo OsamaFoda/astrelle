@@ -1551,6 +1551,21 @@ notification-message::before {
   backdrop-filter: blur(30px) saturate(170%);
 }
 
+/* The same frosted glass without blurring live, over a picture: the picture already blurred (its
+ * glass copy, scripts/wallpaper.mjs), lined up with the window's. Blurring live, the sidebar had to
+ * blur the whole wallpaper again whenever anything in it changed (a new tab), and on a big screen
+ * it showed unfrosted for a moment. Until the copy is made, and over the theme's own wallpaper,
+ * it blurs live. Not while the sidebar hovers over the page in compact mode, frosted with the page
+ * (below). */
+:root[aether-liquid][aether-wallpaper][aether-wallpaper-glass]:not([privatebrowsingmode="temporary"]) {
+  &:not([inFullscreen], [inDOMFullscreen], [aether-over]):is([aether-urlbar-in-sidebar], [aether-compact][aether-vertical]) #sidebar-container,
+  &:not([inFullscreen], [inDOMFullscreen]) #sidebar-box:not([hidden]) {
+    background: linear-gradient(var(--aether-frost), var(--aether-frost)),
+                var(--aether-wallpaper-glass) center / cover no-repeat fixed !important;
+    backdrop-filter: none;
+  }
+}
+
 /* Sidebar panels in Liquid Glass: the same slab as the sidebar, frosted over the wallpaper. */
 :root[aether-liquid]:not([inFullscreen], [inDOMFullscreen]) #sidebar-box:not([hidden]) {
   position: relative;

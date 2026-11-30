@@ -119,12 +119,20 @@ export function init(win) {
       if (url !== frostedFor) {
         frostedFor = url;
         root.style.removeProperty("--aether-wallpaper-frosted");
+        root.style.removeProperty("--aether-wallpaper-glass");
         root.removeAttribute("aether-wallpaper-tone");
+        root.removeAttribute("aether-wallpaper-glass");
         const frosted = await thumbnail(url, win, { frosted: true });
         if (frostedFor === url && frosted) {
           root.style.setProperty("--aether-wallpaper-frosted", css(frosted));
           const tone = await pictureTone(win, frosted);
           if (frostedFor === url && tone) root.setAttribute("aether-wallpaper-tone", tone);
+          // The sidebar's glass, blurred once (aether.css): until it's ready the sidebar blurs live.
+          const glass = await thumbnail(url, win, { frosted: "glass" });
+          if (frostedFor === url && glass) {
+            root.style.setProperty("--aether-wallpaper-glass", css(glass));
+            root.setAttribute("aether-wallpaper-glass", "");
+          }
         } else if (frostedFor === url && !(await showable(win, url)) && frostedFor === url) {
           // A picture that's gone (moved, deleted) or can't be read: the theme's wallpaper instead,
           // as for a desktop picture a page can't show. (No frosted copy alone isn't that: the
@@ -137,7 +145,9 @@ export function init(win) {
       frostedFor = null;
       root.style.removeProperty("--aether-wallpaper");
       root.style.removeProperty("--aether-wallpaper-frosted");
+      root.style.removeProperty("--aether-wallpaper-glass");
       root.removeAttribute("aether-wallpaper-tone");
+      root.removeAttribute("aether-wallpaper-glass");
     }
   };
 
