@@ -7,6 +7,19 @@
   max-height: none !important;
 }
 
+/* The sidebar's foot (with tabs in it, not the narrow strip of tools beside a panel with tabs on
+ * top) is one tile, like a pinned tab's (the same tint and corners): its own tools, and under them
+ * the toolbar's (the add-ons menu, add-on buttons, Split View, Compact Mode, the menu), which the
+ * toolbar draws over it. It reaches down over the room the sidebar keeps for them (aether.css), to
+ * 8 pixels from the window's edge, as from its sides. */
+:host([expanded]) .buttons-wrapper {
+  min-height: 0 !important;
+  margin: 0 8px calc(8px - var(--aether-toolbox-bottom, 0px)) !important;
+  padding-bottom: calc(var(--aether-toolbox-bottom, 0px) - 8px) !important;
+  border-radius: var(--aether-tile-radius, 10px);
+  background: color-mix(in srgb, currentColor 7%, transparent);
+}
+
 .more-tools-button {
   display: none !important;
 }
@@ -16,7 +29,7 @@
 .tools-and-extensions[orientation="horizontal"] {
   flex-wrap: nowrap !important;
   gap: 0 !important;
-  padding-inline: 8px !important; /* the same columns as the toolbar's tools under them (aether.css) */
+  padding: 4px 4px 0 !important; /* the same columns as the toolbar's tools under them (aether.css) */
   max-width: 100% !important;
   min-width: 0;
   overflow-x: auto !important;
@@ -29,8 +42,9 @@
   }
 }
 
-/* A thin line between the workspaces above and the tools (aether.css keeps them in their groups). */
-#sidebar-tools-and-extensions-splitter {
-  border-top: 1px solid color-mix(in srgb, currentColor 14%, transparent) !important;
+/* Firefox's handle for making the tools' part taller: they're one row, and the tile marks where they
+ * start. */
+:host([expanded]) #sidebar-tools-and-extensions-splitter {
+  display: none !important;
 }
 

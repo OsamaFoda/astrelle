@@ -63,26 +63,42 @@ export function init(win) {
     const box = toolbox.getBoundingClientRect();
     fitTools();
     const vars = { "--aether-toolbox-height": box.height, "--aether-toolbox-bottom": 0, "--aether-tools-drop": 0,
-      "--aether-ws-drop": 0, "--aether-ws-height": 0, "--aether-ws-top": 0, "--aether-ws-bottom": 0 };
+      "--aether-ws-drop": 0, "--aether-ws-height": 0, "--aether-ws-top": 0, "--aether-ws-bottom": 0,
+      "--aether-tools-left": 0, "--aether-tools-top": 0, "--aether-tools-width": 0, "--aether-tools-height": 0 };
     if (root.hasAttribute("aether-urlbar-in-sidebar") && box.height) {
       vars["--aether-toolbox-height"] = doc.getElementById("urlbar-container").getBoundingClientRect().bottom - box.top + GAP;
       const tools = laidOut(TOOLS, px("--aether-tools-drop"));
-      let floor = box.bottom - 6; // where the next band up has to end
+      // Inside the tile at the sidebar's foot (styles/sidebar-tools.css), 8 pixels from the window's
+      // edge, and as far again from the tile's.
+      let floor = box.bottom - 8 - GAP; // where the next band up has to end
       if (tools) {
         vars["--aether-tools-drop"] = Math.max(0, floor - tools[1]);
         vars["--aether-toolbox-bottom"] = box.bottom - (tools[0] + vars["--aether-tools-drop"]) + GAP;
       }
       const ws = laidOut("#aether-workspaces", px("--aether-ws-drop"));
       if (ws) {
-        // Above the line over the sidebar's own tools (or, without them, above the toolbar's).
-        const line = doc.querySelector("sidebar-main")?.shadowRoot?.querySelector("#sidebar-tools-and-extensions-splitter");
-        const lineTop = line?.checkVisibility() ? line.getBoundingClientRect().top : box.bottom - vars["--aether-toolbox-bottom"];
-        floor = lineTop - GAP;
+        // Above that tile, as far from it as it is from the window's edge (or, without it, above the
+        // toolbar's tools).
+        const tile = doc.querySelector("sidebar-main")?.shadowRoot?.querySelector(".buttons-wrapper");
+        const tileTop = tile?.checkVisibility() ? tile.getBoundingClientRect().top : box.bottom - vars["--aether-toolbox-bottom"];
+        floor = tileTop - 2 * GAP;
         vars["--aether-ws-drop"] = Math.max(0, floor - ws[1]);
         const top = ws[0] + vars["--aether-ws-drop"];
         vars["--aether-ws-height"] = ws[1] - ws[0] + 2 * GAP;
         vars["--aether-ws-top"] = top - GAP - box.top;
         vars["--aether-ws-bottom"] = floor + GAP - box.top;
+      }
+    } else if (box.height) {
+      // Tabs on top: the toolbar's tools have a tile behind them too (styles/aether.css), as high as
+      // the address bar and their buttons, a little wider.
+      const icons = [...doc.querySelectorAll(TOOLS)].filter(el => el.checkVisibility())
+        .map(el => (el.querySelector(".toolbarbutton-badge-stack, .toolbarbutton-icon") ?? el).getBoundingClientRect());
+      if (icons.length) {
+        const bar = doc.getElementById("nav-bar").getBoundingClientRect();
+        const left = Math.min(...icons.map(r => r.left)) - 2, right = Math.max(...icons.map(r => r.right)) + 2;
+        const top = Math.min(...icons.map(r => r.top)), bottom = Math.max(...icons.map(r => r.bottom));
+        Object.assign(vars, { "--aether-tools-left": left - bar.left, "--aether-tools-top": top - bar.top,
+          "--aether-tools-width": right - left, "--aether-tools-height": bottom - top });
       }
     }
     for (const [name, value] of Object.entries(vars)) root.style.setProperty(name, `${value}px`);

@@ -200,11 +200,21 @@ sidebar-main,
   border: none !important;
 }
 
+/* The tiles' corners: the tabs' and, as theirs, the tools' tiles (below, and at the sidebar's foot,
+ * styles/sidebar-tools.css). Rounder in Frosted Glass. */
+:root {
+  --aether-tile-radius: 10px;
+}
+
+:root[aether-liquid] {
+  --aether-tile-radius: 14px;
+}
+
 /* (The rim's shadow changes at once: a shadow fading would be drawn again on every frame of it,
  * while the colour fades on the graphics card.) */
 .tabbrowser-tab .tab-background,
 #tabbrowser-tabs > .aether-lens {
-  border-radius: 10px !important;
+  border-radius: var(--aether-tile-radius) !important;
   transition: background-color var(--aether-quick) ease, transform var(--aether-spring-time) var(--aether-spring);
 }
 
@@ -1254,9 +1264,9 @@ notification-message::before {
   :is(#unified-extensions-button, #nav-bar-customization-target > [id$="-browser-action"],
       #aether-split-view, #aether-compact-mode, #reset-pbm-toolbar-button, #PanelUI-button) {
     order: 4;
-    translate: var(--aether-tools-shift, 0px) var(--aether-tools-drop, 0px);
-    /* On the same 32-pixel columns as the sidebar's own tools above them (styles/sidebar-tools.css),
-     * so the two rows line up. */
+    translate: calc(4px * var(--aether-dir)) var(--aether-tools-drop, 0px);
+    /* On the same 32-pixel columns as the sidebar's own tools above them, inside the tile they share
+     * (styles/sidebar-tools.css), so the two rows line up. */
     width: 32px;
     min-width: 32px;
     margin: 0 !important;
@@ -1333,42 +1343,20 @@ notification-message::before {
   opacity: 0.55;
 }
 
-/* Workspaces: the one you're in by name, the others as small dots that open into their names as
- * you point at them (and say them when you rest on them). In the sidebar's foot and in the top
- * toolbar alike. */
-.aether-ws:not([active], .aether-ws-add) {
-  position: relative;
-  max-width: 22px;
-  min-width: 22px;
-  padding-inline: 0;
-  overflow: hidden;
-  color: transparent;
-  white-space: nowrap;
-  transition: max-width var(--aether-spring-time, 420ms) var(--aether-spring), padding var(--aether-spring-time, 420ms) var(--aether-spring),
-              color var(--aether-quick, 160ms) ease, background-color var(--aether-quick, 160ms) ease;
-
-  &::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    margin: auto;
-    width: 7px;
-    height: 7px;
-    border-radius: 50%;
-    background: var(--aether-text);
-    opacity: 0.45;
-    transition: opacity var(--aether-quick, 160ms) ease;
-  }
-
-  &:is(:hover, :focus-visible) {
-    max-width: 140px;
-    padding-inline: 10px;
-    color: var(--aether-text);
-
-    &::before {
-      opacity: 0;
-    }
-  }
+/* With tabs on top, the toolbar's tools (the add-ons menu, add-on buttons, Split View, Compact
+ * Mode, the menu) are on a tile of their own too, as at the sidebar's foot: a pinned tab's tint and
+ * corners (scripts/sidebar-urlbar.mjs measures where they are). */
+:root:not([aether-urlbar-in-sidebar]) #nav-bar::before {
+  content: "";
+  position: absolute;
+  left: var(--aether-tools-left, 0px);
+  top: var(--aether-tools-top, 0px);
+  width: var(--aether-tools-width, 0px);
+  height: var(--aether-tools-height, 0px);
+  border-radius: var(--aether-tile-radius);
+  background: color-mix(in srgb, currentColor 7%, transparent);
+  pointer-events: none;
+  z-index: -1;
 }
 
 /* Firefox's own sidebar button: Compact Mode does its job (scripts/compact-mode.mjs). Firefox
@@ -1493,11 +1481,6 @@ notification-message::before {
 
   .urlbar-background {
     border-radius: 999px !important;
-  }
-
-  .tabbrowser-tab .tab-background,
-  #tabbrowser-tabs > .aether-lens {
-    border-radius: 14px !important;
   }
 
   /* While typing, the address bar and its suggestions sit over the page, so they're solid. */
