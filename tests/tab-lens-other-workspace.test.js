@@ -19,10 +19,12 @@ const here = gBrowser.addTab("about:blank", { triggeringPrincipal: sys });
 gBrowser.selectedTab = here;
 await wait(800);
 const slides = async () => { await frame(); await frame(); return gBrowser.selectedTab.hasAttribute("aether-lens-moving"); };
+const gliding = () => gBrowser.visibleTabs.filter(t => !t.pinned && !t.selected && t.getAnimations().length > 0).length;
 ws.switchTo("home"); // back to Main, landing on Astrelle Settings
 const across = await slides();
+const glided = gliding();
 await wait(800);
 const neighbour = gBrowser.visibleTabs.find(t => t !== settings && !t.pinned);
 gBrowser.selectedTab = neighbour;
 const within = await slides();
-return { ok: !across && within && ws.active() === "home", across, within, workspace: ws.active() };
+return { ok: across && glided >= 3 && within && ws.active() === "home", across, glided, within, workspace: ws.active() };

@@ -3,7 +3,9 @@
 // a web page. So the page as it's showing is snapshotted, at a quarter of its size, and the strip
 // under the bar is cut out of it, blurred, and drawn behind the bar's frost, staying where that
 // strip is on the screen while the bar slides over it, as glass over the page would. Taken as the bar starts to come in, then four times a second while it's
-// out, so a page that scrolls or plays shows through. (Sliding beside the page, the wallpaper is
+// out, so a page that scrolls or plays shows through. Another tab's picture fades in over the
+// last one's (a tab still loading keeps the last one until it has drawn), so the glass's colour
+// changes gently, not in a blink. (Sliding beside the page, the wallpaper is
 // behind it and the glass blurs that itself.) Styles: aether.css.
 //
 // The picture is only ever in memory, in this window, and wiped the moment the bar is gone. Not in
@@ -16,6 +18,7 @@ const SCALE = 0.25;
 const BLUR = 4; // px of the small picture: about 16 of the page's
 const EVERY = 250; // ms, while it's out
 const PATIENCE = 1000; // ms: a picture not taken by then is given up on, so the next can be
+const FADE = 700; // ms: another tab's picture fades in over the last one's
 
 export function init(win) {
   const doc = win.document;
@@ -42,14 +45,53 @@ export function init(win) {
   let wipes = 0;
   function wipe() {
     wipes++;
+    win.cancelAnimationFrame(fading);
+    fading = 0;
+    fadeWanted = false;
     canvas.width = canvas.height = 1;
     root.removeAttribute("aether-hover-backdrop");
+  }
+
+  // The new picture is drawn here first, then onto the canvas: at once, or faded in over what's
+  // there (another tab's).
+  const next = doc.createElementNS("http://www.w3.org/1999/xhtml", "canvas");
+  const before = doc.createElementNS("http://www.w3.org/1999/xhtml", "canvas");
+  let fadeWanted = false; // another tab is under the bar, and its picture should fade in
+  let fading = 0; // the fade's frame, while one runs
+  function show(faded) {
+    win.cancelAnimationFrame(fading);
+    fading = 0;
+    const reduced = win.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (!faded || reduced || !root.hasAttribute("aether-hover-backdrop") || canvas.width !== next.width || canvas.height !== next.height) {
+      canvas.width = next.width;
+      canvas.height = next.height;
+      context.drawImage(next, 0, 0);
+      return;
+    }
+    before.width = canvas.width;
+    before.height = canvas.height;
+    before.getContext("2d").drawImage(canvas, 0, 0);
+    const start = win.performance.now();
+    const step = now => {
+      const t = Math.min(1, (now - start) / FADE);
+      const eased = t * t * (3 - 2 * t); // gently in and out
+      context.globalAlpha = 1;
+      context.drawImage(before, 0, 0);
+      context.globalAlpha = eased;
+      context.drawImage(next, 0, 0);
+      context.globalAlpha = 1;
+      fading = t < 1 ? win.requestAnimationFrame(step) : 0;
+    };
+    fading = win.requestAnimationFrame(step);
   }
 
   let busy = false;
   async function snapshot() {
     if (busy || !wanted()) return;
+    if (fading) return; // the four-times-a-second picture waits for a fade to end
     const browser = win.gBrowser.selectedBrowser;
+    // Another tab still loading: the last picture stays until it has something to show.
+    if (fadeWanted && browser?.webProgress?.isLoadingDocument) return;
     const page = browser?.getBoundingClientRect();
     const global = browser?.browsingContext?.currentWindowGlobal;
     if (!page?.width || !global) return;
@@ -71,15 +113,16 @@ export function init(win) {
       const picture = await global.drawSnapshot(null, SCALE, "white");
       if (asked !== wipes) return picture.close(); // the bar went while it was being taken
       const w = Math.max(1, Math.round((x2 - x1) * SCALE)), h = Math.max(1, Math.round((y2 - y1) * SCALE));
-      if (canvas.width !== w || canvas.height !== h) {
-        canvas.width = w;
-        canvas.height = h;
-      }
+      next.width = w;
+      next.height = h;
       const pad = BLUR * 3;
       const sx = (x1 - page.left) * SCALE - pad, sy = (y1 - page.top) * SCALE - pad;
-      context.filter = `blur(${BLUR}px)`;
-      context.drawImage(picture, sx, sy, w + 2 * pad, h + 2 * pad, -pad, -pad, w + 2 * pad, h + 2 * pad);
+      const drawing = next.getContext("2d");
+      drawing.filter = `blur(${BLUR}px)`;
+      drawing.drawImage(picture, sx, sy, w + 2 * pad, h + 2 * pad, -pad, -pad, w + 2 * pad, h + 2 * pad);
       picture.close();
+      show(fadeWanted);
+      fadeWanted = false;
       root.setAttribute("aether-hover-backdrop", "");
     } catch {
       // A page that can't be drawn (still loading, or gone): the frost alone, solid.
@@ -106,6 +149,10 @@ export function init(win) {
       timer ||= win.setInterval(keepUp, EVERY);
     });
   }
-  // Another tab under it: a fresh picture now, not in a moment.
-  win.gBrowser.tabContainer.addEventListener("TabSelect", () => wanted() && out() && snapshot());
+  // Another tab under it: a fresh picture now, not in a moment, faded in over the last.
+  win.gBrowser.tabContainer.addEventListener("TabSelect", () => {
+    if (!wanted() || !out()) return;
+    fadeWanted = true;
+    snapshot();
+  });
 }

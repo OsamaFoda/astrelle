@@ -107,8 +107,27 @@ export function init(win) {
     render();
   }
 
+  // The list of the workspace you go to glides in from its side (from the right for a workspace
+  // to the right), each tab a moment after the one above, while the tab highlight slides from the
+  // tab you left to the one you land on (scripts/tab-lens.mjs): one movement, not a jump.
+  function glideIn(from, to) {
+    if (!from || from === to || win.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const order = workspaces().map(w => w.id);
+    const side = Math.sign(order.indexOf(to) - order.indexOf(from)) || 1;
+    const rtl = win.getComputedStyle(gBrowser.tabContainer).direction === "rtl";
+    const dx = 28 * side * (rtl ? -1 : 1);
+    const tabs = gBrowser.visibleTabs.filter(t => !t.pinned);
+    tabs.forEach((tab, i) => {
+      const options = { duration: 420, delay: Math.min(i, 10) * 26, easing: SPRING, fill: "backwards" };
+      // The tab you land on keeps still for its glass to arrive; its name fades in.
+      if (tab.selected) tab.querySelector(".tab-content")?.animate([{ opacity: 0 }, { opacity: 1 }], { ...options, easing: "ease-out" });
+      else tab.animate([{ opacity: 0, translate: `${dx}px 0` }, { opacity: 1, translate: "0 0" }], options);
+    });
+  }
+
   function switchTo(id) {
     if (id === active()) return;
+    const from = active();
     SessionStore.setCustomWindowValue(win, KEY, id);
     const tabs = tabsIn(id);
     tabs.forEach(t => gBrowser.showTab(t));
@@ -117,6 +136,7 @@ export function init(win) {
     if (last) gBrowser.selectedTab = last;
     else win.BrowserCommands.openTab();
     apply();
+    glideIn(from, id);
   }
 
   function moveTabs(tabs, id) {
@@ -351,8 +371,10 @@ export function init(win) {
   container.addEventListener("TabSelect", event => {
     const ws = workspaceOf(event.target);
     if (!event.target.pinned && ws && ws !== active() && workspaces().some(w => w.id === ws)) {
+      const from = active();
       SessionStore.setCustomWindowValue(win, KEY, ws);
       apply();
+      glideIn(from, ws);
     }
   });
   // A restored tab (reopening a closed tab, or the session after a restart) takes its saved

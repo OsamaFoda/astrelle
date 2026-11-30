@@ -30,13 +30,10 @@ export function init(win) {
     if (!Services.prefs.getBoolPref(PREF, true) || reducedMotion.matches) return;
     const from = event.detail?.previousTab;
     const to = event.target;
-    // Nothing to slide from if that tab is gone or in another workspace: going to a tab in another
-    // workspace (Astrelle Settings left open there, say) changes the whole list, and its glass
-    // would slide in from where the other list's tab was.
-    const workspaceOf = win.aetherWorkspaces?.workspaceOf;
+    // Nothing to slide from if that tab is gone or was already hidden. Going to another workspace,
+    // its tab is still in sight for an instant, so the glass slides from it into the new list
+    // (whose tabs glide in meanwhile, scripts/workspaces.mjs).
     if (!from?.isConnected || from.hidden || from === to) return;
-    const [fromSpace, toSpace] = workspaceOf && !from.pinned && !to.pinned ? [workspaceOf(from), workspaceOf(to)] : [];
-    if (fromSpace && toSpace && fromSpace !== toSpace) return;
     const start = from.querySelector(".tab-background")?.getBoundingClientRect();
     // A tab that's still opening (top tabs) keeps growing, and the scale would grow with it, so
     // its glass starts at its own size. Asked now, at the switch: Firefox marks the tab as opened
@@ -48,8 +45,7 @@ export function init(win) {
     // a new tab can still move to the top of the list (scripts/new-tab-position.mjs), and the tab
     // you closed still takes up its row.
     win.requestAnimationFrame(() => {
-      // (A workspace that changed meanwhile has hidden the tab it came from.)
-      if (!to.selected || !to.isConnected || (from.isConnected && from.hidden)) return;
+      if (!to.selected || !to.isConnected) return;
       const glass = to.querySelector(".tab-background");
       if (!glass) return;
       // Back to a tab whose glass is still on its way: measured where it rests, not mid-slide.
