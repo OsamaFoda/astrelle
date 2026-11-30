@@ -147,6 +147,14 @@ body,
   outline: 1px solid var(--aether-line);
 }
 
+/* Under the pages, a page's own plain colour: a tab that hasn't drawn yet (one not loaded since
+ * Astrelle started, or still loading) shows a calm blank page, not a hole through to the
+ * wallpaper or the desktop that flickers as the page arrives. Pages draw over it as ever
+ * (Astrelle's New Tab its own background, frosted or not). */
+#tabbrowser-tabpanels {
+  background-color: var(--tabpanel-background-color);
+}
+
 /* In fullscreen (a video, or a page that asks for it) the page is the whole screen: no margins,
  * corners or shadow. */
 :root[inDOMFullscreen] {
@@ -1326,7 +1334,8 @@ notification-message::before {
   .tabbrowser-tab .tab-background[selected],
   #tabbrowser-tabs > .aether-lens,
   .tabbrowser-tab:hover > .tab-stack > .tab-background,
-  .aether-ws[active] {
+  .aether-ws[active],
+  .aether-ws-lens {
     border: none !important;
     background: var(--aether-liquid-fill) !important;
     box-shadow: var(--aether-liquid-light), var(--aether-liquid-drop) !important;
@@ -1346,7 +1355,8 @@ notification-message::before {
   .tabbrowser-tab .tab-background[selected]::before,
   #tabbrowser-tabs > .aether-lens::before,
   .tabbrowser-tab:hover > .tab-stack > .tab-background::before,
-  .aether-ws[active]::before {
+  .aether-ws[active]::before,
+  .aether-ws-lens::before {
     content: "";
     position: absolute;
     inset: 0;
@@ -1356,6 +1366,16 @@ notification-message::before {
     mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
     mask-composite: exclude;
     pointer-events: none;
+  }
+
+  /* The workspace you're switching to waits for the sliding glass (scripts/workspaces.mjs). */
+  .aether-ws[active][aether-lens-moving] {
+    background: transparent !important;
+    box-shadow: none !important;
+  }
+
+  .aether-ws[active][aether-lens-moving]::before {
+    content: none;
   }
 
   .urlbar-background {
