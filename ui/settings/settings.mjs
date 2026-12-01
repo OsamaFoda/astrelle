@@ -7,6 +7,7 @@ const { FileUtils } = ChromeUtils.importESModule("resource://gre/modules/FileUti
 import { UBLOCK } from "../scripts/veil.mjs";
 import { follow } from "../scripts/palette.mjs";
 import { starURL } from "../scripts/app-icon.mjs";
+import { SPRING, SWELL } from "../scripts/tab-lens.mjs";
 import { CALM_WALLPAPER, chosenWallpaper, desktopWallpaper, silkWallpaper } from "../scripts/wallpaper.mjs";
 import { thumbnail, wallpaperFiles, wallpaperFolder } from "../scripts/thumbnails.mjs";
 import { CHOICES, protectionState, setProtection, sipState, setSip, readSipBudget, saveSipBudget, followSipSettings, readSipSummary, readSipYoutube, saveSipYoutube, saveSipUsedSoFar, openSip, showSipButton } from "../scripts/choices.mjs";
@@ -48,23 +49,65 @@ const describeRows = () => {
   }
 };
 
-// One part at a time: the links across the top are its tabs, and the part slides in from the side
-// it's on. Opened at a part (#protection), that one.
+// One part at a time: the links across the top are its tabs. Picking one, the glass under the
+// tab you were on glides to it on the tabs' spring, stretching a little on the way, as the tabs'
+// highlight does; the part you were on slides out to one side as the new one slides in from the
+// other. Opened at a part (#protection), that one.
 const parts = [...document.querySelectorAll(".settings > section.card")];
 const tabs = [...document.querySelectorAll("nav.jump a")];
+const strip = document.querySelector("nav.jump");
+const lens = Object.assign(document.createElement("span"), { className: "jump-lens" });
+strip.prepend(lens);
 let shownPart = null;
+const placeLens = tab => {
+  Object.assign(lens.style, { left: `${tab.offsetLeft}px`, top: `${tab.offsetTop}px`, width: `${tab.offsetWidth}px`, height: `${tab.offsetHeight}px` });
+};
 function showPart(id, slide = true) {
   const part = parts.find(p => p.id === id) ?? parts[0];
   if (part === shownPart) return;
-  const way = shownPart && parts.indexOf(part) < parts.indexOf(shownPart) ? -1 : 1;
-  for (const p of parts) p.hidden = p !== part;
-  for (const tab of tabs) tab.toggleAttribute("current", tab.getAttribute("href") === `#${part.id}`);
-  if (slide && shownPart && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
-    part.animate([{ opacity: 0, translate: `${way * 28}px 0` }, { opacity: 1, translate: "0 0" }],
-      { duration: 380, easing: "cubic-bezier(0.16, 1, 0.3, 1)" });
+  const before = shownPart;
+  const way = before && parts.indexOf(part) < parts.indexOf(before) ? -1 : 1;
+  const tab = tabs.find(t => t.getAttribute("href") === `#${part.id}`);
+  const from = tabs.find(t => t.hasAttribute("current"));
+  for (const t of tabs) t.toggleAttribute("current", t === tab);
+  const moving = slide && before && !matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (tab) {
+    const start = from && lens.getBoundingClientRect();
+    placeLens(tab);
+    if (moving && start?.width) {
+      const end = lens.getBoundingClientRect();
+      const dx = start.left + start.width / 2 - (end.left + end.width / 2), dy = start.top + start.height / 2 - (end.top + end.height / 2);
+      const distance = Math.hypot(dx, dy), duration = Math.min(380 + distance * 0.35, 620), stretch = Math.min(1 + distance / 1200, 1.15);
+      lens.animate([{ translate: `${dx}px ${dy}px`, offset: 0 }], { duration, easing: SPRING });
+      lens.animate([
+        { scale: `${start.width / end.width} 1`, easing: SWELL },
+        { scale: `${stretch} ${1 / Math.sqrt(stretch)}`, offset: 0.4, easing: SWELL },
+      ], { duration: duration * 0.9 });
+    }
   }
+  if (moving) {
+    // The part you were on, out of the way of the layout while it goes, where it was.
+    Object.assign(before.style, { position: "absolute", top: `${before.offsetTop}px`, left: `${before.offsetLeft}px`, width: `${before.offsetWidth}px` });
+    before.animate([{ opacity: 1, translate: "0 0" }, { opacity: 0, translate: `${-way * 40}px 0` }],
+      { duration: 260, easing: "cubic-bezier(0.4, 0, 1, 1)" }).finished.finally(() => {
+      if (shownPart !== before) before.hidden = true;
+      before.style.removeProperty("position");
+      before.style.removeProperty("top");
+      before.style.removeProperty("left");
+      before.style.removeProperty("width");
+    });
+    part.hidden = false;
+    part.animate([{ opacity: 0, translate: `${way * 40}px 0` }, { opacity: 1, translate: "0 0" }],
+      { duration: 420, delay: 60, easing: SPRING, fill: "backwards" });
+  }
+  for (const p of parts) if (p !== part && !(moving && p === before)) p.hidden = true;
+  part.hidden = false;
   shownPart = part;
 }
+new ResizeObserver(() => {
+  const tab = tabs.find(t => t.hasAttribute("current"));
+  if (tab && !lens.getAnimations().length) placeLens(tab);
+}).observe(strip);
 window.aetherShowSection = id => showPart(id);
 for (const tab of tabs) {
   tab.addEventListener("click", event => {

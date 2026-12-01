@@ -368,9 +368,21 @@ html {
 /* ---- One part at a time, in compact rows (settings.mjs) ---- */
 
 .jump a[current] {
+  font-weight: 600;
+}
+
+/* The glass under the part you're on, gliding to the one you pick as the tabs' does (settings.mjs). */
+.jump-lens {
+  position: absolute;
+  z-index: -1;
+  border-radius: 9px;
   background: var(--sheen), var(--glass-strong);
   box-shadow: var(--rim);
-  font-weight: 600;
+  pointer-events: none;
+}
+
+.jump {
+  isolation: isolate;
 }
 
 .card .row {
