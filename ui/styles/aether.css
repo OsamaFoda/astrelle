@@ -1367,26 +1367,104 @@ notification-message::before {
   z-index: -1;
 }
 
-/* The address bar's "Astrelle" badge on Astrelle's (and Firefox's own) pages: its star in the colour
- * theme's colour, as on the pages themselves (scripts/app-icon.mjs); Rose's is the star's own. */
-:root[aether-palette="nebula"] #identity-box.chromeUI #identity-icon {
-  list-style-image: url("chrome://aether/content/icons/star-nebula.png") !important;
+/* The star in the colour theme's colour (as scripts/app-icon.mjs picks it; Rose's is the star's own). */
+:root {
+  --aether-star: url("chrome://aether/content/icons/star.png");
+}
+:root[aether-palette="nebula"] {
+  --aether-star: url("chrome://aether/content/icons/star-nebula.png");
+}
+:root[aether-palette="ocean"] {
+  --aether-star: url("chrome://aether/content/icons/star-ocean.png");
+}
+:root[aether-palette="aurora"] {
+  --aether-star: url("chrome://aether/content/icons/star-aurora.png");
+}
+:root[aether-palette="sunset"] {
+  --aether-star: url("chrome://aether/content/icons/star-sunset.png");
+}
+:root[aether-palette="graphite"] {
+  --aether-star: url("chrome://aether/content/icons/star-graphite.png");
 }
 
-:root[aether-palette="ocean"] #identity-box.chromeUI #identity-icon {
-  list-style-image: url("chrome://aether/content/icons/star-ocean.png") !important;
+/* The address bar's "Astrelle" badge on Astrelle's (and Firefox's own) pages: that star, as on the
+ * pages themselves. */
+#identity-box.chromeUI #identity-icon {
+  list-style-image: var(--aether-star) !important;
 }
 
-:root[aether-palette="aurora"] #identity-box.chromeUI #identity-icon {
-  list-style-image: url("chrome://aether/content/icons/star-aurora.png") !important;
+/* ---- Loading: the star charging up, then a supernova ----
+ * While a tab loads, Firefox's spinner is the star, swelling and brightening with a glow in the
+ * theme's colour, then shrinking and dimming again, over and over (a little quicker once the page
+ * is on its way). When it has loaded, Firefox's burst from the tab's icon is a supernova: a white
+ * core in a shell of the theme's colour. Moving and fading only (the glow is a layer of its own),
+ * on the graphics card; with reduced motion, the star stays still. */
+.tab-throbber[busy] {
+  overflow: visible !important;
+  background: none !important;
+
+  &::before,
+  &::after {
+    content: "" !important;
+    position: absolute;
+    inset: 0;
+    width: auto !important;
+    height: auto !important;
+    transform: none;
+  }
+
+  &::before {
+    z-index: 1;
+    background: var(--aether-star) center / contain no-repeat !important;
+    opacity: 1 !important;
+    animation: aether-charge 1.3s ease-in-out infinite alternate !important;
+  }
+
+  &::after {
+    inset: -5px;
+    border-radius: 50%;
+    background: radial-gradient(closest-side, color-mix(in srgb, var(--aether-accent) 75%, transparent), transparent);
+    animation: aether-charge-glow 1.3s ease-in-out infinite alternate;
+  }
+
+  &[progress]::before,
+  &[progress]::after {
+    animation-duration: 0.8s !important;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    &::before,
+    &::after {
+      animation: none !important;
+    }
+
+    &::after {
+      opacity: 0.4;
+    }
+  }
 }
 
-:root[aether-palette="sunset"] #identity-box.chromeUI #identity-icon {
-  list-style-image: url("chrome://aether/content/icons/star-sunset.png") !important;
+@keyframes aether-charge {
+  from { transform: scale(0.7); opacity: 0.55; }
+  to { transform: scale(1.08); opacity: 1; }
 }
 
-:root[aether-palette="graphite"] #identity-box.chromeUI #identity-icon {
-  list-style-image: url("chrome://aether/content/icons/star-graphite.png") !important;
+@keyframes aether-charge-glow {
+  from { transform: scale(0.5); opacity: 0; }
+  to { transform: scale(1.15); opacity: 0.9; }
+}
+
+.tab-loading-burst[bursting]::before {
+  background: radial-gradient(closest-side, #fff 35%, color-mix(in srgb, #fff 40%, var(--aether-accent)) 60%, var(--aether-accent)) !important;
+  animation-name: aether-supernova !important;
+  animation-duration: 480ms !important;
+}
+
+/* Bright at first, as a star going out is, then gone as it spreads (Firefox's starts faint). */
+@keyframes aether-supernova {
+  0% { opacity: 0.85; transform: scale(1); }
+  30% { opacity: 0.5; }
+  100% { opacity: 0; transform: scale(40); }
 }
 
 /* ---- Veil (scripts/veil-panel.mjs) ----
