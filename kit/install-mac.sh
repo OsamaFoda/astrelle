@@ -14,12 +14,17 @@ if [ ! -d "$APP/Contents/Resources" ]; then
 fi
 HERE="$(cd "$(dirname "$0")/.." && pwd)"
 RES="$APP/Contents/Resources"
-rm -rf "$RES/aether-ui" "$RES/aether.cfg" "$RES/defaults/pref/autoconfig.js"
+rm -rf "$RES/aether-ui" "$RES/aether.cfg" "$RES/defaults/pref/autoconfig.js" "$RES/distribution/policies.json"
+rm -f "$RES"/distribution/extensions/sip@*.xpi
 if ! $remove; then
+  # As Astrelle's own builds have them (scripts/install_ui.sh): its interface, its settings
+  # (Veil's among them) and Sip, built in.
   cp -R "$HERE/ui" "$RES/aether-ui"
   cp "$HERE/ui/aether.cfg" "$RES/aether.cfg"
-  mkdir -p "$RES/defaults/pref"
+  mkdir -p "$RES/defaults/pref" "$RES/distribution/extensions"
   cp "$HERE/ui/autoconfig.js" "$RES/defaults/pref/autoconfig.js"
+  cp "$HERE/ui/policies.json" "$RES/distribution/policies.json"
+  cp "$HERE"/ui/extensions/*.xpi "$RES/distribution/extensions/"
 fi
 # Its files changed, macOS won't open it as Mozilla signed it: signed again, by this Mac.
 codesign --force --deep --sign - "$APP"

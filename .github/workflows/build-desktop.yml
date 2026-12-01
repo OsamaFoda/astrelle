@@ -1,0 +1,125 @@
+name: Build for Windows and macOS
+
+# Test builds of Astrelle for Windows (64-bit) and macOS (Apple Silicon), started by hand:
+#   gh workflow run build-desktop.yml
+# Each is a zip in a draft release (only the repo's owner sees it), desktop-test-<run>: the program
+# with Astrelle's interface added, as the Linux build is. Not yet: an update check (they don't
+# have one), Astrelle's own icon on them, or signing (on a Mac, open it the first time with a
+# right-click, Open; on Windows, "More info", "Run anyway").
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  version:
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.find.outputs.version }}
+      tag: ${{ steps.find.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: find
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          source release.env
+          # Newest release of our ESR line, from Mozilla's version list (as build.yml).
+          VERSION=$(curl -fsSL https://product-details.mozilla.org/1.0/firefox_versions.json \
+            | python3 -c "import json,sys; v=[x for x in json.load(sys.stdin).values() if str(x).startswith('$ESR_MAJOR.')]; print(v[0] if v else '')")
+          test -n "$VERSION" || { echo "Mozilla lists no $ESR_MAJOR ESR release" >&2; exit 1; }
+          TAG="desktop-test-${{ github.run_number }}"
+          gh release create "$TAG" --draft --prerelease --title "Astrelle for Windows and macOS (test $TAG)" \
+            --notes "Test builds on Firefox $VERSION. No update check yet; unsigned (Mac: right-click, Open, the first time; Windows: More info, Run anyway)."
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: version
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-2022
+            target: windows-x86_64
+          - os: macos-14
+            target: macos-arm64
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 355
+    defaults:
+      run:
+        shell: bash
+    env:
+      MOZBUILD_STATE_PATH: ${{ github.workspace }}/.mozbuild
+      MACH_BUILD_PYTHON_NATIVE_PACKAGE_SOURCE: pip
+    steps:
+      # Windows: the files exactly as they are (no line endings changed on the way).
+      - if: runner.os == 'Windows'
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+
+      # macOS: the GNU tools and a current bash, which scripts/prepare.sh is written for.
+      - if: runner.os == 'macOS'
+        run: |
+          brew install bash gnu-sed findutils coreutils gnu-tar
+          for tool in gnu-sed findutils coreutils gnu-tar; do echo "$(brew --prefix)/opt/$tool/libexec/gnubin" >> "$GITHUB_PATH"; done
+          echo "$(brew --prefix)/bin" >> "$GITHUB_PATH"
+
+      # Windows: MozillaBuild, the shell and tools Firefox is built with there.
+      - if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          Invoke-WebRequest https://ftp.mozilla.org/pub/mozilla/libraries/win32/MozillaBuildSetup-Latest.exe -OutFile "$env:RUNNER_TEMP\mozillabuild.exe"
+          Start-Process -Wait -FilePath "$env:RUNNER_TEMP\mozillabuild.exe" -ArgumentList "/S"
+          Test-Path C:\mozilla-build\msys2\usr\bin\bash.exe
+
+      - name: Get Firefox source and apply our changes
+        run: scripts/prepare.sh "${{ needs.version.outputs.version }}"
+
+      - name: Build (macOS)
+        if: runner.os == 'macOS'
+        working-directory: src
+        run: |
+          ./mach --no-interactive configure
+          ./mach --no-interactive build
+          ./mach package
+
+      - name: Build (Windows)
+        if: runner.os == 'Windows'
+        shell: cmd
+        run: |
+          set MOZILLABUILD=C:\mozilla-build\
+          C:\mozilla-build\msys2\usr\bin\bash.exe -l -c "export PATH=/c/mozilla-build/bin:/c/mozilla-build/python3:/c/mozilla-build/python3/Scripts:$PATH MOZBUILD_STATE_PATH=\"$(cygpath -u '%MOZBUILD_STATE_PATH%')\" MACH_BUILD_PYTHON_NATIVE_PACKAGE_SOURCE=pip && cd \"$(cygpath -u '%GITHUB_WORKSPACE%')/src\" && ./mach --no-interactive configure && ./mach --no-interactive build && ./mach package"
+
+      - name: Package with Astrelle's interface (macOS)
+        if: runner.os == 'macOS'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          DMG=$(ls src/obj/dist/*.dmg | head -n1)
+          hdiutil attach -nobrowse -readonly -mountpoint "$RUNNER_TEMP/dmg" "$DMG"
+          mkdir pkg
+          cp -R "$RUNNER_TEMP"/dmg/*.app pkg/
+          hdiutil detach "$RUNNER_TEMP/dmg"
+          APP=$(ls -d pkg/*.app | head -n1)
+          scripts/install_ui.sh "$APP/Contents/Resources"
+          # Signed by no one (ad hoc), so macOS opens it as one piece once you've allowed it.
+          codesign --force --deep --sign - "$APP"
+          ZIP="astrelle-${{ needs.version.outputs.version }}-${{ matrix.target }}.zip"
+          ditto -c -k --keepParent "$APP" "$ZIP"
+          gh release upload "${{ needs.version.outputs.tag }}" "$ZIP"
+
+      - name: Package with Astrelle's interface (Windows)
+        if: runner.os == 'Windows'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          source release.env
+          ZIPPED=$(ls src/obj/dist/*.zip | grep -v -e symbols -e test | head -n1)
+          mkdir pkg
+          7z x -opkg "$ZIPPED" >/dev/null
+          scripts/install_ui.sh "pkg/$APP_NAME"
+          ZIP="astrelle-${{ needs.version.outputs.version }}-${{ matrix.target }}.zip"
+          (cd pkg && 7z a "../$ZIP" "$APP_NAME" >/dev/null)
+          gh release upload "${{ needs.version.outputs.tag }}" "$ZIP"
