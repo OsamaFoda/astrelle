@@ -19,7 +19,11 @@ const SHORTCUTS = 8;
 
 const $ = id => document.getElementById(id);
 
-document.querySelector('link[rel="icon"]').href = starURL();
+// The tab's star, in the colour theme's colour.
+const showStar = () => (document.querySelector('link[rel="icon"]').href = starURL());
+showStar();
+Services.prefs.addObserver("aether.palette", showStar);
+window.addEventListener("unload", () => Services.prefs.removeObserver("aether.palette", showStar), { once: true });
 const chromeWindow = () => window.browsingContext.topChromeWindow;
 
 function readList(pref) {

@@ -235,6 +235,9 @@ function decorate() {
 document.querySelectorAll(".step h1").forEach(splitWords);
 decorate();
 refresh();
+// A theme chosen elsewhere (Settings, the command list) recolours the star here too.
+Services.prefs.addObserver("aether.palette", refresh);
+window.addEventListener("unload", () => Services.prefs.removeObserver("aether.palette", refresh), { once: true });
 show(flow[0]);
 
 // The disk cache's size (in KB, as Firefox stores it), the same choice as in Settings.

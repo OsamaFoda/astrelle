@@ -5,6 +5,8 @@ the star on a plain, very dark background):
                          Astrelle's pages, their tabs' icons, the About window, the README
   ui/icons/astrelle.svg  the app icon: the star on a pure black rounded square (the launcher, the
                          window, the Flatpak; render.py makes the sizes in branding/ from it)
+  ui/icons/star-*.png    the star in each colour theme's colour, for Astrelle's pages (its own rose
+                         gold is Rose's)
 
 The star is told from its background by how far each pixel's colour is from the background's: what's
 reachable from the picture's edge (or from its middle, the hole) without crossing the star is
@@ -14,6 +16,7 @@ partly background are partly see-through, their colour freed of the background's
     python3 branding-src/icon.py            (then render.py)
 """
 import base64
+import colorsys
 import io
 import math
 import os
@@ -73,6 +76,27 @@ def star():
     return square.convert("RGBa").resize((STAR, STAR), Image.LANCZOS).convert("RGBA")
 
 
+# The star's glass tinted for each colour theme: its hue (the theme's accent, as on a dark
+# background, styles/palettes.css), and how much more (or less) colour than the rose glass has, so
+# each reads as gently as rose gold does on black.
+TINTS = {"nebula": ("#818cf8", 1.5), "ocean": ("#38bdf8", 1.4), "aurora": ("#34d399", 1.3),
+         "sunset": ("#fb923c", 1.35), "graphite": ("#94a3b8", 0.6)}
+
+
+def tinted(star, colour, more):
+    """The star's glass in another colour: each pixel's hue that colour's, its lightness kept."""
+    hue = colorsys.rgb_to_hls(*(int(colour[i:i + 2], 16) / 255 for i in (1, 3, 5)))[0]
+    out = star.copy()
+    px = out.load()
+    for y in range(out.height):
+        for x in range(out.width):
+            r, g, b, a = px[x, y]
+            if a:
+                _, light, sat = colorsys.rgb_to_hls(r / 255, g / 255, b / 255)
+                px[x, y] = (*(round(c * 255) for c in colorsys.hls_to_rgb(hue, light, min(1, sat * more))), a)
+    return out
+
+
 def outline(n=ROUNDNESS, cx=256, cy=256, a=TILE, count=360):
     """The tile: a superellipse as a closed path."""
     points = []
@@ -107,3 +131,5 @@ if __name__ == "__main__":
     png = buffer.getvalue()
     open(os.path.join(ICONS, "star.png"), "wb").write(png)
     open(os.path.join(ICONS, "astrelle.svg"), "w").write(icon(png))
+    for name, (colour, more) in TINTS.items():
+        tinted(Image.open(io.BytesIO(png)), colour, more).save(os.path.join(ICONS, f"star-{name}.png"), optimize=True)
