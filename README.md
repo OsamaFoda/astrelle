@@ -66,7 +66,8 @@ running the command again does the same. Already downloaded a release from the R
 `bash install.sh aether-…-linux-x86_64.tar.xz` installs that one. `bash install.sh --uninstall`
 removes Astrelle, keeping your bookmarks and settings.
 
-A Flatpak (for Flathub) is on its way. Windows and macOS may come later.
+A Flatpak (for Flathub) is on its way. Windows and macOS builds may come later; to try it on
+one now, see [kit/README.md](kit/README.md).
 
 ## Thanks
 
