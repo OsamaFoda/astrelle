@@ -59,6 +59,13 @@ export function openSettings(win, section = null) {
   if (page?.defaultView?.aetherShowAstrelle) page.defaultView.aetherShowAstrelle(section);
 }
 
+async function onlyOurPolicies() {
+  if (Services.policies.status !== Services.policies.ACTIVE) return false;
+  const ours = (await (await fetch("chrome://aether/content/policies.json")).json()).policies;
+  return Object.entries(Services.policies.getActivePolicies())
+    .every(([name, value]) => name in ours && JSON.stringify(value) === JSON.stringify(ours[name]));
+}
+
 // Astrelle's section in Firefox's Settings: the page in a frame beside Firefox's list, in place of
 // Firefox's own sections while it's chosen, "Astrelle" marked in the list as Firefox marks its own.
 function addSection(win, page) {
@@ -79,6 +86,16 @@ function addSection(win, page) {
     style.textContent = ".logo { display: none !important; }";
     nav.shadowRoot?.append(style);
   });
+
+  // Firefox's "Your browser is being managed by your organization": Astrelle's own policies (its
+  // search engine, no telemetry: ui/policies.json) are no organization's, so it shows only when
+  // there are others, or other settings for them. (about:policies still lists them.)
+  onlyOurPolicies().then(ours => {
+    if (!ours) return;
+    const style = page.createElementNS(HTML, "style");
+    style.textContent = "#policies-container-content { display: none !important; }";
+    (page.head ?? page.documentElement).append(style);
+  }, error => console.error("Astrelle: policies", error));
 
   const frame = page.createElementNS(HTML, "iframe");
   frame.id = "aether-settings";
