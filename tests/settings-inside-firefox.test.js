@@ -1,7 +1,7 @@
 // timeout: 60
 // Astrelle Settings opens inside Firefox's Settings, as a section of its own beside Firefox's list
 // (not a tab of its own): "Astrelle" marked in the list, Firefox's own sections out of the way,
-// the page as long as it is (Firefox's page scrolls through it). Another of Firefox's sections
+// the page as long as it is (Firefox's page scrolls through it, not a frame). Another of Firefox's sections
 // takes its place, and "Astrelle" brings it back. Opened again from a menu, the same tab is used.
 // Firefox's logo by the "Settings" heading is left out: "Astrelle" has the one star.
 const wait = ms => new Promise(r => setTimeout(r, ms));
@@ -18,7 +18,7 @@ const out = {
   address: page.documentURI,
   opened: state(),
   inside: frame.contentDocument?.documentElement.hasAttribute("embedded") && !!frame.contentDocument.getElementById("protection"),
-  fullLength: frame.getBoundingClientRect().height > 1500,
+  fullLength: Math.abs(frame.getBoundingClientRect().height - frame.contentDocument.querySelector(".settings").scrollHeight) < 2,
   // One star: "Astrelle"'s, not Firefox's rose-gold logo by the "Settings" heading as well.
   oneStar: !nav.shadowRoot?.querySelector(".logo")?.checkVisibility(),
 };

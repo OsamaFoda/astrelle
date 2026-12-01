@@ -6,6 +6,7 @@ const tab = gBrowser.addTrustedTab("about:astrelle");
 gBrowser.selectedTab = tab;
 await wait(2000);
 const doc = tab.linkedBrowser.contentDocument;
+tab.linkedBrowser.contentWindow.aetherShowSection("language"); // its tab
 const win = doc.defaultView;
 const $ = id => doc.getElementById(id);
 const shown = item => item.checkVisibility();

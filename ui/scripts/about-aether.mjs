@@ -88,7 +88,7 @@ function addSection(win, page) {
 
   const jump = section => {
     if (!section) return;
-    const go = () => frame.contentDocument?.getElementById(section)?.scrollIntoView({ block: "start" });
+    const go = () => frame.contentWindow?.aetherShowSection?.(section);
     if (frame.contentDocument?.readyState === "complete") go();
     else frame.addEventListener("load", () => win.setTimeout(go, 300), { once: true });
   };

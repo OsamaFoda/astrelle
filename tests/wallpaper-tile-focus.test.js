@@ -6,6 +6,7 @@ const tab = gBrowser.addTrustedTab("about:astrelle");
 gBrowser.selectedTab = tab;
 await wait(3000);
 const doc = tab.linkedBrowser.contentDocument;
+tab.linkedBrowser.contentWindow.aetherShowSection("look"); // its tab
 const tile = doc.querySelector('#wallpapers [aria-pressed="true"]');
 const look = () => {
   const style = doc.defaultView.getComputedStyle(tile);

@@ -27,7 +27,56 @@ function pop(element) {
 
 // ---- Preferences ----
 
+// Each choice between a few (When the last tab closes…), a row: its name, then the chosen one's words
+// under it, and the choices as a pill of buttons at its end. (Picture choices, Layout and Light or
+// dark, stay as pictures.)
+for (const choices of document.querySelectorAll(".choices")) {
+  if (![...choices.children].every(choice => choice.classList.contains("slim"))) continue;
+  const name = choices.previousElementSibling?.localName === "h3" ? choices.previousElementSibling : null;
+  const row = document.createElement("div");
+  row.className = "row";
+  const words = Object.assign(document.createElement("span"), { className: "what" });
+  if (name) words.append(name);
+  words.append(Object.assign(document.createElement("small"), { className: "chosen" }));
+  choices.before(row);
+  choices.classList.add("pill");
+  row.append(words, choices);
+}
+const describeRows = () => {
+  for (const row of document.querySelectorAll(".row")) {
+    row.querySelector(".chosen").textContent = row.querySelector('.choice[aria-pressed="true"] small')?.textContent ?? "";
+  }
+};
+
+// One part at a time: the links across the top are its tabs, and the part slides in from the side
+// it's on. Opened at a part (#protection), that one.
+const parts = [...document.querySelectorAll(".settings > section.card")];
+const tabs = [...document.querySelectorAll("nav.jump a")];
+let shownPart = null;
+function showPart(id, slide = true) {
+  const part = parts.find(p => p.id === id) ?? parts[0];
+  if (part === shownPart) return;
+  const way = shownPart && parts.indexOf(part) < parts.indexOf(shownPart) ? -1 : 1;
+  for (const p of parts) p.hidden = p !== part;
+  for (const tab of tabs) tab.toggleAttribute("current", tab.getAttribute("href") === `#${part.id}`);
+  if (slide && shownPart && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    part.animate([{ opacity: 0, translate: `${way * 28}px 0` }, { opacity: 1, translate: "0 0" }],
+      { duration: 380, easing: "cubic-bezier(0.16, 1, 0.3, 1)" });
+  }
+  shownPart = part;
+}
+window.aetherShowSection = id => showPart(id);
+for (const tab of tabs) {
+  tab.addEventListener("click", event => {
+    event.preventDefault();
+    showPart(tab.getAttribute("href").slice(1));
+  });
+}
+showPart(location.hash.slice(1), false);
+window.addEventListener("hashchange", () => showPart(location.hash.slice(1)));
+
 function refresh() {
+  describeRows();
   for (const group of document.querySelectorAll("[data-pref]")) {
     const value = CHOICES[group.dataset.pref].get();
     for (const button of group.querySelectorAll("[data-value]")) {
@@ -282,17 +331,11 @@ window.addEventListener("unload", () => {
 }, { once: true });
 
 // Inside Firefox's Settings (scripts/about-aether.mjs): as long as the page is, so Firefox's page
-// scrolls through it, and the jump links scroll that page.
+// scrolls through it.
 if (window.frameElement) {
   document.documentElement.toggleAttribute("embedded", true);
   const fit = () => (window.frameElement.style.height = `${document.querySelector(".settings").scrollHeight}px`);
   new ResizeObserver(fit).observe(document.querySelector(".settings"));
-  document.addEventListener("click", event => {
-    const link = event.target.closest?.('a[href^="#"]');
-    if (!link) return;
-    event.preventDefault();
-    document.getElementById(link.getAttribute("href").slice(1))?.scrollIntoView({ behavior: "smooth", block: "start" });
-  });
 }
 
 refresh();
