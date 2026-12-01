@@ -2274,3 +2274,20 @@ split-view-footer[aether-own-page] {
     transform: none;
   }
 }
+
+/* A tab gliding between the pinned tiles and the other tabs (scripts/tab-pin.mjs): the boxes they
+ * sit in don't cut it off on the way (only while neither scrolls, so opening them moves nothing),
+ * and it passes over the tabs, not under them. */
+#tabbrowser-tabs[aether-pin-moving] :is(#pinned-tabs-container, #tabbrowser-arrowscrollbox)::part(scrollbox) {
+  overflow: visible !important;
+}
+
+#tabbrowser-tabs[aether-pin-moving] #pinned-tabs-container:has(> [aether-pin-flying]) {
+  position: relative;
+  z-index: 2;
+}
+
+.tabbrowser-tab[aether-pin-flying] {
+  position: relative;
+  z-index: 2;
+}
