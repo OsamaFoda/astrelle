@@ -13,7 +13,7 @@ even if there's more we'd like to polish: that's what updates are for.
       installs.
 - [ ] **A README that tells people why.** What Astrelle is, the story (a calm, smooth browser built for
       capped and expensive internet), three screenshots or a short recording, and how to install.
-      *Drafted 30 Nov with two screenshots; a short recording of the motion added 1 Dec.*
+      *Drafted 30 Nov with two screenshots; a film of the motion added 1 Dec (`tools/film/film.py` remakes it).*
 - [x] **A license:** the Mozilla Public License 2.0 (`LICENSE`), as Firefox and Sip.
 - [ ] **Release notes for 1.0**, in plain words. *Drafted 1 Dec: release-notes/1.0.md.*
 - [ ] **The release itself:** built in the cloud from `main`, published on GitHub (not a draft).
