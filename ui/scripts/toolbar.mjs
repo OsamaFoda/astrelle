@@ -1,15 +1,18 @@
 // Astrelle's toolbar layout, set once per profile (and updated whenever LAYOUT goes up): back,
-// forward, reload and home, the address bar, workspaces, then add-ons, Split View and Compact Mode.
+// forward, reload and home, the address bar, workspaces, then the add-ons menu, Split View and
+// Compact Mode. Add-ons' own buttons are all in the add-ons menu (the puzzle piece), not strewn
+// along the toolbar or the sidebar's foot: added ones too, wherever they ask to go. "Pin to
+// toolbar" in that menu still puts one on the toolbar, as in Firefox.
 // In the sidebar that's a row of buttons over the address bar (styles/aether.css); with top tabs,
 // one row. Firefox's sidebar button goes, as Compact Mode does its job (scripts/compact-mode.mjs),
 // and so do Firefox View and the tab list, which the sidebar already shows.
 // Runs after the other scripts so their buttons exist.
 
 const { CustomizableUI } = ChromeUtils.importESModule("moz-src:///browser/components/customizableui/CustomizableUI.sys.mjs");
-import { showSipButton } from "./choices.mjs";
+const { AddonManager } = ChromeUtils.importESModule("resource://gre/modules/AddonManager.sys.mjs");
 
 const PREF = "aether.toolbarLayout";
-const LAYOUT = 3; // 2: the home button; 3: Sip's button out of the add-ons menu
+const LAYOUT = 4; // 2: the home button; 3: Sip's button out of the add-ons menu; 4: every add-on's in it
 const ORDER = ["back-button", "forward-button", "stop-reload-button", "home-button", "vertical-spacer", "urlbar-container",
   "aether-workspaces", "unified-extensions-button", "aether-split-view", "aether-compact-mode"];
 const REMOVE = ["sidebar-button", "firefox-view-button", "alltabs-button"];
@@ -21,14 +24,46 @@ const CHANGES = {
     const spacer = CustomizableUI.getPlacementOfWidget("vertical-spacer");
     CustomizableUI.addWidgetToArea("home-button", CustomizableUI.AREA_NAVBAR, spacer?.area === CustomizableUI.AREA_NAVBAR ? spacer.position : undefined);
   },
-  3: () => showSipButton(),
+  3: () => {}, // (Sip's button on the toolbar: undone by 4)
+  4: () => addonsInMenu(),
 };
 // What Firefox's own toolbar has that a new Astrelle profile's doesn't (its vertical-tabs toolbar
 // starts without them), for Restore Defaults to take out again.
 const FIREFOX_ONLY = ["downloads-button", "fxa-toolbar-menu-button"];
 
+// Every add-on button on the toolbar, into the add-ons menu.
+function addonsInMenu() {
+  for (const id of CustomizableUI.getWidgetIdsInArea(CustomizableUI.AREA_NAVBAR)) {
+    if (id.endsWith("-browser-action")) CustomizableUI.addWidgetToArea(id, CustomizableUI.AREA_ADDONS);
+  }
+}
+
+// An add-on installed from now on that puts its button on the toolbar has it in the menu instead,
+// once, as it arrives (its button is made just after it's installed); pinning it afterwards, and
+// where an add-on you have is when it updates, is up to you. (The button's id is Firefox's: the add-on's, made safe, then "-browser-action".)
+let watchingInstalls = false;
+function addonsArriveInMenu() {
+  if (watchingInstalls) return;
+  watchingInstalls = true;
+  const arriving = new Set();
+  const place = id => {
+    if (!arriving.has(id) || CustomizableUI.getPlacementOfWidget(id)?.area !== CustomizableUI.AREA_NAVBAR) return;
+    arriving.delete(id);
+    CustomizableUI.addWidgetToArea(id, CustomizableUI.AREA_ADDONS);
+  };
+  AddonManager.addAddonListener({
+    onInstalling(addon) {
+      const id = `${addon.id.toLowerCase().replace(/[^a-z0-9_-]/g, "_")}-browser-action`;
+      // (Not an update: an add-on you have already has its place, wherever you put it.)
+      if (!CustomizableUI.getPlacementOfWidget(id)) arriving.add(id);
+    },
+  });
+  CustomizableUI.addListener({ onWidgetAfterCreation: place, onWidgetAdded: place });
+}
+
 export function init(win) {
   keyboardThroughContents(win);
+  addonsArriveInMenu();
 
   // Customize Toolbar's Restore Defaults puts back Firefox's toolbar (and its top tabs), so on
   // leaving Customize, a reset that's still there (not undone, nothing changed since) becomes
@@ -78,8 +113,7 @@ function applyLayout() {
   for (const id of REMOVE) {
     if (CustomizableUI.getPlacementOfWidget(id)) CustomizableUI.removeWidgetFromArea(id);
   }
-  // Add-on buttons the toolbar already has (like uBlock Origin's) sit with the add-ons button.
-  const addons = CustomizableUI.getWidgetIdsInArea(CustomizableUI.AREA_NAVBAR).filter(id => id.endsWith("-browser-action"));
-  const order = ORDER.flatMap(id => id === "unified-extensions-button" ? [id, ...addons] : [id]);
-  order.forEach((id, position) => CustomizableUI.addWidgetToArea(id, CustomizableUI.AREA_NAVBAR, position));
+  // Add-on buttons the toolbar already has (like uBlock Origin's) go into the add-ons menu.
+  addonsInMenu();
+  ORDER.forEach((id, position) => CustomizableUI.addWidgetToArea(id, CustomizableUI.AREA_NAVBAR, position));
 }

@@ -1,9 +1,10 @@
 // timeout: 45
-// Sip's button, with its budget badge, sits on the toolbar beside the add-ons button (not hidden in
-// the add-ons menu) for a profile whose toolbar layout predates it.
+// Sip's button is in the add-ons menu with every other add-on's, even for a profile whose toolbar
+// layout once put it on the toolbar; "Show Sip in the toolbar" (Astrelle Settings) puts it there.
 const { CustomizableUI } = ChromeUtils.importESModule("moz-src:///browser/components/customizableui/CustomizableUI.sys.mjs");
 const { AddonManager } = ChromeUtils.importESModule("resource://gre/modules/AddonManager.sys.mjs");
 const { FileUtils } = ChromeUtils.importESModule("resource://gre/modules/FileUtils.sys.mjs");
+const { showSipButton } = ChromeUtils.importESModule("chrome://aether/content/scripts/sip.mjs");
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const ID = "sip_osamafoda_github_io-browser-action";
 Services.prefs.setIntPref("aether.toolbarLayout", 2);
@@ -13,7 +14,9 @@ await wait(1500);
 const xpi = PathUtils.join(Services.env.get("ASTRELLE_UI"), "extensions", "sip@osamafoda.github.io.xpi"); // the ui/ being checked
 await AddonManager.installTemporaryAddon(new FileUtils.File(xpi));
 await wait(2000);
-const placement = CustomizableUI.getPlacementOfWidget(ID);
-const inBar = Boolean(win.document.getElementById("nav-bar-customization-target").querySelector(`#${ID}`));
+const area = CustomizableUI.getPlacementOfWidget(ID)?.area;
+showSipButton();
+await wait(300);
+const asked = CustomizableUI.getPlacementOfWidget(ID)?.area;
 win.close();
-return { ok: placement?.area === CustomizableUI.AREA_NAVBAR && inBar, area: placement?.area, inBar, layout: Services.prefs.getIntPref("aether.toolbarLayout") };
+return { ok: area === CustomizableUI.AREA_ADDONS && asked === CustomizableUI.AREA_NAVBAR, area, asked, layout: Services.prefs.getIntPref("aether.toolbarLayout") };

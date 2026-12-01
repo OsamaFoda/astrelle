@@ -1405,8 +1405,22 @@ notification-message::before {
   }
 }
 
-#trustpanel-popup {
-  --trustpanel-background: color-mix(in srgb, var(--aether-accent) 24%, transparent);
+/* (Firefox sets the card's colour for each state of its tracking protection: all but its warning
+ * take the theme's.) */
+#trustpanel-popup:not([tracking-protection="warning"]) {
+  --trustpanel-background: color-mix(in srgb, var(--aether-accent) 24%, transparent) !important;
+}
+
+/* The address bar's icon for a safe site is Veil's eye, not Firefox's shield: closed, in the
+ * theme's colour, while Veil guards the page; open when it's paused or off. Firefox's icons for a
+ * site that isn't safe stay its own. */
+:root[aether-veil="guard"] #trust-icon-container.secure {
+  list-style-image: url("chrome://aether/content/icons/veil.svg");
+  fill: var(--aether-accent);
+}
+
+:root[aether-veil="open"] #trust-icon-container.secure {
+  list-style-image: url("chrome://aether/content/icons/veil-open.svg");
 }
 
 #trustpanel-popup[aether-veil]:not([connection="not-secure"], [connection="cert-error-page"]) :is(#trustpanel-graphic-image, #trustpanel-graphic-image-legacy) {

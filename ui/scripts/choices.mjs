@@ -109,7 +109,6 @@ export async function setSip(on) {
   }
   await allowPrivate(addon);
   await sipSet({ "opt.firstRunDone": true, host: "astrelle" });
-  showSipButton();
   followSipMedia();
   migrateSip();
 }

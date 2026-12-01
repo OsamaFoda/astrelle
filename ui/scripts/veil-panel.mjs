@@ -1,6 +1,7 @@
 // Veil where you'd look for it. Its button (uBlock Origin's, at the sidebar's foot or on the toolbar)
 // is Veil's closed eye in the colour theme's colour, open while it's off for the page
-// (styles/aether.css), named Veil; and the panel the
+// (styles/aether.css), named Veil; so is the address bar's icon for the page, in place of Firefox's
+// shield (:root[aether-veil], "guard" or "open"); and the panel the
 // address bar's shield opens, where Firefox said "Astrelle is on guard" for its own tracking
 // protection, says Veil is: how much it blocked on the page (the count on its button), and a
 // button for Veil on this site, which opens its own panel (uBlock's, with its switch for the
@@ -26,16 +27,32 @@ export function init(win) {
   const name = target => {
     const tip = target.getAttribute("tooltiptext");
     if (tip?.includes("uBlock Origin")) target.setAttribute("tooltiptext", tip.replaceAll("uBlock Origin", tr("astrelle-veil")));
-    const off = /-off\b/.test(target.closest("toolbaritem, toolbarbutton")?.getAttribute("style") ?? "");
-    target.closest("toolbaritem, toolbarbutton")?.toggleAttribute("aether-veil-off", off);
+    const off = /-off\b/.test(target.getAttribute("style") ?? ""); // (its picture is on the button)
+    target.closest("toolbaritem")?.toggleAttribute("aether-veil-off", off);
+    showState();
   };
+  // The address bar's eye: closed while Veil guards this page, open when it's paused or off.
+  let on = false;
+  const showState = () => {
+    const paused = button()?.closest("toolbaritem")?.hasAttribute("aether-veil-off");
+    doc.documentElement.setAttribute("aether-veil", on && !paused ? "guard" : "open");
+  };
+  const checkOn = async () => {
+    on = !!(await AddonManager.getAddonByID(UBLOCK))?.isActive;
+    showState();
+  };
+  const addons = { onEnabled: checkOn, onDisabled: checkOn, onInstalled: checkOn, onUninstalled: checkOn };
+  AddonManager.addAddonListener(addons);
+  win.addEventListener("unload", () => AddonManager.removeAddonListener(addons), { once: true });
+  checkOn();
+
   const watched = new WeakSet();
   const watch = () => {
     const target = button();
     if (!target || watched.has(target)) return;
     watched.add(target);
     name(target);
-    new win.MutationObserver(() => name(target)).observe(target.closest("toolbaritem, toolbarbutton") ?? target,
+    new win.MutationObserver(() => name(target)).observe(target.closest("toolbaritem") ?? target,
       { attributes: true, subtree: true, attributeFilter: ["tooltiptext", "style"] });
   };
   watch();
@@ -63,9 +80,11 @@ export function init(win) {
         const open = panel.hasAttribute("aether-veil");
         panel.hidePopup();
         if (open) {
-          // Its own panel, as a click on its button opens it.
+          // Its own panel, as a click on its button opens it (in the add-ons menu, that first).
           const target = button();
-          target?.dispatchEvent(new win.CustomEvent("command", { bubbles: true, cancelable: true }));
+          const inMenu = CustomizableUI.getPlacementOfWidget(UBLOCK_WIDGET)?.area === CustomizableUI.AREA_ADDONS;
+          (inMenu ? win.gUnifiedExtensions.openPanel(null, "extension_browser_action_popup") : Promise.resolve())
+            .then(() => target?.dispatchEvent(new win.CustomEvent("command", { bubbles: true, cancelable: true })));
         } else {
           win.switchToTabHavingURI("about:astrelle#protection", true, { triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal() });
         }
@@ -76,7 +95,7 @@ export function init(win) {
     const addon = await AddonManager.getAddonByID(UBLOCK);
     const on = !!addon?.isActive;
     const target = button();
-    const paused = on && target?.closest("toolbaritem, toolbarbutton")?.hasAttribute("aether-veil-off");
+    const paused = on && target?.closest("toolbaritem")?.hasAttribute("aether-veil-off");
     const count = target?.getAttribute("badge") || "0";
     panel.toggleAttribute("aether-veil", on);
     panel.toggleAttribute("aether-veil-open", !on || paused); // its eye, open

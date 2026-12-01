@@ -54,7 +54,7 @@ for (let i = 0; i < 40 && !(await AddonManager.getAddonByID(UBLOCK))?.isActive; 
 out.running = (await AddonManager.getAddonByID(UBLOCK))?.isActive;
 out.standIn = (await AddonManager.getAddonByID(UBLOCK))?.name === "uBlock Origin (stand-in)";
 out.noDuplicates = new Set(selected).size === selected?.length;
-out.buttonOnToolbar = CustomizableUI.getPlacementOfWidget("ublock0_raymondhill_net-browser-action")?.area === "nav-bar";
+out.buttonInMenu = CustomizableUI.getPlacementOfWidget("ublock0_raymondhill_net-browser-action")?.area === "unified-extensions-area";
 // Once: a list turned off afterwards isn't added back.
 const extension = WebExtensionPolicy.getByID(UBLOCK).extension;
 const db = await ExtensionStorageIDB.open(ExtensionStorageIDB.getStoragePrincipal(extension));

@@ -297,8 +297,6 @@ async function finish(sip) {
   if (placement) {
     const { area, position } = JSON.parse(placement);
     CustomizableUI.addWidgetToArea(SIP_WIDGET, area, position);
-  } else {
-    showSipButton();
   }
   await sipSet({ "opt.firstRunDone": true, host: "astrelle" });
   setState("done");
@@ -396,8 +394,8 @@ export async function allowPrivate(addon) {
   if (addon.isActive && !WebExtensionPolicy.getByID(addon.id)?.privateBrowsingAllowed) await addon.reload();
 }
 
-// Sip's button, whose badge shows how much of the budget is used, sits on the toolbar beside the
-// add-ons button rather than inside its menu, where the badge can't be seen.
+// Sip's button, whose badge shows how much of the budget is used, on the toolbar beside the add-ons
+// button, out of its menu: when asked for (Astrelle Settings, "Show Sip in the toolbar").
 export function showSipButton() {
   if (CustomizableUI.getPlacementOfWidget(SIP_WIDGET)?.area === CustomizableUI.AREA_NAVBAR) return;
   const addons = CustomizableUI.getPlacementOfWidget("unified-extensions-button");
