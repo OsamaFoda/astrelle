@@ -1,4 +1,4 @@
-<p align="center"><img src="ui/icons/star.png" width="112" alt=""></p>
+<p align="center"><img src="branding-src/star-on-silk.jpg" width="720" alt="Astrelle's star: rose-gold glass on black silk"></p>
 
 <h1 align="center">Astrelle</h1>
 
@@ -73,6 +73,7 @@ A Flatpak (for Flathub) is on its way. Windows and macOS may come later.
 Astrelle stands on [Firefox](https://www.mozilla.org/firefox/) and the work of everyone at Mozilla,
 and on [uBlock Origin](https://github.com/gorhill/uBlock) by Raymond Hill and its contributors. Sip,
 the data saver, is its own add-on: [Sip on addons.mozilla.org](https://addons.mozilla.org/firefox/addon/sip-data-saver/).
+The picture at the top (Astrelle's star on its Silk wallpaper) was made with Google's Gemini.
 
 Astrelle is free and open source, under the [Mozilla Public License 2.0](https://www.mozilla.org/MPL/2.0/),
 as Firefox is.
