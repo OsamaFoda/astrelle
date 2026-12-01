@@ -48,8 +48,16 @@ function show(name, dir = "forward") {
 
   const index = flow.indexOf(name);
   stage.dataset.step = name;
-  markScrolling(incoming);
-  setTimeout(() => markScrolling(incoming), 1200); // once its words have risen into place
+  // Measured once its words have risen into place: on their way up they reach past the panel's
+  // foot for a moment, and the step looked long enough to need the frosted strip, which showed
+  // behind its buttons and went again.
+  incoming.removeAttribute("scrolls");
+  rising = incoming;
+  Promise.allSettled(incoming.getAnimations({ subtree: true }).filter(a => a.effect?.getComputedTiming().iterations !== Infinity).map(a => a.finished))
+    .then(() => {
+      if (rising === incoming) rising = null;
+      if (current === incoming) markScrolling(incoming);
+    });
   // "Step 3 of 7": the choices, not the hello and the goodbye.
   const steps = flow.filter(step => step !== "hello" && step !== "done");
   const count = $("count");
@@ -69,7 +77,8 @@ function show(name, dir = "forward") {
 function markScrolling(step) {
   step.toggleAttribute("scrolls", step.scrollHeight > step.clientHeight + 1);
 }
-new ResizeObserver(() => current && markScrolling(current)).observe(document.querySelector(".panel"));
+let rising = null; // the step whose words are still rising into place (show)
+new ResizeObserver(() => current && current !== rising && markScrolling(current)).observe(document.querySelector(".panel"));
 for (const more of document.querySelectorAll("details")) more.addEventListener("toggle", () => markScrolling(more.closest(".step")));
 
 function next(from) {
