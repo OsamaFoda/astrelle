@@ -6,6 +6,7 @@
 // choices in scripts/choices.mjs.
 
 import { follow } from "../scripts/palette.mjs";
+import { silkWallpaper } from "../scripts/wallpaper.mjs";
 import { starURL } from "../scripts/app-icon.mjs";
 import { CHOICES, setProtection, setSip, saveSipBudget, saveSipUsedSoFar, saveSipYoutube } from "../scripts/choices.mjs";
 import { tr } from "../scripts/l10n.mjs";
@@ -60,10 +61,6 @@ function show(name, dir = "forward") {
   });
   back.hidden = index === 0 || name === "done";
   for (const scene of scenes) scene.toggleAttribute("active", scene.dataset.scenes.split(" ").includes(name));
-  // The orbiting planets are SVG animations, which CSS can't pause: run them only while seen.
-  const orbits = document.querySelector(".orbits");
-  if (name === "hello" && !matchMedia("(prefers-reduced-motion: reduce)").matches) orbits.unpauseAnimations();
-  else orbits.pauseAnimations();
   if (name === "done") summarize();
 }
 
@@ -112,6 +109,11 @@ function refresh() {
   $("theme-badge").dataset.theme = CHOICES.theme.get();
   const icon = starURL();
   document.querySelector('link[rel="icon"]').href = icon;
+  // The page's silk, in the theme's colour too (scripts/wallpaper.mjs makes it, once per theme).
+  silkWallpaper(window).then(url => {
+    document.body.style.setProperty("--silk", `url("${url}")`);
+    document.body.setAttribute("silk", "");
+  });
   for (const img of document.querySelectorAll(".orb")) {
     if (img.src === icon) continue;
     img.src = icon;
@@ -214,10 +216,6 @@ function decorate() {
     element.style.cssText = style;
     return element;
   };
-
-  // Stars scattered evenly-but-not-quite around the orb.
-  document.querySelector(".stars").replaceChildren(...Array.from({ length: 18 }, (_, i) =>
-    make("", `--x: ${(i * 37 + 11) % 94 + 2}%; --y: ${(i * 53 + 7) % 90 + 4}%; --s: ${2 + (i % 3)}px; --d: ${(i * 0.37) % 3}s`)));
 
   // Feed cards for the glass demo, twice over so the scroll loops without a seam.
   const cards = Array.from({ length: 8 }, (_, i) => {

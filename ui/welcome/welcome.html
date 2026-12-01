@@ -214,21 +214,9 @@
     </div>
 
     <div class="art" aria-hidden="true">
-      <!-- Welcome: the orb, with orbiting rings and stars (scattered by welcome.mjs) -->
+      <!-- Welcome: Astrelle's star, in the colour theme's colour, over the page's silk (welcome.mjs) -->
       <div class="scene hello" data-scenes="hello">
-        <span class="stars"></span>
-        <span class="halo"></span>
-        <svg class="orbits" viewBox="-200 -200 400 400">
-          <g transform="rotate(-16)">
-            <ellipse class="ring" rx="178" ry="60"/>
-            <circle class="planet" r="6"><animateMotion dur="28s" repeatCount="indefinite" path="M178 0A178 60 0 1 1-178 0 178 60 0 1 1 178 0"/></circle>
-          </g>
-          <g transform="rotate(24)">
-            <ellipse class="ring" rx="150" ry="46"/>
-            <circle class="planet small" r="4"><animateMotion dur="36s" repeatCount="indefinite" keyPoints="1;0" keyTimes="0;1" calcMode="linear" path="M150 0A150 46 0 1 1-150 0 150 46 0 1 1 150 0"/></circle>
-          </g>
-        </svg>
-        <img class="orb" src="chrome://aether/content/icons/star.png" alt="">
+        <img class="hero orb" id="hero" alt="">
       </div>
 
       <!-- Light or dark, colours and layout: a little Astrelle window that follows each choice -->
