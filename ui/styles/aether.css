@@ -1314,6 +1314,17 @@ notification-message::before {
   grid-auto-rows: 44px !important;
 }
 
+/* As tall as its rows, however many (up to two fifths of the sidebar, then it scrolls): no handle
+ * to drag to show the ones past the first row, as Firefox's needed. */
+#pinned-tabs-container[orient="vertical"] {
+  height: auto !important;
+  max-height: 40vh !important;
+}
+
+#vertical-pinned-tabs-splitter {
+  display: none !important;
+}
+
 #pinned-tabs-container[orient="vertical"] .tab-icon-image {
   width: 18px;
   height: 18px;

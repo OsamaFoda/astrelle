@@ -42,7 +42,7 @@ export function init(win) {
     on = !!(await AddonManager.getAddonByID(UBLOCK))?.isActive;
     showState();
   };
-  const addons = { onEnabled: checkOn, onDisabled: checkOn, onInstalled: checkOn, onUninstalled: checkOn };
+  const addons = { onEnabled: checkOn, onDisabled: checkOn, onInstalled: checkOn, onUninstalled: checkOn, onOperationCancelled: checkOn };
   AddonManager.addAddonListener(addons);
   win.addEventListener("unload", () => AddonManager.removeAddonListener(addons), { once: true });
   checkOn();
@@ -60,6 +60,16 @@ export function init(win) {
   const listener = { onWidgetAfterCreation: id => id === UBLOCK_WIDGET && win.setTimeout(watch), onWidgetAdded: id => id === UBLOCK_WIDGET && win.setTimeout(watch) };
   CustomizableUI.addListener(listener);
   win.addEventListener("unload", () => CustomizableUI.removeListener(listener), { once: true });
+  // And again on every tab switched to and page loaded: its button can be made after all that (in
+  // the add-ons menu), and its picture changes for the page you're on; the eye follows.
+  const again = () => {
+    watch();
+    const target = button();
+    if (target) name(target);
+    else showState();
+  };
+  win.gBrowser.tabContainer.addEventListener("TabSelect", () => win.setTimeout(again, 50));
+  win.gBrowser.addProgressListener({ onLocationChange: () => win.setTimeout(again, 50) });
 
   // The panel: Veil's words in place of Firefox's "on guard" ones, in the same card.
   doc.addEventListener("popupshowing", async event => {
