@@ -1,7 +1,7 @@
 // timeout: 60
 // Veil where you'd look for it: the address bar's shield opens a panel that says "Veil is on guard"
 // (not Firefox's "Astrelle is on guard") and how much Veil blocked on the page, the count on its
-// button; Veil's button is its own shield in the theme's colour, named Veil; and when the foot of
+// button; Veil's button is its own closed eye in the theme's colour (open when it's off for the page), named Veil; and when the foot of
 // the sidebar is too full, other add-ons' buttons give way, never Veil's. Without Veil, the panel
 // says it's off. (A stand-in for uBlock Origin here: an add-on with its id, putting 12 on its button.)
 const wait = ms => new Promise(r => setTimeout(r, ms));
@@ -45,7 +45,11 @@ const out = {
   inSight: node.checkVisibility() && !node.hasAttribute("aether-overflow"),
   othersGaveWay: document.querySelectorAll("[aether-overflow]").length > 0,
 };
+// Switched off for the page, its eye opens.
+node.setAttribute("aether-veil-off", "");
+out.eyeOpens = getComputedStyle(button).getPropertyValue("--webextension-toolbar-image").includes("veil-open.svg");
+node.removeAttribute("aether-veil-off");
 Services.prefs.clearUserPref("browser.urlbar.trustPanel.featureGate");
 const ok = out.without.header === "Veil is off" && out.with.header === "Veil is on guard" && out.with.text === "Veil blocked 12 ads and trackers on this page."
-  && out.with.firefoxHidden && out.ownIcon && out.named && out.inSight && out.othersGaveWay;
+  && out.with.firefoxHidden && out.ownIcon && out.named && out.inSight && out.othersGaveWay && out.eyeOpens;
 return { ok, ...out };

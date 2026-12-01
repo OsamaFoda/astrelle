@@ -1362,7 +1362,7 @@ notification-message::before {
 }
 
 /* ---- Veil (scripts/veil-panel.mjs) ----
- * Its button, uBlock Origin's, is Veil's shield in the theme's colour (greyed while it's switched
+ * Its button, uBlock Origin's, is Veil's closed eye in the theme's colour (open while it's switched
  * off for the page), in its place and in the add-ons menu. */
 #ublock0_raymondhill_net-browser-action,
 #ublock0_raymondhill_net-browser-action .unified-extensions-item-action-button {
@@ -1376,14 +1376,19 @@ notification-message::before {
     fill: var(--aether-accent);
   }
 
-  &[aether-veil-off] .toolbarbutton-icon {
-    fill: currentColor;
-    opacity: 0.45;
-  }
+}
+
+#ublock0_raymondhill_net-browser-action[aether-veil-off],
+#ublock0_raymondhill_net-browser-action[aether-veil-off] .unified-extensions-item-action-button {
+  --webextension-toolbar-image: url("chrome://aether/content/icons/veil-open.svg") !important;
+  --webextension-toolbar-image-dark: url("chrome://aether/content/icons/veil-open.svg") !important;
+  --webextension-menupanel-image: url("chrome://aether/content/icons/veil-open.svg") !important;
+  --webextension-menupanel-image-dark: url("chrome://aether/content/icons/veil-open.svg") !important;
 }
 
 /* The address bar's panel says what Veil does, in Firefox's "on guard" card, tinted with the
- * theme's colour, with Veil's shield; Firefox's warning for a site that isn't safe stays its own. */
+ * theme's colour, with Veil's eye, open when it's off or paused; Firefox's warning for a site that
+ * isn't safe stays its own. */
 #trustpanel-popup {
   #trustpanel-header,
   #trustpanel-description {
@@ -1400,13 +1405,22 @@ notification-message::before {
   }
 }
 
-#trustpanel-popup[aether-veil] {
+#trustpanel-popup {
   --trustpanel-background: color-mix(in srgb, var(--aether-accent) 24%, transparent);
 }
 
 #trustpanel-popup[aether-veil]:not([connection="not-secure"], [connection="cert-error-page"]) :is(#trustpanel-graphic-image, #trustpanel-graphic-image-legacy) {
   background-image: url("chrome://aether/content/icons/veil.svg") !important;
   fill: var(--aether-accent) !important;
+}
+
+#trustpanel-popup[aether-veil-open]:not([connection="not-secure"], [connection="cert-error-page"]) :is(#trustpanel-graphic-image, #trustpanel-graphic-image-legacy) {
+  background-image: url("chrome://aether/content/icons/veil-open.svg") !important;
+}
+
+#trustpanel-popup:not([aether-veil])[aether-veil-open]:not([connection="not-secure"], [connection="cert-error-page"]) :is(#trustpanel-graphic-image, #trustpanel-graphic-image-legacy) {
+  fill: currentColor !important;
+  opacity: 0.6;
 }
 
 /* Firefox's own sidebar button: Compact Mode does its job (scripts/compact-mode.mjs). Firefox

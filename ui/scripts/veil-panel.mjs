@@ -1,5 +1,6 @@
 // Veil where you'd look for it. Its button (uBlock Origin's, at the sidebar's foot or on the toolbar)
-// is Veil's shield in the colour theme's colour (styles/aether.css), named Veil; and the panel the
+// is Veil's closed eye in the colour theme's colour, open while it's off for the page
+// (styles/aether.css), named Veil; and the panel the
 // address bar's shield opens, where Firefox said "Astrelle is on guard" for its own tracking
 // protection, says Veil is: how much it blocked on the page (the count on its button), and a
 // button for Veil on this site, which opens its own panel (uBlock's, with its switch for the
@@ -21,7 +22,7 @@ export function init(win) {
   };
 
   // Its button: named Veil (uBlock names it after itself), and marked while it's switched off for
-  // the page (its own picture turns grey then: a file ending "-off").
+  // the page, when its eye opens (uBlock's own picture turns grey then: a file ending "-off").
   const name = target => {
     const tip = target.getAttribute("tooltiptext");
     if (tip?.includes("uBlock Origin")) target.setAttribute("tooltiptext", tip.replaceAll("uBlock Origin", tr("astrelle-veil")));
@@ -78,6 +79,7 @@ export function init(win) {
     const paused = on && target?.closest("toolbaritem, toolbarbutton")?.hasAttribute("aether-veil-off");
     const count = target?.getAttribute("badge") || "0";
     panel.toggleAttribute("aether-veil", on);
+    panel.toggleAttribute("aether-veil-open", !on || paused); // its eye, open
     const [header, description] = veil.querySelectorAll("label");
     header.value = on ? tr("astrelle-veil-on-guard") : tr("astrelle-veil-off");
     description.value = !on ? tr("astrelle-veil-off-description")
