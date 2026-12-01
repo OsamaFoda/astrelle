@@ -47,7 +47,6 @@ function refresh() {
     tile.setAttribute("aria-pressed", tile.dataset.url === wallpaper);
   }
   const icon = starURL();
-  $("logo").src = icon;
   document.querySelector('link[rel="icon"]').href = icon;
 }
 

@@ -10,7 +10,7 @@ await wait(2500);
 const name = url => url.split("/").pop();
 const stars = () => {
   const [w, s, h] = [welcome, settings, home].map(tab => tab.linkedBrowser.contentDocument);
-  return [...[...w.querySelectorAll(".orb"), s.getElementById("logo")].map(img => name(img.src)),
+  return [...[...w.querySelectorAll(".orb")].map(img => name(img.src)),
     ...[w, s, h].map(doc => name(doc.querySelector('link[rel="icon"]').href))];
 };
 const out = {};

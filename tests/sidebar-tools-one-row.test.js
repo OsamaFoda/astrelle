@@ -25,7 +25,7 @@ const look = () => {
   return {
     shown: bar.length,
     oneRow: new Set(bar.map(r => Math.round(r.top))).size === 1,
-    columns: own.every((r, i) => !bar[i] || Math.abs(r.left - bar[i].left) <= 1),
+    columns: own.every((r, i) => !bar[i] || Math.abs((r.left + r.right) / 2 - (bar[i].left + bar[i].right) / 2) <= 1), // (centre to centre)
     inside: Math.max(...bar.map(r => r.right)) <= document.getElementById("sidebar-container").getBoundingClientRect().right,
     waiting: document.querySelectorAll("[aether-overflow]").length,
   };

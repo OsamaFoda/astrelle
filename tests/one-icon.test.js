@@ -13,7 +13,7 @@ const look = async () => {
   const wdoc = welcome.linkedBrowser.contentDocument, sdoc = settings.linkedBrowser.contentDocument;
   const seen = {
     iconStep: !!wdoc.querySelector('.step[data-step="icon"]'),
-    pictures: [...wdoc.querySelectorAll(".orb"), sdoc.getElementById("logo")].map(img => img.src.split("/").pop()),
+    pictures: [...wdoc.querySelectorAll(".orb")].map(img => img.src.split("/").pop()),
     favicons: [wdoc, sdoc].map(doc => doc.querySelector('link[rel="icon"]').href.split("/").pop()),
     iconCard: !!sdoc.getElementById("icon") || !!sdoc.querySelector(".app-icon-card"),
     iconLink: !!sdoc.querySelector('a[href="#icon"]'),

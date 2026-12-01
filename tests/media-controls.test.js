@@ -29,7 +29,8 @@ await wait(3000);
 if (!song.soundPlaying && Services.env.get("CI") === "true") return { ok: true, skipped: "no sound device on this machine (CI)" };
 const other = gBrowser.selectedTab = gBrowser.addTrustedTab("about:robots");
 await wait(1500);
-const card = document.querySelector(".aether-media");
+// (A card goes when its tab is on or done with; one that plays again gets a new card.)
+let card = document.querySelector(".aether-media");
 const q = s => card.querySelector(s);
 const out = {
   soundPlaying: song.soundPlaying, active: song.linkedBrowser.browsingContext.mediaController.isActive,
@@ -53,6 +54,7 @@ q(".aether-media-mute").click(); await wait(300);
 q(".aether-media-title").click(); await wait(800);
 out.wentToTab = gBrowser.selectedTab === song && card.hidden;
 gBrowser.selectedTab = other; await wait(800);
+card = document.querySelector(".aether-media") ?? card;
 out.backWhenAway = !card.hidden;
 q(".aether-media-close").click(); await wait(500); // it slides out first
 out.closed = card.hidden;
@@ -66,6 +68,7 @@ const plain = gBrowser.selectedTab = gBrowser.addTrustedTab(PathUtils.toFileURI(
 await wait(3000);
 gBrowser.selectedTab = other;
 await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+card = document.querySelector(".aether-media") ?? card;
 out.animatesIn = card.getAnimations().length > 0;
 // Coming, it slides in from the sidebar's edge (the left here): partway, it's left of where it lands.
 const coming = card.getAnimations()[0];

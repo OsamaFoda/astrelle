@@ -1,7 +1,9 @@
 // Media controls in the sidebar, like Zen's: while audio or video plays in another tab (YouTube,
 // music), a glass card under the tabs shows what's playing, with play/pause, previous and next
 // (when the site offers them), mute, and the way back to its tab. It goes when you're on that tab,
-// when the media ends or its tab closes, or with ✕ (until that tab plays again).
+// when the media ends or its tab closes, or with ✕ (until that tab plays again). Several tabs
+// playing (YouTube and YouTube Music, say) have a card each, the one you heard last on top, up to
+// MOST of them.
 //
 // It asks Firefox's media controller (the one behind the keyboard's media keys and the desktop's
 // media panel): what's playing (the site's track details, or its tab's title and icon), whether
@@ -12,6 +14,7 @@ import { SPRING } from "./tab-lens.mjs";
 import { SPRING_TIME } from "./motion.mjs";
 
 const VERTICAL_TABS = "sidebar.verticalTabs";
+const MOST = 3;
 const CONTROLLER_EVENTS = ["activated", "deactivated", "metadatachange", "playbackstatechange", "positionstatechange", "supportedkeyschange"];
 
 export function init(win) {
@@ -26,35 +29,16 @@ export function init(win) {
     parent?.append(el);
     return el;
   };
-  // In the sidebar's slot for the tab list, after it: Firefox's own tab list stays as it is.
-  const card = html("div", "aether-media");
-  card.setAttribute("slot", "tabstrip");
-  card.hidden = true;
-  const head = html("div", "aether-media-head", card);
-  const art = html("img", "aether-media-art", head);
-  art.alt = "";
-  const words = html("div", "aether-media-words", head);
-  const title = html("div", "aether-media-title", words);
-  const artist = html("div", "aether-media-artist", words);
-  const close = html("button", "aether-media-button aether-media-close", head);
-  const controls = html("div", "aether-media-controls", card);
-  const previous = html("button", "aether-media-button aether-media-previous", controls);
-  const playPause = html("button", "aether-media-button aether-media-play", controls);
-  const next = html("button", "aether-media-button aether-media-next", controls);
-  const mute = html("button", "aether-media-button aether-media-mute", controls);
-  const track = html("div", "aether-media-track", card);
-  const bar = html("div", "aether-media-bar", track);
-  track.setAttribute("role", "slider");
-  track.tabIndex = 0;
-  main.append(card);
-
-  for (const [button, id] of [[close, "astrelle-media-close"], [previous, "astrelle-media-previous"], [next, "astrelle-media-next"]]) {
-    button.title = tr(id);
-    button.setAttribute("aria-label", tr(id));
-  }
+  const controllerOf = tab => {
+    try {
+      return tab.linkedBrowser?.browsingContext?.mediaController ?? null;
+    } catch {
+      return null;
+    }
+  };
 
   // Where each tab's media is, as its site last said (sites say so when it starts, seeks or
-  // pauses, not all the time): kept for every tab from the start, so the card has it when it
+  // pauses, not all the time): kept for every tab from the start, so its card has it when it
   // comes out later.
   const positions = new WeakMap(); // controller -> { duration, playbackRate, position, at, playing }
   const watched = new WeakSet();
@@ -75,154 +59,280 @@ export function init(win) {
     });
   };
 
-  // The tabs that played most recently first, so the card shows the one you last heard.
+  // The tabs that played most recently first, so the cards show the ones you last heard.
   let recent = [];
-  let shown = null; // the tab the card is for
-  let controller = null; // its media controller, listened to
   const dismissed = new WeakSet(); // closed with ✕, until they play again
   const playedNow = tab => {
     recent = [tab, ...recent.filter(t => t !== tab && t.isConnected)];
     dismissed.delete(tab);
   };
-  const controllerOf = tab => {
-    try {
-      return tab.linkedBrowser?.browsingContext?.mediaController ?? null;
-    } catch {
-      return null;
-    }
-  };
-
   for (const tab of gBrowser.tabs) {
     watch(tab);
     if (tab.soundPlaying) playedNow(tab);
   }
 
-  // Which tab, if any: one with media that isn't the tab you're on.
+  // Which tabs: ones with media that aren't the tab you're on, the last heard first.
   function choose() {
-    if (!Services.prefs.getBoolPref(VERTICAL_TABS, false)) return null;
-    return recent.find(tab => tab.isConnected && !tab.selected && !dismissed.has(tab) && controllerOf(tab)?.isActive) ?? null;
+    if (!Services.prefs.getBoolPref(VERTICAL_TABS, false)) return [];
+    return recent.filter(tab => tab.isConnected && !tab.selected && !dismissed.has(tab) && controllerOf(tab)?.isActive).slice(0, MOST);
   }
 
+  const cards = new Map(); // tab -> its card
   function update() {
-    const tab = choose();
-    const now = tab && controllerOf(tab);
-    if (now !== controller) {
-      for (const type of CONTROLLER_EVENTS) controller?.removeEventListener(type, onController);
-      controller = now;
-      for (const type of CONTROLLER_EVENTS) controller?.addEventListener(type, onController);
+    const wanted = choose();
+    for (const [tab, card] of cards) {
+      if (!wanted.includes(tab)) card.leave();
     }
-    shown = tab;
-    if (tab) show(tab); // filled in first, so it grows to its real height
-    appear(Boolean(tab));
-  }
-
-  // Coming, room opens for the card, so the tabs above move aside smoothly rather than jump, and it
-  // slides in from the sidebar's edge (the left, or the right in right-to-left languages) on
-  // Astrelle's spring. Going, it slides back out to that edge, as the sidebar itself does in compact
-  // mode, and then the room it took closes up.
-  let moving = null;
-  function appear(on) {
-    if (on === !card.hidden && !moving?.leaving) return;
-    moving?.cancel();
-    // The tab highlight's soft spring (scripts/tab-lens.mjs): a glide in with a slight settle.
-    const duration = win.matchMedia("(prefers-reduced-motion: reduce)").matches ? 1 : SPRING_TIME;
-    card.hidden = false;
-    const resting = win.getComputedStyle(card);
-    const full = { height: `${card.getBoundingClientRect().height}px`, marginTop: resting.marginTop, marginBottom: resting.marginBottom,
-                   paddingTop: resting.paddingTop, paddingBottom: resting.paddingBottom, opacity: 1, translate: "0 0", scale: "1" };
-    const none = { height: "0px", marginTop: "0px", marginBottom: "0px", paddingTop: "0px", paddingBottom: "0px",
-                   opacity: 0, translate: "0 12px", scale: "0.94" };
-    // Out with plain glides: a spring's overshoot would show the card again as it goes.
-    const edge = `${(resting.direction === "rtl" ? 1 : -1) * (card.getBoundingClientRect().width + 16)}px 0`;
-    moving = on
-      ? card.animate([
-        { ...none, translate: edge, scale: "1", easing: "cubic-bezier(0.3, 0, 0.2, 1)" },
-        { ...full, translate: edge, opacity: 0, offset: 0.35, easing: SPRING },
-        full,
-      ], { duration: duration * 1.4 })
-      : card.animate([
-        { ...full, easing: "cubic-bezier(0.4, 0, 0.9, 0.6)" },
-        { ...full, translate: edge, opacity: 0, offset: 0.6, easing: "cubic-bezier(0.3, 0, 0.2, 1)" },
-        { ...none, translate: edge, scale: "1" },
-      ], { duration: duration * 0.75, fill: "forwards" });
-    moving.leaving = !on;
-    const done = moving;
-    done.finished.then(() => {
-      if (moving !== done) return;
-      moving = null;
-      if (!on) {
-        card.hidden = true;
-        done.cancel();
+    // In the order heard, the last on top: a new one comes in above the others.
+    let after = null;
+    for (const tab of wanted) {
+      let card = cards.get(tab);
+      if (!card || card.leaving) {
+        card?.drop();
+        card = makeCard(tab);
+        cards.set(tab, card);
       }
-    }, () => {});
-  }
-
-  function show(tab) {
-    let details = {};
-    try {
-      details = controller.getMetadata() ?? {};
-    } catch {} // a page with no track details of its own
-    let host = "";
-    try {
-      host = tab.linkedBrowser.currentURI.host.replace(/^www\./, "");
-    } catch {}
-    title.textContent = details.title || tab.label;
-    artist.textContent = details.artist || host;
-    card.title = tr("astrelle-media-go-to-tab", { title: title.textContent });
-    // The site's picture for it (the largest that's small enough), or the tab's icon. (With no
-    // picture of its own, Firefox offers the tab's icon as one: that's drawn as an icon.)
-    const icon = tab.getAttribute("image");
-    const pictures = (details.artwork ?? []).filter(a => a.src && a.src !== icon && /^(https?|data|blob):/.test(a.src) && !/favicon/i.test(a.src));
-    const size = a => Math.max(0, ...String(a.sizes ?? "").split(/\s+/).map(s => parseInt(s, 10) || 0));
-    const picture = pictures.filter(a => size(a) <= 256).sort((a, b) => size(b) - size(a))[0] ?? pictures[0];
-    const src = picture?.src || icon || "chrome://global/skin/icons/defaultFavicon.svg";
-    if (art.getAttribute("src") !== src) art.src = src;
-    art.toggleAttribute("icon", !picture);
-
-    const playing = controller.isPlaying;
-    playPause.toggleAttribute("playing", playing);
-    playPause.title = tr(playing ? "astrelle-media-pause" : "astrelle-media-play");
-    playPause.setAttribute("aria-label", playPause.title);
-    // Previous and next are always there: the site's own, or else back to the start and on to
-    // the end (where a video site plays the next video, as YouTube does, and a player its next
-    // track). On to the end needs to know how long it is.
-    const keys = controller.supportedKeys ?? [];
-    const label = (button, id) => {
-      button.title = tr(id);
-      button.setAttribute("aria-label", button.title);
-    };
-    label(previous, keys.includes("previoustrack") ? "astrelle-media-previous" : "astrelle-media-restart");
-    label(next, keys.includes("nexttrack") ? "astrelle-media-next" : "astrelle-media-skip-to-end");
-    next.disabled = !keys.includes("nexttrack") && !positions.get(controller)?.duration;
-    mute.toggleAttribute("muted", tab.muted);
-    mute.title = tr(tab.muted ? "astrelle-media-unmute" : "astrelle-media-mute");
-    mute.setAttribute("aria-label", mute.title);
-    progress(playing);
-  }
-
-  // The thin line along the bottom: where it is now, then (while playing) a steady glide to the
-  // end at the media's own pace, so nothing has to run to keep it moving.
-  function progress(playing) {
-    const position = positions.get(controller);
-    if (!position?.duration || !Number.isFinite(position.duration)) {
-      track.hidden = true;
-      return;
+      card.refresh();
+      const place = after ? after.element.nextSibling : main.querySelector(".aether-media");
+      if (card.element !== place) main.insertBefore(card.element, place);
+      if (!card.element.isConnected) main.append(card.element);
+      card.come();
+      after = card;
     }
-    track.hidden = false;
-    const rate = position.playbackRate || 1;
-    const now = currentTime(position);
-    track.setAttribute("aria-label", tr("astrelle-media-position"));
-    track.setAttribute("aria-valuemin", 0);
-    track.setAttribute("aria-valuemax", Math.round(position.duration));
-    track.setAttribute("aria-valuenow", Math.round(now));
-    track.setAttribute("aria-valuetext", `${clock(now)} / ${clock(position.duration)}`);
-    if (dragging) return; // the line follows the pointer meanwhile
-    bar.style.transition = "none";
-    bar.style.width = `${(now / position.duration) * 100}%`;
-    if (!playing) return;
-    void bar.offsetWidth;
-    bar.style.transition = `width ${(position.duration - now) / rate}s linear`;
-    bar.style.width = "100%";
+  }
+
+  function makeCard(tab) {
+    // In the sidebar's slot for the tab list, after it: Firefox's own tab list stays as it is.
+    const element = html("div", "aether-media");
+    element.setAttribute("slot", "tabstrip");
+    element.hidden = true;
+    const head = html("div", "aether-media-head", element);
+    const art = html("img", "aether-media-art", head);
+    art.alt = "";
+    const words = html("div", "aether-media-words", head);
+    const title = html("div", "aether-media-title", words);
+    const artist = html("div", "aether-media-artist", words);
+    const close = html("button", "aether-media-button aether-media-close", head);
+    const controls = html("div", "aether-media-controls", element);
+    const previous = html("button", "aether-media-button aether-media-previous", controls);
+    const playPause = html("button", "aether-media-button aether-media-play", controls);
+    const next = html("button", "aether-media-button aether-media-next", controls);
+    const mute = html("button", "aether-media-button aether-media-mute", controls);
+    const track = html("div", "aether-media-track", element);
+    const bar = html("div", "aether-media-bar", track);
+    track.setAttribute("role", "slider");
+    track.tabIndex = 0;
+    main.append(element);
+    for (const [button, id] of [[close, "astrelle-media-close"], [previous, "astrelle-media-previous"], [next, "astrelle-media-next"]]) {
+      button.title = tr(id);
+      button.setAttribute("aria-label", tr(id));
+    }
+
+    const controller = controllerOf(tab);
+    const onController = () => update();
+    for (const type of CONTROLLER_EVENTS) controller?.addEventListener(type, onController);
+
+    // Coming, room opens for the card, so what's above moves aside smoothly rather than jump, and
+    // it slides in from the sidebar's edge (the left, or the right in right-to-left languages) on
+    // Astrelle's spring. Going, it slides back out to that edge, as the sidebar itself does in
+    // compact mode, and then the room it took closes up.
+    let moving = null;
+    const card = {
+      element,
+      tab,
+      leaving: false,
+      come: () => appear(true),
+      leave: () => appear(false),
+      refresh: () => show(),
+      drop: () => {
+        moving?.cancel();
+        for (const type of CONTROLLER_EVENTS) controller?.removeEventListener(type, onController);
+        element.hidden = true;
+        element.remove();
+        if (cards.get(tab) === card) cards.delete(tab);
+      },
+    };
+    function appear(on) {
+      if (on === !element.hidden && !moving?.leaving) return;
+      card.leaving = !on;
+      moving?.cancel();
+      // The tab highlight's soft spring (scripts/tab-lens.mjs): a glide in with a slight settle.
+      const duration = win.matchMedia("(prefers-reduced-motion: reduce)").matches ? 1 : SPRING_TIME;
+      element.hidden = false;
+      const resting = win.getComputedStyle(element);
+      const full = { height: `${element.getBoundingClientRect().height}px`, marginTop: resting.marginTop, marginBottom: resting.marginBottom,
+                     paddingTop: resting.paddingTop, paddingBottom: resting.paddingBottom, opacity: 1, translate: "0 0", scale: "1" };
+      const none = { height: "0px", marginTop: "0px", marginBottom: "0px", paddingTop: "0px", paddingBottom: "0px",
+                     opacity: 0, translate: "0 12px", scale: "0.94" };
+      // Out with plain glides: a spring's overshoot would show the card again as it goes.
+      const edge = `${(resting.direction === "rtl" ? 1 : -1) * (element.getBoundingClientRect().width + 16)}px 0`;
+      moving = on
+        ? element.animate([
+          { ...none, translate: edge, scale: "1", easing: "cubic-bezier(0.3, 0, 0.2, 1)" },
+          { ...full, translate: edge, opacity: 0, offset: 0.35, easing: SPRING },
+          full,
+        ], { duration: duration * 1.4 })
+        : element.animate([
+          { ...full, easing: "cubic-bezier(0.4, 0, 0.9, 0.6)" },
+          { ...full, translate: edge, opacity: 0, offset: 0.6, easing: "cubic-bezier(0.3, 0, 0.2, 1)" },
+          { ...none, translate: edge, scale: "1" },
+        ], { duration: duration * 0.75, fill: "forwards" });
+      moving.leaving = !on;
+      const done = moving;
+      done.finished.then(() => {
+        if (moving !== done) return;
+        moving = null;
+        if (!on) card.drop(); // gone: a tab that plays again gets a new card
+      }, () => {});
+    }
+
+    function show() {
+      if (!controller) return;
+      let details = {};
+      try {
+        details = controller.getMetadata() ?? {};
+      } catch {} // a page with no track details of its own
+      let host = "";
+      try {
+        host = tab.linkedBrowser.currentURI.host.replace(/^www\./, "");
+      } catch {}
+      title.textContent = details.title || tab.label;
+      artist.textContent = details.artist || host;
+      element.title = tr("astrelle-media-go-to-tab", { title: title.textContent });
+      // The site's picture for it (the largest that's small enough), or the tab's icon. (With no
+      // picture of its own, Firefox offers the tab's icon as one: that's drawn as an icon.)
+      const icon = tab.getAttribute("image");
+      const pictures = (details.artwork ?? []).filter(a => a.src && a.src !== icon && /^(https?|data|blob):/.test(a.src) && !/favicon/i.test(a.src));
+      const size = a => Math.max(0, ...String(a.sizes ?? "").split(/\s+/).map(s => parseInt(s, 10) || 0));
+      const picture = pictures.filter(a => size(a) <= 256).sort((a, b) => size(b) - size(a))[0] ?? pictures[0];
+      const src = picture?.src || icon || "chrome://global/skin/icons/defaultFavicon.svg";
+      if (art.getAttribute("src") !== src) art.src = src;
+      art.toggleAttribute("icon", !picture);
+
+      const playing = controller.isPlaying;
+      playPause.toggleAttribute("playing", playing);
+      playPause.title = tr(playing ? "astrelle-media-pause" : "astrelle-media-play");
+      playPause.setAttribute("aria-label", playPause.title);
+      // Previous and next are always there: the site's own, or else back to the start and on to
+      // the end (where a video site plays the next video, as YouTube does, and a player its next
+      // track). On to the end needs to know how long it is.
+      const keys = controller.supportedKeys ?? [];
+      const label = (button, id) => {
+        button.title = tr(id);
+        button.setAttribute("aria-label", button.title);
+      };
+      label(previous, keys.includes("previoustrack") ? "astrelle-media-previous" : "astrelle-media-restart");
+      label(next, keys.includes("nexttrack") ? "astrelle-media-next" : "astrelle-media-skip-to-end");
+      next.disabled = !keys.includes("nexttrack") && !positions.get(controller)?.duration;
+      mute.toggleAttribute("muted", tab.muted);
+      mute.title = tr(tab.muted ? "astrelle-media-unmute" : "astrelle-media-mute");
+      mute.setAttribute("aria-label", mute.title);
+      progress(playing);
+    }
+
+    // The thin line along the bottom: where it is now, then (while playing) a steady glide to the
+    // end at the media's own pace, so nothing has to run to keep it moving.
+    function progress(playing) {
+      const position = positions.get(controller);
+      if (!position?.duration || !Number.isFinite(position.duration)) {
+        track.hidden = true;
+        return;
+      }
+      track.hidden = false;
+      const rate = position.playbackRate || 1;
+      const now = currentTime(position);
+      track.setAttribute("aria-label", tr("astrelle-media-position"));
+      track.setAttribute("aria-valuemin", 0);
+      track.setAttribute("aria-valuemax", Math.round(position.duration));
+      track.setAttribute("aria-valuenow", Math.round(now));
+      track.setAttribute("aria-valuetext", `${clock(now)} / ${clock(position.duration)}`);
+      if (dragging) return; // the line follows the pointer meanwhile
+      bar.style.transition = "none";
+      bar.style.width = `${(now / position.duration) * 100}%`;
+      if (!playing) return;
+      void bar.offsetWidth;
+      bar.style.transition = `width ${(position.duration - now) / rate}s linear`;
+      bar.style.width = "100%";
+    }
+
+    // The line is a slider too: click or drag along it to go to that point, or use the arrow keys
+    // (5 seconds), Page Up and Down (a tenth of it), Home and End. Left to right whatever the
+    // language, as a timeline is.
+    let dragging = false;
+    function seek(seconds) {
+      const position = positions.get(controller);
+      if (!position?.duration) return;
+      const to = Math.max(0, Math.min(seconds, position.duration - 0.25));
+      controller.seekTo(to);
+      // Where it went, until the page says so itself (and if it doesn't).
+      positions.set(controller, { ...position, position: to, at: win.performance.now() });
+      progress(controller.isPlaying);
+    }
+    const fraction = event => {
+      const box = track.getBoundingClientRect();
+      return Math.max(0, Math.min(1, (event.clientX - box.left) / box.width));
+    };
+    track.addEventListener("pointerdown", event => {
+      if (event.button !== 0 || !positions.get(controller)?.duration) return;
+      event.preventDefault();
+      try {
+        track.setPointerCapture(event.pointerId); // drags on past the line's ends
+      } catch {}
+      dragging = true;
+      track.toggleAttribute("dragging", true);
+      bar.style.transition = "none";
+      bar.style.width = `${fraction(event) * 100}%`;
+    });
+    track.addEventListener("pointermove", event => {
+      if (dragging) bar.style.width = `${fraction(event) * 100}%`;
+    });
+    const drop = event => {
+      if (!dragging) return;
+      dragging = false;
+      track.toggleAttribute("dragging", false);
+      if (event.type === "pointerup") seek(fraction(event) * positions.get(controller).duration);
+      else progress(controller?.isPlaying);
+    };
+    track.addEventListener("pointerup", drop);
+    track.addEventListener("pointercancel", drop);
+    track.addEventListener("keydown", event => {
+      const position = positions.get(controller);
+      if (!position?.duration) return;
+      const now = currentTime(position);
+      const to = { ArrowRight: now + 5, ArrowLeft: now - 5, ArrowUp: now + 5, ArrowDown: now - 5,
+        PageUp: now + position.duration / 10, PageDown: now - position.duration / 10, Home: 0, End: position.duration }[event.key];
+      if (to === undefined) return;
+      event.preventDefault();
+      seek(to);
+    });
+
+    playPause.addEventListener("click", () => (controller?.isPlaying ? controller.pause() : controller?.play()));
+    previous.addEventListener("click", () => {
+      if (controller?.supportedKeys.includes("previoustrack")) controller.prevTrack();
+      else controller?.seekTo(0);
+    });
+    next.addEventListener("click", () => {
+      if (controller?.supportedKeys.includes("nexttrack")) return controller.nextTrack();
+      const duration = positions.get(controller)?.duration;
+      // Just short of the end (a seek to the very end is ignored): it ends by itself a moment later,
+      // which is what a site waits for to play the next one.
+      if (duration && Number.isFinite(duration)) controller.seekTo(Math.max(0, duration - 0.25));
+    });
+    mute.addEventListener("click", () => {
+      tab.toggleMuteAudio();
+      update();
+    });
+    close.addEventListener("click", () => {
+      dismissed.add(tab);
+      update();
+    });
+    // The picture and the words take you to its tab.
+    for (const part of [art, words]) {
+      part.addEventListener("click", () => {
+        gBrowser.selectedTab = tab;
+      });
+    }
+    return card;
   }
 
   // Where it is now, in seconds: the last position it gave, and the time it has played since.
@@ -234,87 +344,6 @@ export function init(win) {
     const s = Math.floor(seconds % 60), m = Math.floor(seconds / 60) % 60, h = Math.floor(seconds / 3600);
     return (h ? `${h}:${String(m).padStart(2, "0")}` : `${m}`) + `:${String(s).padStart(2, "0")}`;
   };
-
-  // The line is a slider too: click or drag along it to go to that point, or use the arrow keys
-  // (5 seconds), Page Up and Down (a tenth of it), Home and End. Left to right whatever the
-  // language, as a timeline is.
-  let dragging = false;
-  function seek(seconds) {
-    const position = positions.get(controller);
-    if (!position?.duration) return;
-    const to = Math.max(0, Math.min(seconds, position.duration - 0.25));
-    controller.seekTo(to);
-    // Where it went, until the page says so itself (and if it doesn't).
-    positions.set(controller, { ...position, position: to, at: win.performance.now() });
-    progress(controller.isPlaying);
-  }
-  const fraction = event => {
-    const box = track.getBoundingClientRect();
-    return Math.max(0, Math.min(1, (event.clientX - box.left) / box.width));
-  };
-  track.addEventListener("pointerdown", event => {
-    if (event.button !== 0 || !positions.get(controller)?.duration) return;
-    event.preventDefault();
-    try {
-      track.setPointerCapture(event.pointerId); // drags on past the line's ends
-    } catch {}
-    dragging = true;
-    track.toggleAttribute("dragging", true);
-    bar.style.transition = "none";
-    bar.style.width = `${fraction(event) * 100}%`;
-  });
-  track.addEventListener("pointermove", event => {
-    if (dragging) bar.style.width = `${fraction(event) * 100}%`;
-  });
-  const drop = event => {
-    if (!dragging) return;
-    dragging = false;
-    track.toggleAttribute("dragging", false);
-    if (event.type === "pointerup") seek(fraction(event) * positions.get(controller).duration);
-    else progress(controller?.isPlaying);
-  };
-  track.addEventListener("pointerup", drop);
-  track.addEventListener("pointercancel", drop);
-  track.addEventListener("keydown", event => {
-    const position = positions.get(controller);
-    if (!position?.duration) return;
-    const now = currentTime(position);
-    const to = { ArrowRight: now + 5, ArrowLeft: now - 5, ArrowUp: now + 5, ArrowDown: now - 5,
-      PageUp: now + position.duration / 10, PageDown: now - position.duration / 10, Home: 0, End: position.duration }[event.key];
-    if (to === undefined) return;
-    event.preventDefault();
-    seek(to);
-  });
-
-  // (After watch()'s own listeners, which were added first: the position is current by now.)
-  const onController = () => update();
-
-  playPause.addEventListener("click", () => (controller?.isPlaying ? controller.pause() : controller?.play()));
-  previous.addEventListener("click", () => {
-    if (controller?.supportedKeys.includes("previoustrack")) controller.prevTrack();
-    else controller?.seekTo(0);
-  });
-  next.addEventListener("click", () => {
-    if (controller?.supportedKeys.includes("nexttrack")) return controller.nextTrack();
-    const duration = positions.get(controller)?.duration;
-    // Just short of the end (a seek to the very end is ignored): it ends by itself a moment later,
-    // which is what a site waits for to play the next one.
-    if (duration && Number.isFinite(duration)) controller.seekTo(Math.max(0, duration - 0.25));
-  });
-  mute.addEventListener("click", () => {
-    shown?.toggleMuteAudio();
-    update();
-  });
-  close.addEventListener("click", () => {
-    if (shown) dismissed.add(shown);
-    update();
-  });
-  // The picture and the words take you to its tab.
-  for (const part of [art, words]) {
-    part.addEventListener("click", () => {
-      if (shown) gBrowser.selectedTab = shown;
-    });
-  }
 
   const tabs = gBrowser.tabContainer;
   tabs.addEventListener("TabAttrModified", event => {
@@ -332,12 +361,17 @@ export function init(win) {
   gBrowser.addTabsProgressListener({
     onLocationChange: browser => {
       const tab = gBrowser.getTabForBrowser(browser);
-      if (tab) watch(tab);
+      if (!tab) return;
+      watch(tab);
+      // Its card listens to the old controller: a new card for the new one.
+      const card = cards.get(tab);
+      if (card && !card.leaving) card.drop();
       if (recent.includes(tab)) win.setTimeout(update, 0);
     },
   });
   Services.prefs.addObserver(VERTICAL_TABS, update);
   win.addEventListener("unload", () => Services.prefs.removeObserver(VERTICAL_TABS, update), { once: true });
   update();
-  win.aetherMedia = { update, get tab() { return shown; } };
+  // (The one heard last, and all of them in order.)
+  win.aetherMedia = { update, get tab() { return choose()[0] ?? null; }, get tabs() { return choose(); } };
 }

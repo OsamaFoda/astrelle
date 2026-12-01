@@ -404,8 +404,8 @@ toolbarbutton:hover:active .toolbarbutton-badge-stack {
     padding-bottom: var(--aether-toolbox-bottom, 0px) !important;
   }
 
-  /* The tabs end above the workspaces' row; with the media card under them (it follows the tab
-     list), the card does instead. */
+  /* The tabs end above the workspaces' row; with media cards under them (they follow the tab
+     list), the last card does instead. */
   #vertical-tabs {
     padding-bottom: var(--aether-ws-height, 0px) !important;
   }
@@ -414,7 +414,7 @@ toolbarbutton:hover:active .toolbarbutton-badge-stack {
     padding-bottom: 0 !important;
   }
 
-  sidebar-main > .aether-media:not([hidden]) {
+  sidebar-main > .aether-media:not([hidden]):not(:has(~ .aether-media:not([hidden]))) {
     margin-bottom: calc(var(--aether-ws-height, 0px) + 6px);
   }
 
@@ -1361,6 +1361,28 @@ notification-message::before {
   z-index: -1;
 }
 
+/* The address bar's "Astrelle" badge on Astrelle's (and Firefox's own) pages: its star in the colour
+ * theme's colour, as on the pages themselves (scripts/app-icon.mjs); Rose's is the star's own. */
+:root[aether-palette="nebula"] #identity-box.chromeUI #identity-icon {
+  list-style-image: url("chrome://aether/content/icons/star-nebula.png") !important;
+}
+
+:root[aether-palette="ocean"] #identity-box.chromeUI #identity-icon {
+  list-style-image: url("chrome://aether/content/icons/star-ocean.png") !important;
+}
+
+:root[aether-palette="aurora"] #identity-box.chromeUI #identity-icon {
+  list-style-image: url("chrome://aether/content/icons/star-aurora.png") !important;
+}
+
+:root[aether-palette="sunset"] #identity-box.chromeUI #identity-icon {
+  list-style-image: url("chrome://aether/content/icons/star-sunset.png") !important;
+}
+
+:root[aether-palette="graphite"] #identity-box.chromeUI #identity-icon {
+  list-style-image: url("chrome://aether/content/icons/star-graphite.png") !important;
+}
+
 /* ---- Veil (scripts/veil-panel.mjs) ----
  * Its button, uBlock Origin's, is Veil's closed eye in the theme's colour (open while it's switched
  * off for the page), in its place and in the add-ons menu. */
@@ -1603,6 +1625,13 @@ notification-message::before {
     transform: scale(1.08);
   }
 
+  /* (The sidebar's own tools, touched, the same: styles/sidebar-tools.css.) */
+  sidebar-main {
+    --aether-tool-radius: 999px;
+    --aether-tool-hover-shadow: var(--aether-liquid-light), inset 0 0 0 1px rgba(255, 255, 255, 0.25);
+    --aether-tool-hover-scale: 1.08;
+  }
+
   /* Menus and popups: clearer glass, a bright edge, rounder. (They're separate small windows, so
    * nothing behind them can blur.) */
   menupopup,
@@ -1817,6 +1846,18 @@ split-view-footer[aether-own-page] {
 
   &[aether-urlbar-in-sidebar] #navigator-toolbox {
     z-index: 4;
+  }
+
+  /* In the standard look, the theme's own glows and sky, as the window has behind a docked sidebar,
+   * rather than a flat panel under a white sheen, which washed the colour out; the sheen fainter,
+   * and the glass's rim for its edge. */
+  &:not([aether-liquid]) #sidebar-container {
+    background: linear-gradient(165deg, rgba(255, 255, 255, 0.07), transparent 40%),
+                radial-gradient(circle 260px at 0% 18%, var(--aether-glow-1), transparent),
+                radial-gradient(circle 300px at 70% 55%, var(--aether-glow-2), transparent),
+                radial-gradient(circle 280px at 10% 92%, var(--aether-glow-3), transparent),
+                var(--aether-sky-2) !important;
+    box-shadow: var(--aether-rim), var(--aether-shadow);
   }
 
   /* In Frosted Glass, what's behind it is the website: the strip of it under the sidebar, blurred

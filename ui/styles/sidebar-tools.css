@@ -48,3 +48,27 @@
   display: none !important;
 }
 
+/* Touched, the sidebar's own tools look as the toolbar's tools under them do (aether.css): glass the
+ * same size, with its sheen and rim; in Frosted Glass a pill that swells a little (the shape and
+ * swell come from aether.css, which knows the look). */
+.tools-and-extensions moz-button {
+  --button-size-icon: 28px;
+  --button-min-height: 28px;
+  margin: 2px;
+}
+
+.tools-and-extensions moz-button::part(button) {
+  border-radius: var(--aether-tool-radius, 8px);
+  transition: scale var(--aether-spring-time, 420ms) var(--aether-spring), background-color var(--aether-quick, 160ms) ease;
+}
+
+.tools-and-extensions moz-button:hover::part(button) {
+  background-color: var(--toolbarbutton-background-color-hover, color-mix(in srgb, currentColor 17%, transparent));
+  background-image: var(--aether-sheen);
+  box-shadow: var(--aether-tool-hover-shadow, var(--aether-rim));
+  scale: var(--aether-tool-hover-scale, 1);
+}
+
+.tools-and-extensions moz-button:hover:active::part(button) {
+  scale: 0.9;
+}
