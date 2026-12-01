@@ -77,6 +77,15 @@ jobs:
           for tool in gnu-sed findutils coreutils gnu-tar; do echo "$(brew --prefix)/opt/$tool/libexec/gnubin" >> "$GITHUB_PATH"; done
           echo "$(brew --prefix)/bin" >> "$GITHUB_PATH"
 
+      # Windows: more room to swap. Firefox's biggest pieces (its Rust library above all) need more
+      # memory than the runner's 16 GB, and without it the build runs out late on.
+      - if: runner.os == 'Windows'
+        uses: al-cheb/configure-pagefile-action@v1.4
+        with:
+          minimum-size: 16GB
+          maximum-size: 32GB
+          disk-root: "D:"
+
       # Windows: MozillaBuild, the shell and tools Firefox is built with there.
       - if: runner.os == 'Windows'
         shell: pwsh
