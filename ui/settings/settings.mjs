@@ -281,6 +281,20 @@ window.addEventListener("unload", () => {
   stopFollowingSip();
 }, { once: true });
 
+// Inside Firefox's Settings (scripts/about-aether.mjs): as long as the page is, so Firefox's page
+// scrolls through it, and the jump links scroll that page.
+if (window.frameElement) {
+  document.documentElement.toggleAttribute("embedded", true);
+  const fit = () => (window.frameElement.style.height = `${document.querySelector(".settings").scrollHeight}px`);
+  new ResizeObserver(fit).observe(document.querySelector(".settings"));
+  document.addEventListener("click", event => {
+    const link = event.target.closest?.('a[href^="#"]');
+    if (!link) return;
+    event.preventDefault();
+    document.getElementById(link.getAttribute("href").slice(1))?.scrollIntoView({ behavior: "smooth", block: "start" });
+  });
+}
+
 refresh();
 refreshAddons();
 buildWallpapers();

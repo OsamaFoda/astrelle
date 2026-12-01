@@ -1,6 +1,8 @@
 // Astrelle Settings (settings/, every Astrelle setting on one page) at about:astrelle, and the ways to
 // it: "Astrelle Settings" in the ≡ menu, "Astrelle" at the top of Firefox's own Settings, and
-// "Astrelle Settings…" in the sidebar and toolbar right-click menus.
+// "Astrelle Settings…" in the sidebar and toolbar right-click menus. They open it inside Firefox's
+// Settings, as a section of its own beside Firefox's list of sections (about:preferences#astrelle),
+// not in a tab of its own; about:astrelle still opens it alone.
 
 import { starURL } from "./app-icon.mjs";
 import { tr } from "./l10n.mjs";
@@ -45,8 +47,71 @@ for (const [what, id, page] of [
   }
 }
 
-// To the Settings tab already open, even once a jump link has added a #section to its address.
-export const openSettings = win => win.switchToTabHavingURI(ABOUT, true, { ignoreFragment: "whenComparing" });
+const HTML = "http://www.w3.org/1999/xhtml";
+const PREFERENCES = "about:preferences#astrelle";
+
+// To Firefox's Settings, at Astrelle's section (and one of its own sections, e.g. "protection"):
+// the Settings tab already open, whichever section it's at, or a new one.
+export function openSettings(win, section = null) {
+  win.aetherSettingsSection = section;
+  win.switchToTabHavingURI(PREFERENCES, true, { ignoreFragment: "whenComparing" });
+  const page = win.gBrowser.selectedBrowser.contentDocument;
+  if (page?.defaultView?.aetherShowAstrelle) page.defaultView.aetherShowAstrelle(section);
+}
+
+// Astrelle's section in Firefox's Settings: the page in a frame beside Firefox's list, in place of
+// Firefox's own sections while it's chosen, "Astrelle" marked in the list as Firefox marks its own.
+function addSection(win, page) {
+  const nav = page.getElementById("categories");
+  const firefox = page.getElementById("mainPrefPane");
+  if (!nav || !firefox || page.getElementById("category-aether")) return;
+  const button = page.createElement("moz-page-nav-button");
+  button.id = "category-aether";
+  button.setAttribute("view", "paneAstrelle");
+  button.setAttribute("iconsrc", starURL());
+  button.textContent = "Astrelle";
+  nav.prepend(button);
+
+  const frame = page.createElementNS(HTML, "iframe");
+  frame.id = "aether-settings";
+  frame.hidden = true;
+  frame.style.cssText = "border: none; width: 100%; min-height: 400px; background: transparent";
+  firefox.after(frame);
+
+  const jump = section => {
+    if (!section) return;
+    const go = () => frame.contentDocument?.getElementById(section)?.scrollIntoView({ block: "start" });
+    if (frame.contentDocument?.readyState === "complete") go();
+    else frame.addEventListener("load", () => win.setTimeout(go, 300), { once: true });
+  };
+  const show = section => {
+    if (!frame.getAttribute("src")) frame.setAttribute("src", ABOUT); // loaded the first time it's chosen
+    firefox.hidden = true;
+    frame.hidden = false;
+    nav.currentView = "paneAstrelle";
+    page.querySelector(".main-content")?.scrollTo(0, 0);
+    jump(section);
+  };
+  const hide = () => {
+    if (frame.hidden) return;
+    frame.hidden = true;
+    firefox.hidden = false;
+  };
+  page.defaultView.aetherShowAstrelle = show;
+  button.addEventListener("click", clicked => {
+    clicked.stopImmediatePropagation(); // not Firefox's: it knows no such section
+    show(null);
+  }, true);
+  // Any of Firefox's own sections, or a search of its settings, takes its place again.
+  nav.addEventListener("click", event => {
+    if (event.target !== button && event.target.closest?.("moz-page-nav-button")) hide();
+  }, true);
+  page.getElementById("searchInput")?.addEventListener("input", hide);
+  // Opened at Astrelle's section: once Firefox has shown its own first.
+  if (page.location.hash === "#astrelle") {
+    page.defaultView.addEventListener("load", () => win.setTimeout(() => show(win.aetherSettingsSection), 0), { once: true });
+  }
+}
 
 export function init(win) {
   const doc = win.document;
@@ -78,17 +143,6 @@ export function init(win) {
   // Firefox's Settings page loads in this process, so its events reach the window.
   win.addEventListener("DOMContentLoaded", event => {
     const page = event.target;
-    if (!/^about:(preferences|settings)/.test(page.documentURI ?? "")) return;
-    const nav = page.getElementById("categories");
-    if (!nav || page.getElementById("category-aether")) return;
-    const button = page.createElement("moz-page-nav-button");
-    button.id = "category-aether";
-    button.setAttribute("iconsrc", starURL());
-    button.textContent = "Astrelle";
-    button.addEventListener("click", clicked => {
-      clicked.stopImmediatePropagation();
-      page.location.href = ABOUT;
-    }, true);
-    nav.prepend(button);
+    if (/^about:(preferences|settings)/.test(page.documentURI ?? "")) addSection(win, page);
   }, true);
 }

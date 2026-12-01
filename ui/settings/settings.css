@@ -347,3 +347,20 @@ html {
 .sip-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 #sip-status { margin: 0; }
 #day-note { color: var(--muted); }
+
+/* Inside Firefox's Settings, as one of its sections (scripts/about-aether.mjs): on its page's own
+ * background, at the top like its sections, as long as it is (the page scrolls, not a frame). */
+:root[embedded] body {
+  background: transparent;
+  min-height: 0;
+}
+
+:root[embedded] .sky {
+  display: none;
+}
+
+:root[embedded] .settings {
+  max-width: 720px;
+  margin: 0;
+  padding: 0 0 48px;
+}

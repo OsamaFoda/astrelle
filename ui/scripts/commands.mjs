@@ -22,16 +22,8 @@ const PALETTE_NAMES = { nebula: "settings-nebula", ocean: "settings-ocean", auro
   sunset: "settings-sunset", rose: "settings-rose", graphite: "settings-graphite" };
 
 const choices = () => ChromeUtils.importESModule(BASE + "scripts/choices.mjs").CHOICES;
-// Astrelle Settings, at one of its sections if asked, as its jump links go there.
-const openSettings = (win, section) => {
-  if (!section) return ChromeUtils.importESModule(BASE + "scripts/about-aether.mjs").openSettings(win);
-  win.switchToTabHavingURI(`about:astrelle#${section}`, true, { ignoreFragment: "whenComparing" });
-  // A Settings tab already open is only switched to (the page is in this process): scroll it there.
-  const page = win.gBrowser.selectedBrowser.contentDocument;
-  if (page?.readyState === "complete" && page.documentURI.startsWith("about:astrelle")) {
-    page.getElementById(section)?.scrollIntoView({ block: "start" });
-  }
-};
+// Astrelle Settings (in Firefox's Settings), at one of its sections if asked, as its jump links go there.
+const openSettings = (win, section) => ChromeUtils.importESModule(BASE + "scripts/about-aether.mjs").openSettings(win, section);
 const flip = pref => Services.prefs.setBoolPref(pref, !Services.prefs.getBoolPref(pref, false));
 const workspaceCount = () => {
   try {

@@ -12,6 +12,7 @@ const { AddonManager } = ChromeUtils.importESModule("resource://gre/modules/Addo
 const { CustomizableUI } = ChromeUtils.importESModule("moz-src:///browser/components/customizableui/CustomizableUI.sys.mjs");
 import { tr } from "./l10n.mjs";
 import { UBLOCK, UBLOCK_WIDGET } from "./veil.mjs";
+import { openSettings } from "./about-aether.mjs";
 
 const XUL = "http://www.mozilla.org/keymaster/gatekeeper/there.is.only.xul";
 
@@ -86,7 +87,7 @@ export function init(win) {
           (inMenu ? win.gUnifiedExtensions.openPanel(null, "extension_browser_action_popup") : Promise.resolve())
             .then(() => target?.dispatchEvent(new win.CustomEvent("command", { bubbles: true, cancelable: true })));
         } else {
-          win.switchToTabHavingURI("about:astrelle#protection", true, { triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal() });
+          openSettings(win, "protection");
         }
       });
       veil.append(action);
