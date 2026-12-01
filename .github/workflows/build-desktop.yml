@@ -1,13 +1,20 @@
 name: Build for Windows and macOS
 
 # Test builds of Astrelle for Windows (64-bit) and macOS (Apple Silicon), started by hand:
-#   gh workflow run build-desktop.yml
+#   gh workflow run build-desktop.yml                 (both)
+#   gh workflow run build-desktop.yml -f only=macos   (or only=windows)
 # Each is a zip in a draft release (only the repo's owner sees it), desktop-test-<run>: the program
 # with Astrelle's interface added, as the Linux build is, and its icon. Not yet: an update check
 # (they don't have one), or signing (on a Mac, open it the first time with a right-click, Open; on
 # Windows, "More info", "Run anyway").
 on:
   workflow_dispatch:
+    inputs:
+      only:
+        description: Build for one system only
+        type: choice
+        options: [both, windows, macos]
+        default: both
 
 permissions:
   contents: write
@@ -18,6 +25,7 @@ jobs:
     outputs:
       version: ${{ steps.find.outputs.version }}
       tag: ${{ steps.find.outputs.tag }}
+      systems: ${{ steps.find.outputs.systems }}
     steps:
       - uses: actions/checkout@v4
       - id: find
@@ -34,17 +42,20 @@ jobs:
             --notes "Test builds on Firefox $VERSION. No update check yet; unsigned (Mac: right-click, Open, the first time; Windows: More info, Run anyway)."
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          WINDOWS='{"os":"windows-2022","target":"windows-x86_64"}'
+          MACOS='{"os":"macos-15","target":"macos-arm64"}'
+          case "${{ inputs.only }}" in
+            windows) echo "systems=[$WINDOWS]" ;;
+            macos) echo "systems=[$MACOS]" ;;
+            *) echo "systems=[$WINDOWS,$MACOS]" ;;
+          esac >> "$GITHUB_OUTPUT"
 
   build:
     needs: version
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - os: windows-2022
-            target: windows-x86_64
-          - os: macos-15
-            target: macos-arm64
+        include: ${{ fromJSON(needs.version.outputs.systems) }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 355
     defaults:
