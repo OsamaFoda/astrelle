@@ -71,6 +71,14 @@ function addSection(win, page) {
   button.setAttribute("iconsrc", starURL());
   button.textContent = "Astrelle";
   nav.prepend(button);
+  // Firefox's logo by its "Settings" heading (Astrelle's star, rose gold): with "Astrelle" just under
+  // it, in the theme's colour, it was a second star, and another colour. The heading stands alone.
+  // (Its insides are made a moment after the page.)
+  page.defaultView.customElements.whenDefined("moz-page-nav").then(() => nav.updateComplete).then(() => {
+    const style = page.createElementNS(HTML, "style");
+    style.textContent = ".logo { display: none !important; }";
+    nav.shadowRoot?.append(style);
+  });
 
   const frame = page.createElementNS(HTML, "iframe");
   frame.id = "aether-settings";
