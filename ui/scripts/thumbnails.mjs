@@ -30,7 +30,7 @@ let queue = Promise.resolve(); // one at a time, so making them doesn't hog the 
 // one: otherwise every copy after it would wait for it for the rest of the session.
 const PATIENCE = 60000;
 
-function makeCopy(win, path, copy, frosted, patience) {
+function makeCopy(win, path, copy, frosted, tint, patience) {
   const current = worker ??= new win.ChromeWorker("chrome://aether/content/settings/thumbnail-worker.js");
   const id = ++asked;
   return new Promise(resolve => {
@@ -50,12 +50,13 @@ function makeCopy(win, path, copy, frosted, patience) {
     const timer = setTimeout(() => giveUp("the worker didn't answer"), patience);
     current.addEventListener("message", answer);
     current.addEventListener("error", fail);
-    current.postMessage({ id, path, copy, frosted });
+    current.postMessage({ id, path, copy, frosted, tint });
   });
 }
 
-// The copy's file: URL (making it first if needed), or null if the picture can't be read.
-export function thumbnail(url, win, { frosted = false, patience = PATIENCE } = {}) {
+// The copy's file: URL (making it first if needed), or null if the picture can't be read. With
+// tint (a colour, "#rrggbb"), the picture full size in that colour (scripts/wallpaper.mjs).
+export function thumbnail(url, win, { frosted = false, tint = null, patience = PATIENCE } = {}) {
   const job = queue.then(async () => {
     // Astrelle's own wallpaper is a file in its folder too.
     if (url?.startsWith("chrome:")) {
@@ -65,10 +66,10 @@ export function thumbnail(url, win, { frosted = false, patience = PATIENCE } = {
     try {
       const path = Services.io.newURI(url).QueryInterface(Ci.nsIFileURL).file.path;
       const { lastModified } = await IOUtils.stat(path);
-      const key = new Uint8Array(await win.crypto.subtle.digest("SHA-1", new TextEncoder().encode(`${path}|${lastModified}${frosted === "glass" ? "|glass" : frosted ? "|frosted" : ""}`)));
+      const key = new Uint8Array(await win.crypto.subtle.digest("SHA-1", new TextEncoder().encode(`${path}|${lastModified}${frosted === "glass" ? "|glass" : frosted ? "|frosted" : ""}${tint ? `|${tint}` : ""}`)));
       const copy = PathUtils.join(THUMBNAILS, `${[...key].map(b => b.toString(16).padStart(2, "0")).join("")}.jpg`);
       if (!(await IOUtils.exists(copy))) {
-        const { ok, error } = await makeCopy(win, path, copy, frosted, patience);
+        const { ok, error } = await makeCopy(win, path, copy, frosted, tint, patience);
         if (!ok) throw new Error(error);
       }
       return PathUtils.toFileURI(copy);

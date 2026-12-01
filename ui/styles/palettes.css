@@ -36,7 +36,7 @@
 [aether-palette="rose"] {
   --p-sky-1: #fde2ec; --p-sky-2: #f6e0f3; --p-sky-3: #fde6e3;
   --p-glow-1: #f7b3cc; --p-glow-2: #e9b5e4; --p-glow-3: #f8c0b8;
-  --p-accent: #db2777;
+  --p-accent: #a8565e; /* rose gold, as Astrelle's star */
   --p-wall-1: #f9a8d4; --p-wall-2: #c4b5fd;
 }
 
@@ -81,7 +81,7 @@
   [aether-palette="rose"] {
     --p-sky-1: #230a15; --p-sky-2: #1f0b1f; --p-sky-3: #240e0c;
     --p-glow-1: #4d1430; --p-glow-2: #42173f; --p-glow-3: #4a1c17;
-    --p-accent: #f472b6;
+    --p-accent: #e8a49c; /* rose gold, as Astrelle's star */
     --p-wall-1: #be185d; --p-wall-2: #4c1d95;
   }
 

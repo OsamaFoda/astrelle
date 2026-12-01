@@ -7,7 +7,7 @@ const { FileUtils } = ChromeUtils.importESModule("resource://gre/modules/FileUti
 import { UBLOCK } from "../scripts/veil.mjs";
 import { follow } from "../scripts/palette.mjs";
 import { starURL } from "../scripts/app-icon.mjs";
-import { CALM_WALLPAPER, chosenWallpaper, desktopWallpaper, SILK_WALLPAPER } from "../scripts/wallpaper.mjs";
+import { CALM_WALLPAPER, chosenWallpaper, desktopWallpaper, silkWallpaper } from "../scripts/wallpaper.mjs";
 import { thumbnail, wallpaperFiles, wallpaperFolder } from "../scripts/thumbnails.mjs";
 import { CHOICES, protectionState, setProtection, sipState, setSip, readSipBudget, saveSipBudget, followSipSettings, readSipSummary, readSipYoutube, saveSipYoutube, saveSipUsedSoFar, openSip, showSipButton } from "../scripts/choices.mjs";
 import { tr } from "../scripts/l10n.mjs";
@@ -89,7 +89,8 @@ function wallpaperTile(url, image, label) {
     img.decoding = "async";
     img.alt = "";
     tile.append(img);
-    thumbnail(image, window).then(src => src && (img.src = src));
+    // (Silk's picture, in the theme's colour, may still be in the making: its tile waits for it, not the others.)
+    Promise.resolve(image).then(picture => thumbnail(picture, window)).then(src => src && (img.src = src));
   }
   if (label) tile.append(Object.assign(document.createElement("span"), { textContent: label }));
   tile.addEventListener("click", () => {
@@ -116,6 +117,8 @@ function wallpaperChanged() {
   if (![...$("wallpapers").querySelectorAll("[data-url]")].some(tile => tile.dataset.url === url)) buildWallpapers();
 }
 Services.prefs.addObserver(WALLPAPER, wallpaperChanged);
+const paletteChanged = () => buildWallpapers(); // Silk's tile, in the theme's colour
+Services.prefs.addObserver("aether.palette", paletteChanged);
 
 // The theme's own wallpaper, Astrelle's two, the desktop's (if it's a picture a page can show: not GNOME's .jxl
 // ones or a slideshow), the pictures in ~/Pictures/Wallpapers, one chosen from elsewhere, then
@@ -123,7 +126,7 @@ Services.prefs.addObserver(WALLPAPER, wallpaperChanged);
 async function buildWallpapers() {
   const tiles = [
     wallpaperTile("theme", null, tr("astrelle-wallpaper-theme")),
-    wallpaperTile("silk", SILK_WALLPAPER, tr("astrelle-wallpaper-silk")),
+    wallpaperTile("silk", silkWallpaper(window), tr("astrelle-wallpaper-silk")),
     wallpaperTile("astrelle-calm", CALM_WALLPAPER, tr("astrelle-wallpaper-calm")),
   ];
   const desktop = await desktopWallpaper(matchMedia("(prefers-color-scheme: dark)").matches);
@@ -274,6 +277,7 @@ $("sidebar-tools").addEventListener("click", () => window.browsingContext.topChr
 window.addEventListener("unload", () => {
   for (const pref of WATCHED) Services.prefs.removeObserver(pref, refresh);
   Services.prefs.removeObserver(WALLPAPER, wallpaperChanged);
+  Services.prefs.removeObserver("aether.palette", paletteChanged);
   AddonManager.removeAddonListener(addonListener);
   stopFollowingSip();
 }, { once: true });

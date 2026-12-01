@@ -217,7 +217,7 @@ if (isPrivate) document.documentElement.setAttribute("privatebrowsingmode", "tem
 // Asked again when the window's is (scripts/wallpaper.mjs): on these prefs, and, as the desktop's
 // wallpaper can differ for light and dark or change while away, when the window turns light or
 // dark and when it comes forward.
-const WALLPAPER_PREFS = ["aether.liquidGlass", "aether.background", "aether.wallpaper"];
+const WALLPAPER_PREFS = ["aether.liquidGlass", "aether.background", "aether.wallpaper", "aether.palette"]; // (Silk takes the theme's colour)
 let wallpaperAsked = 0;
 let wallpaperStale = false;
 async function showWallpaper() {

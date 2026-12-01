@@ -1,5 +1,6 @@
 // Makes the small wallpaper copies for Astrelle Settings' tiles (settings.mjs), away from the page
 // so it stays smooth while they're made: reads a picture, scales it to 320px wide, saves a JPEG.
+// Also, full size, Silk in a colour theme's colour (scripts/wallpaper.mjs).
 
 const TYPES = { jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", webp: "image/webp", avif: "image/avif", gif: "image/gif" };
 
@@ -21,10 +22,24 @@ async function decode(path) {
   return createImageBitmap(new Blob([bytes]));
 }
 
-onmessage = async ({ data: { id, path, copy, frosted } }) => {
+// The light on the silk takes the colour, strongest in the soft glow either side of a fold and
+// paling to white at the very brightest, as light on dyed satin does; the shadows stay black. For
+// each channel, what each brightness becomes.
+function tints(hex) {
+  return [1, 3, 5].map(i => {
+    const colour = parseInt(hex.slice(i, i + 2), 16) / 255;
+    return Uint8ClampedArray.from({ length: 256 }, (_, v) => {
+      const light = v / 255;
+      const dyed = 0.85 * (1 - light ** 3);
+      return 255 * light * (1 - dyed * (1 - colour)) * 1.12;
+    });
+  });
+}
+
+onmessage = async ({ data: { id, path, copy, frosted, tint } }) => {
   try {
     const picture = await decode(path);
-    const width = frosted === "glass" ? 480 : 320;
+    const width = tint ? picture.width : frosted === "glass" ? 480 : 320;
     const canvas = new OffscreenCanvas(width, Math.round(width * picture.height / picture.width));
     const context = canvas.getContext("2d");
     if (frosted === "glass") {
@@ -51,8 +66,20 @@ onmessage = async ({ data: { id, path, copy, frosted } }) => {
     } else {
       context.drawImage(picture, 0, 0, canvas.width, canvas.height);
     }
+    if (tint) {
+      const pixels = context.getImageData(0, 0, canvas.width, canvas.height);
+      const [red, green, blue] = tints(tint);
+      const p = pixels.data;
+      for (let i = 0; i < p.length; i += 4) {
+        const v = Math.round(0.2126 * p[i] + 0.7152 * p[i + 1] + 0.0722 * p[i + 2]);
+        p[i] = red[v];
+        p[i + 1] = green[v];
+        p[i + 2] = blue[v];
+      }
+      context.putImageData(pixels, 0, 0);
+    }
     picture.close();
-    const jpeg = await canvas.convertToBlob({ type: "image/jpeg", quality: 0.82 });
+    const jpeg = await canvas.convertToBlob({ type: "image/jpeg", quality: tint ? 0.9 : 0.82 });
     await IOUtils.makeDirectory(PathUtils.parent(copy));
     await IOUtils.write(copy, new Uint8Array(await jpeg.arrayBuffer()));
     postMessage({ id, ok: true });

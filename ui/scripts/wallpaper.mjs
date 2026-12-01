@@ -2,8 +2,9 @@
 // setting), or a wallpaper drawn inside Astrelle ("wallpaper", the default). Firefox can blur only
 // what shares the browser area with the glass, never what's behind the window, so over the
 // wallpaper the sidebar is real frosted glass, on any computer. The wallpaper is one made from
-// the colour theme (styles/palettes.css, --p-wallpaper, the default), one of Astrelle's own (black
-// silk, wallpapers/silk.jpg, drawn by branding-src/silk.py, or a calm sky, an aurora over hills,
+// the colour theme (styles/palettes.css, --p-wallpaper), one of Astrelle's own (black silk, the
+// default, wallpapers/silk.jpg, drawn by branding-src/silk.py, its light in the colour theme's
+// colour, or a calm sky, an aurora over hills,
 // wallpapers/astrelle-calm.jpg, drawn by branding-src/wallpaper.py), the desktop's own (asked of
 // GNOME, and again when the window comes forward), or a picture chosen in Astrelle Settings. Prefs:
 // aether.background, and aether.wallpaper ("theme", or "" as it was, for the theme's, "silk", the
@@ -11,14 +12,26 @@
 // (:root[aether-wallpaper]).
 
 const { Subprocess } = ChromeUtils.importESModule("resource://gre/modules/Subprocess.sys.mjs");
+import { DEFAULT_PALETTE } from "./palette.mjs";
 import { thumbnail, wallpaperFiles } from "./thumbnails.mjs";
 
 const BACKGROUND = "aether.background";
 const WALLPAPER = "aether.wallpaper";
-const PREFS = [BACKGROUND, WALLPAPER, "aether.liquidGlass"];
+const PREFS = [BACKGROUND, WALLPAPER, "aether.liquidGlass", "aether.palette"];
 export const SILK_WALLPAPER = "chrome://aether/content/wallpapers/silk.jpg";
 // The wallpaper chosen, Silk unless another is.
 export const chosenWallpaper = () => Services.prefs.getStringPref(WALLPAPER, "silk");
+
+// Silk's light in each colour theme's colour: its accent as on a dark background (styles/palettes.css),
+// and Rose's rose gold. Graphite's is Silk's own silver.
+const SILK_COLOURS = { nebula: "#818cf8", ocean: "#38bdf8", aurora: "#34d399", sunset: "#fb923c", rose: "#e8a49c" };
+
+// Silk in the colour theme's colour, made once for each (scripts/thumbnails.mjs), as a file: URL;
+// Silk itself for Graphite, or if it can't be made.
+export async function silkWallpaper(win) {
+  const colour = SILK_COLOURS[Services.prefs.getStringPref("aether.palette", DEFAULT_PALETTE)];
+  return (colour && await thumbnail(SILK_WALLPAPER, win, { tint: colour })) || SILK_WALLPAPER;
+}
 export const CALM_WALLPAPER = "chrome://aether/content/wallpapers/astrelle-calm.jpg";
 
 // GNOME's wallpaper for the light or dark look, as a file: URL, asked of GNOME's own `gsettings`
@@ -44,7 +57,7 @@ export async function desktopWallpaper(dark) {
 export async function wallpaperURL(win) {
   const chosen = chosenWallpaper();
   if (chosen === "desktop") return (await desktopWallpaper(win.matchMedia("(prefers-color-scheme: dark)").matches)) || "theme";
-  if (chosen === "silk") return SILK_WALLPAPER;
+  if (chosen === "silk") return silkWallpaper(win);
   if (chosen === "astrelle-calm") return CALM_WALLPAPER;
   return chosen && chosen !== "theme" ? chosen : "theme";
 }

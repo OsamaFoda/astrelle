@@ -46,7 +46,7 @@ Services.prefs.clearUserPref("aether.wallpaper");
 Services.prefs.clearUserPref("aether.liquidGlass");
 const ok = out.byDefault.join() === "picture,picture"
   && out.tiles.join() === "theme:Your theme:false,silk:Silk:true,astrelle-calm:Calm sky (legacy):false" && out.thumbnailSmall
-  && out.silk.join() === "silk,silk.jpg,silk.jpg,dark,light text"
+  && /^silk,([0-9a-f]{40}\.jpg),\1,dark,light text$/.test(out.silk.join()) // (in the theme's colour)
   && out["astrelle-calm"].join() === "astrelle-calm,astrelle-calm.jpg,astrelle-calm.jpg,dark,light text"
   && out.frosted && out.back.join() === "theme,theme,theme" && out.earlierSky === "astrelle-calm";
 return { ok, ...out };
