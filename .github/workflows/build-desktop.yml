@@ -3,9 +3,9 @@ name: Build for Windows and macOS
 # Test builds of Astrelle for Windows (64-bit) and macOS (Apple Silicon), started by hand:
 #   gh workflow run build-desktop.yml
 # Each is a zip in a draft release (only the repo's owner sees it), desktop-test-<run>: the program
-# with Astrelle's interface added, as the Linux build is. Not yet: an update check (they don't
-# have one), Astrelle's own icon on them, or signing (on a Mac, open it the first time with a
-# right-click, Open; on Windows, "More info", "Run anyway").
+# with Astrelle's interface added, as the Linux build is, and its icon. Not yet: an update check
+# (they don't have one), or signing (on a Mac, open it the first time with a right-click, Open; on
+# Windows, "More info", "Run anyway").
 on:
   workflow_dispatch:
 
@@ -76,6 +76,32 @@ jobs:
 
       - name: Get Firefox source and apply our changes
         run: scripts/prepare.sh "${{ needs.version.outputs.version }}"
+
+      # Newer macOS takes an app's icon from Assets.car, compiled from images by Apple's tools, here
+      # (branding-src/render.py makes the image). If it can't be, the build goes on with the one it has.
+      - name: Astrelle's icon for newer macOS (Assets.car)
+        if: runner.os == 'macOS'
+        continue-on-error: true
+        run: |
+          source release.env
+          NAME=$(grep -A1 CFBundleIconName src/browser/app/macbuild/Contents/Info.plist.in | sed -n 's|.*<string>\(.*\)</string>.*|\1|p' | head -n1)
+          test -n "$NAME" || { echo "No CFBundleIconName in Info.plist.in" >&2; exit 1; }
+          SET="$RUNNER_TEMP/Assets.xcassets/$NAME.appiconset"
+          mkdir -p "$SET"
+          IMAGES=""
+          for size in 16 32 128 256 512; do
+            for scale in 1 2; do
+              px=$((size * scale)); file="icon_${size}x${size}@${scale}x.png"
+              sips -z $px $px branding-src/app-icon-1024.png --out "$SET/$file" >/dev/null
+              IMAGES="$IMAGES{\"idiom\":\"mac\",\"size\":\"${size}x${size}\",\"scale\":\"${scale}x\",\"filename\":\"$file\"},"
+            done
+          done
+          echo "{\"images\":[${IMAGES%,}],\"info\":{\"version\":1,\"author\":\"xcode\"}}" > "$SET/Contents.json"
+          echo '{"info":{"version":1,"author":"xcode"}}' > "$RUNNER_TEMP/Assets.xcassets/Contents.json"
+          mkdir -p "$RUNNER_TEMP/car"
+          xcrun actool --compile "$RUNNER_TEMP/car" --platform macosx --minimum-deployment-target 11.0 --app-icon "$NAME" \
+            --output-partial-info-plist "$RUNNER_TEMP/icon.plist" "$RUNNER_TEMP/Assets.xcassets"
+          cp "$RUNNER_TEMP/car/Assets.car" "src/browser/branding/$APP_NAME/Assets.car"
 
       - name: Build (macOS)
         if: runner.os == 'macOS'

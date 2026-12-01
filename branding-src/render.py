@@ -1,13 +1,18 @@
 """Renders Astrelle's branding into ../branding/, with the same file names and sizes as Firefox's own
 branding folder, which they replace: the window's icons from the app icon (ui/icons/astrelle.svg, the
 star on its black rounded square), the About window's logo from the star alone (ui/icons/star.png).
-Both are made by icon.py.
+Both are made by icon.py. The app icon also as Windows' .ico files and its Start-menu tiles, and as the
+Mac's .icns files; and big (app-icon-1024.png, here), from which a Mac build compiles the icon newer
+macOS takes (Assets.car, with Apple's tools: .github/workflows/build-desktop.yml).
 
     python3 branding-src/render.py
 """
 import base64
+import io
 import os
 import shutil
+
+from PIL import Image
 
 import gi
 
@@ -75,6 +80,18 @@ def main():
         f.write(WORDMARK.format(fill=' fill="#fff"'))
     with open(os.path.join(OUT, "content/firefox-wordmark.svg"), "w") as f:
         f.write(WORDMARK.format(fill=' fill="context-fill #20123a"'))
+
+    # Windows and the Mac: the app icon at every size they ask for.
+    big = Image.open(io.BytesIO(orb(1024).save_to_bufferv("png", [], [])[1])).convert("RGBA")
+    big.save(os.path.join(HERE, "app-icon-1024.png"))
+    sizes = [(s, s) for s in (16, 20, 24, 32, 40, 48, 64, 96, 128, 256)]
+    for name in ("firefox.ico", "document.ico", "newtab.ico", "newwindow.ico", "pbmode.ico"):
+        big.save(os.path.join(OUT, name), sizes=sizes)
+    big.save(os.path.join(OUT, "firefox64.ico"), sizes=[(s, s) for s in (16, 32, 48, 64)])
+    for size in (150, 70):
+        big.resize((size, size), Image.LANCZOS).save(os.path.join(OUT, f"VisualElements_{size}.png"))
+    for name in ("firefox.icns", "document.icns"):
+        big.save(os.path.join(OUT, name))
 
 
 if __name__ == "__main__":
