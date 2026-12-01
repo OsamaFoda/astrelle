@@ -1,25 +1,29 @@
 // timeout: 60
-// Pinning a tab and unpinning it are movements, in the sidebar and with tabs on top: the tab
-// starts where it was, glides (on the tab highlight's spring) and ends where Firefox put it, and the
-// tabs it passed glide into their places too.
+// Pinning a tab and unpinning it are movements, in the sidebar and with tabs on top: a stand-in
+// (the tab's glass, icon and name) starts where the tab was and morphs on its way while the tab
+// itself is unseen; it lands, goes, and the tab shows in its new place. The tabs it passed glide.
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const sys = Services.scriptSecurityManager.getSystemPrincipal();
 for (const u of ["about:robots", "about:mozilla", "about:logo"]) gBrowser.addTab(u, { triggeringPrincipal: sys });
 await wait(1500);
-const place = el => { const b = el.getBoundingClientRect(); return [Math.round(b.left), Math.round(b.top)]; };
+const tabs = gBrowser.tabContainer;
 async function move(tab, how) {
-  const was = place(tab);
+  const was = tab.querySelector(".tab-background").getBoundingClientRect();
   gBrowser[how](tab);
-  const runs = [...gBrowser.tabContainer.querySelectorAll(".tabbrowser-tab")].flatMap(t => t.getAnimations().filter(a => a.id === "aether-pin"));
-  const own = tab.getAnimations().find(a => a.id === "aether-pin");
-  own?.pause();
-  if (own) own.currentTime = 0;
-  // At its start, the tab is where it was (it shrinks a little about its middle, so its middle).
-  const b = tab.getBoundingClientRect(), centre = [Math.round(b.left + b.width / 2), Math.round(b.top + b.height / 2)];
-  own?.play();
-  await wait(900);
-  const after = tab.getBoundingClientRect();
-  return { animated: !!own, others: runs.length - 1, startsWhereItWas: Math.abs(centre[1] - (was[1] + after.height / 2)) <= 3, settled: !tab.getAnimations().some(a => a.id === "aether-pin" && a.playState === "running"), pinned: tab.pinned };
+  const ghost = tabs.querySelector(".aether-pin-ghost > .aether-pin-glass");
+  const own = ghost?.getAnimations() ?? [];
+  own.forEach(a => { a.pause(); a.currentTime = 0; });
+  const start = ghost?.getBoundingClientRect();
+  const r = {
+    standIn: !!ghost, hidden: tab.hasAttribute("aether-pin-flying"),
+    startsWhereItWas: !!start && Math.abs(start.left - was.left) <= 2 && Math.abs(start.top - was.top) <= 2 && Math.abs(start.width - was.width) <= 2,
+    others: tabs.getAnimations({ subtree: true }).filter(a => a.id === "aether-pin").length,
+  };
+  own.forEach(a => a.play());
+  await wait(1200);
+  r.landed = !tabs.querySelector(".aether-pin-ghost") && !tab.hasAttribute("aether-pin-flying");
+  r.pinned = tab.pinned;
+  return r;
 }
 const out = {};
 for (const vertical of [true, false]) {
@@ -29,7 +33,7 @@ for (const vertical of [true, false]) {
   out[vertical ? "sidebar" : "top"] = { pin: await move(tab, "pinTab"), unpin: await move(tab, "unpinTab") };
 }
 Services.prefs.setBoolPref("sidebar.verticalTabs", true);
-const good = r => r.animated && r.startsWhereItWas && r.settled;
-const ok = good(out.sidebar.pin) && out.sidebar.pin.pinned && good(out.sidebar.unpin) && !out.sidebar.unpin.pinned && out.sidebar.pin.others >= 0
-  && out.top.pin.animated && out.top.pin.pinned && out.top.pin.settled && out.top.unpin.animated && !out.top.unpin.pinned && out.top.unpin.settled;
+const good = r => r.standIn && r.hidden && r.startsWhereItWas && r.landed;
+const ok = Object.values(out).every(layout => good(layout.pin) && layout.pin.pinned && good(layout.unpin) && !layout.unpin.pinned)
+  && out.sidebar.pin.others > 0;
 return { ok, ...out };
