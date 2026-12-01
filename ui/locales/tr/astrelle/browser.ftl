@@ -167,3 +167,18 @@ astrelle-command-clear-history = Yakın geçmişi temizle
 astrelle-command-advanced-settings = Gelişmiş ayarlar
     .keywords = Firefox tercihler seçenekler
 astrelle-media-position = Konum (değiştirmek için tıklayın veya sürükleyin)
+
+## Veil in the address bar's panel (scripts/veil-panel.mjs)
+astrelle-veil = Veil
+astrelle-veil-on-guard = Veil nöbette
+astrelle-veil-blocked =
+    { $count ->
+        [0] Bu sayfada şimdilik engellenecek bir şey yok.
+        [1] Veil bu sayfada bir reklam veya izleyici engelledi.
+       *[other] Veil bu sayfada { $count } reklam ve izleyici engelledi.
+    }
+astrelle-veil-paused = Veil bu sitede duraklatıldı.
+astrelle-veil-site = Bu sitede Veil
+astrelle-veil-off = Veil kapalı
+astrelle-veil-off-description = Tüm sitelerde reklamları ve izleyicileri engellemek için açın.
+astrelle-veil-turn-on = Veil’i aç

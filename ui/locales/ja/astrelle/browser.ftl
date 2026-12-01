@@ -167,3 +167,18 @@ astrelle-command-clear-history = 最近の履歴を消去
 astrelle-command-advanced-settings = 詳細設定
     .keywords = Firefox 設定 オプション
 astrelle-media-position = 再生位置（クリックまたはドラッグで移動）
+
+## Veil in the address bar's panel (scripts/veil-panel.mjs)
+astrelle-veil = Veil
+astrelle-veil-on-guard = Veil が守っています
+astrelle-veil-blocked =
+    { $count ->
+        [0] このページでブロックするものはまだありません。
+        [1] Veil がこのページで広告またはトラッカーを 1 件ブロックしました。
+       *[other] Veil がこのページで広告とトラッカーを { $count } 件ブロックしました。
+    }
+astrelle-veil-paused = Veil はこのサイトで一時停止中です。
+astrelle-veil-site = このサイトの Veil
+astrelle-veil-off = Veil はオフです
+astrelle-veil-off-description = オンにすると、すべてのサイトで広告とトラッカーをブロックします。
+astrelle-veil-turn-on = Veil をオンにする

@@ -1,0 +1,51 @@
+// timeout: 60
+// Veil where you'd look for it: the address bar's shield opens a panel that says "Veil is on guard"
+// (not Firefox's "Astrelle is on guard") and how much Veil blocked on the page, the count on its
+// button; Veil's button is its own shield in the theme's colour, named Veil; and when the foot of
+// the sidebar is too full, other add-ons' buttons give way, never Veil's. Without Veil, the panel
+// says it's off. (A stand-in for uBlock Origin here: an add-on with its id, putting 12 on its button.)
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const { AddonManager } = ChromeUtils.importESModule("resource://gre/modules/AddonManager.sys.mjs");
+Services.prefs.setBoolPref("browser.urlbar.trustPanel.featureGate", true);
+const panelSays = async () => {
+  await gTrustPanelHandler.showPopup({ event: null, reason: "test" });
+  await wait(800);
+  const panel = document.getElementById("trustpanel-popup");
+  const veil = panel.querySelector(".aether-veil");
+  const said = { header: veil?.querySelector(".aether-veil-header")?.value, text: veil?.querySelector(".aether-veil-description")?.value,
+    firefoxHidden: !document.getElementById("trustpanel-header")?.checkVisibility() };
+  panel.hidePopup();
+  await wait(300);
+  return said;
+};
+gBrowser.selectedTab = gBrowser.addTrustedTab("about:robots");
+await wait(1000);
+const without = await panelSays();
+
+const add = async (id, name, background) => {
+  const dir = PathUtils.join(PathUtils.profileDir, "veil-" + name);
+  await IOUtils.makeDirectory(dir, { ignoreExisting: true });
+  await IOUtils.writeUTF8(PathUtils.join(dir, "bg.js"), background);
+  await IOUtils.writeUTF8(PathUtils.join(dir, "manifest.json"), JSON.stringify({ manifest_version: 2, name, version: "1.0",
+    browser_specific_settings: { gecko: { id } }, background: { scripts: ["bg.js"] },
+    browser_action: { default_title: name, default_area: "navbar" } }));
+  return AddonManager.installTemporaryAddon(await IOUtils.getFile(dir));
+};
+await add("uBlock0@raymondhill.net", "uBlock Origin", "browser.browserAction.setBadgeText({ text: '12' });");
+for (const name of ["one", "two", "three", "four", "five"]) await add(`${name}@veil.example`, name, "");
+await wait(2500);
+const node = document.getElementById("ublock0_raymondhill_net-browser-action");
+const button = node.querySelector(".unified-extensions-item-action-button");
+const icon = getComputedStyle(button).getPropertyValue("--webextension-toolbar-image");
+const out = {
+  without,
+  with: await panelSays(),
+  ownIcon: icon.includes("veil.svg"),
+  named: button.getAttribute("tooltiptext")?.includes("Veil") && !button.getAttribute("tooltiptext").includes("uBlock"),
+  inSight: node.checkVisibility() && !node.hasAttribute("aether-overflow"),
+  othersGaveWay: document.querySelectorAll("[aether-overflow]").length > 0,
+};
+Services.prefs.clearUserPref("browser.urlbar.trustPanel.featureGate");
+const ok = out.without.header === "Veil is off" && out.with.header === "Veil is on guard" && out.with.text === "Veil blocked 12 ads and trackers on this page."
+  && out.with.firefoxHidden && out.ownIcon && out.named && out.inSight && out.othersGaveWay;
+return { ok, ...out };

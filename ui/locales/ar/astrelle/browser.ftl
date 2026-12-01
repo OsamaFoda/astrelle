@@ -169,3 +169,18 @@ astrelle-command-clear-history = امسح التأريخ الحديث
 astrelle-command-advanced-settings = إعدادات متقدمة
     .keywords = فايرفوكس firefox تفضيلات خيارات
 astrelle-media-position = موضع التشغيل (انقر أو اسحب لتغييره)
+
+## Veil in the address bar's panel (scripts/veil-panel.mjs)
+astrelle-veil = Veil
+astrelle-veil-on-guard = Veil يحرسك
+astrelle-veil-blocked =
+    { $count ->
+        [0] لا شيء يستحق الحجب في هذه الصفحة حتى الآن.
+        [1] حجب Veil إعلانًا أو متتبعًا واحدًا في هذه الصفحة.
+       *[other] حجب Veil { $count } من الإعلانات والمتتبعات في هذه الصفحة.
+    }
+astrelle-veil-paused = Veil متوقف مؤقتًا في هذا الموقع.
+astrelle-veil-site = Veil في هذا الموقع
+astrelle-veil-off = Veil متوقف
+astrelle-veil-off-description = شغّله لحجب الإعلانات والمتتبعات في كل المواقع.
+astrelle-veil-turn-on = تشغيل Veil

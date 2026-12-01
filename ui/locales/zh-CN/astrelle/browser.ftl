@@ -167,3 +167,18 @@ astrelle-command-clear-history = 清除最近的历史记录
 astrelle-command-advanced-settings = 高级设置
     .keywords = Firefox 首选项 选项
 astrelle-media-position = 播放位置（点击或拖动以调整）
+
+## Veil in the address bar's panel (scripts/veil-panel.mjs)
+astrelle-veil = Veil
+astrelle-veil-on-guard = Veil 正在守护
+astrelle-veil-blocked =
+    { $count ->
+        [0] 此页面暂时没有需要拦截的内容。
+        [1] Veil 在此页面拦截了 1 个广告或跟踪器。
+       *[other] Veil 在此页面拦截了 { $count } 个广告和跟踪器。
+    }
+astrelle-veil-paused = Veil 已在此网站暂停。
+astrelle-veil-site = 此网站上的 Veil
+astrelle-veil-off = Veil 已关闭
+astrelle-veil-off-description = 开启后可在所有网站拦截广告和跟踪器。
+astrelle-veil-turn-on = 开启 Veil

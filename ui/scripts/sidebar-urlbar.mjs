@@ -7,6 +7,8 @@
 // as its top rows (the sidebar's tabs start under them), and its bottom row of tools (they end
 // above it).
 
+import { UBLOCK_WIDGET } from "./veil.mjs";
+
 const VERTICAL_TABS = "sidebar.verticalTabs";
 
 export function init(win) {
@@ -41,6 +43,7 @@ export function init(win) {
   const px = name => parseFloat(root.style.getPropertyValue(name)) || 0;
   // The tools at the foot stay one row of 32-pixel columns (styles/aether.css): add-on buttons past
   // its end, the last ones first, wait in the add-ons menu (the puzzle piece), which lists them all.
+  // Never Veil's (uBlock Origin's): Astrelle's own blocking keeps its place in sight.
   const COLUMN = 32;
   const fitTools = () => {
     const actions = [...doc.querySelectorAll("#nav-bar-customization-target > [id$='-browser-action']")];
@@ -54,7 +57,7 @@ export function init(win) {
     let extra = shown.length - Math.floor((sidebar.right - (start - sidebar.left) - start) / COLUMN);
     for (const action of actions.reverse()) {
       if (extra <= 0) break;
-      if (!action.checkVisibility()) continue;
+      if (!action.checkVisibility() || action.id === UBLOCK_WIDGET) continue;
       action.setAttribute("aether-overflow", "");
       extra--;
     }

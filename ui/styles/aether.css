@@ -1361,6 +1361,54 @@ notification-message::before {
   z-index: -1;
 }
 
+/* ---- Veil (scripts/veil-panel.mjs) ----
+ * Its button, uBlock Origin's, is Veil's shield in the theme's colour (greyed while it's switched
+ * off for the page), in its place and in the add-ons menu. */
+#ublock0_raymondhill_net-browser-action,
+#ublock0_raymondhill_net-browser-action .unified-extensions-item-action-button {
+  --webextension-toolbar-image: url("chrome://aether/content/icons/veil.svg") !important;
+  --webextension-toolbar-image-dark: url("chrome://aether/content/icons/veil.svg") !important;
+  --webextension-menupanel-image: url("chrome://aether/content/icons/veil.svg") !important;
+  --webextension-menupanel-image-dark: url("chrome://aether/content/icons/veil.svg") !important;
+
+  .toolbarbutton-icon {
+    -moz-context-properties: fill;
+    fill: var(--aether-accent);
+  }
+
+  &[aether-veil-off] .toolbarbutton-icon {
+    fill: currentColor;
+    opacity: 0.45;
+  }
+}
+
+/* The address bar's panel says what Veil does, in Firefox's "on guard" card, tinted with the
+ * theme's colour, with Veil's shield; Firefox's warning for a site that isn't safe stays its own. */
+#trustpanel-popup {
+  #trustpanel-header,
+  #trustpanel-description {
+    display: none;
+  }
+
+  .aether-veil {
+    gap: 4px;
+  }
+
+  .aether-veil-action {
+    margin-top: 8px;
+    align-self: start;
+  }
+}
+
+#trustpanel-popup[aether-veil] {
+  --trustpanel-background: color-mix(in srgb, var(--aether-accent) 24%, transparent);
+}
+
+#trustpanel-popup[aether-veil]:not([connection="not-secure"], [connection="cert-error-page"]) :is(#trustpanel-graphic-image, #trustpanel-graphic-image-legacy) {
+  background-image: url("chrome://aether/content/icons/veil.svg") !important;
+  fill: var(--aether-accent) !important;
+}
+
 /* Firefox's own sidebar button: Compact Mode does its job (scripts/compact-mode.mjs). Firefox
  * puts it back on the toolbar whenever its sidebar setting comes back on, and taking it off the
  * toolbar switches the tabs to the top, so it stays there unseen. */
