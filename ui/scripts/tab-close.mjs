@@ -2,6 +2,15 @@
 // choice (the tab that opened it, or the next one in the list). An explicit successor set by a
 // Firefox feature or an add-on still wins, and if no other tab has ever been used, Firefox
 // chooses as usual.
+//
+// And closing a tab in the sidebar is a movement, as it is with tabs on top: Firefox takes a tab
+// there away at once, and the tabs under it jumped up. Now the tab fades out, drifting toward the
+// sidebar's edge, while the tabs under it glide up into its place on the tab highlight's spring;
+// as they arrive, Firefox takes it away (it waits for a closing tab the same way with tabs on
+// top), so nothing jumps. All of it moving and fading, on the graphics card. Not for pinned tabs,
+// more than three closing at a time, or with reduced motion: as Firefox, at once.
+
+import { SPRING } from "./tab-lens.mjs";
 
 export function init(win) {
   const gBrowser = win.gBrowser;
@@ -23,5 +32,51 @@ export function init(win) {
       if (!previous || lastSeen(tab) > lastSeen(previous)) previous = tab;
     }
     return previous && lastSeen(previous) > 0 ? previous : firefoxChoice.call(this, aTab, aExcludeTabs);
+  };
+
+  const tabs = gBrowser.tabContainer;
+  const reducedMotion = win.matchMedia("(prefers-reduced-motion: reduce)");
+  const firefoxRemove = gBrowser.removeTab;
+  const firefoxEnd = gBrowser._endRemoveTab;
+  const closing = new Map(); // tab → its animations, while it goes
+
+  // Whether a tab's closing was asked to move (a click on its ✕, Ctrl+W), as Firefox asks it.
+  gBrowser.removeTab = function (tab, options = {}) {
+    if (tab) tab.aetherCloseMoves = options.animate === true;
+    return firefoxRemove.call(this, tab, options);
+  };
+
+  gBrowser._endRemoveTab = function (tab, ...rest) {
+    // Asked again (to close at once, or the window's closing): it goes now.
+    if (closing.has(tab)) {
+      for (const animation of closing.get(tab)) animation.cancel();
+      closing.delete(tab);
+      return firefoxEnd.call(this, tab, ...rest);
+    }
+    // (Not when it's the last tab, closing the window or making way for a new one.)
+    const [closesWindow, opensTab] = tab?._endRemoveArgs ?? [];
+    const moves = tab?.aetherCloseMoves && tabs.verticalMode && !reducedMotion.matches && !tab.pinned
+      && !closesWindow && !opensTab && tab.isConnected && tab.checkVisibility() && closing.size < 3;
+    if (!moves) return firefoxEnd.call(this, tab, ...rest);
+    const rect = tab.getBoundingClientRect();
+    // What's under it in the list (tabs, group names), and how far up they go: to where it starts.
+    const under = [...tabs.querySelectorAll(".tabbrowser-tab:not([pinned]), .tab-group-label-container")]
+      .filter(el => el !== tab && !closing.has(el) && el.checkVisibility() && el.getBoundingClientRect().top >= rect.bottom - 1);
+    const distance = under.length ? Math.min(...under.map(el => el.getBoundingClientRect().top)) - rect.top : 0;
+    const duration = 340;
+    const animations = [
+      tab.animate([{ opacity: 0, translate: `${-14 * (win.RTL_UI ? -1 : 1)}px 0`, scale: "0.96" }],
+        { duration: 180, easing: "ease-in", fill: "forwards" }),
+      ...under.map(el => el.animate([{ translate: `0 ${-distance}px` }], { duration, easing: SPRING, fill: "forwards" })),
+    ];
+    closing.set(tab, animations);
+    win.setTimeout(() => {
+      if (!closing.has(tab)) return; // gone already
+      closing.delete(tab);
+      // The tabs under it take its place in the list as their glide ends: the same spot.
+      firefoxEnd.call(gBrowser, tab, ...rest);
+      for (const animation of animations) animation.cancel();
+    }, duration);
+    return undefined;
   };
 }
