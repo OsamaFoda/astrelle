@@ -13,7 +13,7 @@ import { thumbnail, wallpaperFiles, wallpaperFolder } from "../scripts/thumbnail
 import { CHOICES, protectionState, setProtection, sipState, setSip, readSipBudget, saveSipBudget, followSipSettings, readSipSummary, readSipYoutube, saveSipYoutube, saveSipUsedSoFar, openSip, showSipButton } from "../scripts/choices.mjs";
 import { tr } from "../scripts/l10n.mjs";
 import { COMMANDS, keysOf, labelOf } from "../scripts/commands.mjs";
-import { firefoxLocaleFor, hasFirefoxStrings, installLanguage, LOCALES, nameOf, restart, setLanguage } from "../scripts/languages.mjs";
+import { firefoxLocaleFor, hasFirefoxStrings, installLanguage, LOCALES, nameOf, restart, setLanguage, wantedLocale } from "../scripts/languages.mjs";
 
 const $ = id => document.getElementById(id);
 const BOOKMARKS_BAR = "browser.toolbars.bookmarks.visibility"; // "always", "never", or "newtab" (on new tabs only)
@@ -449,6 +449,7 @@ function filterLanguages() {
 
 async function chooseLanguage(chosen) {
   foldLanguages(false);
+  $("language-download").hidden = true;
   $("language-current").focus();
   const status = $("language-status");
   const locale = firefoxLocaleFor(chosen || systemLocale());
@@ -494,4 +495,37 @@ document.addEventListener("pointerdown", event => {
 });
 $("language-restart").addEventListener("click", restart);
 buildLanguages();
+
+// Firefox's own menus and dialogs in the language Astrelle is in, when they're missing (it was
+// chosen in Firefox's own Language section, which counts Astrelle's translation as enough; or a
+// download didn't finish): offered here, where the language is, until they're in. Without them
+// the window reads the language's way (right to left in Arabic) with Firefox's parts in English.
+async function offerFirefoxStrings() {
+  const locale = firefoxLocaleFor(wantedLocale());
+  if (!locale || locale.startsWith("en") || (await hasFirefoxStrings(locale))) return;
+  const status = $("language-status");
+  status.hidden = false;
+  status.className = "status";
+  status.textContent = tr("astrelle-language-offer", { language: nameOf(locale) });
+  $("language-download").hidden = false;
+}
+$("language-download").textContent = tr("astrelle-language-download");
+$("language-download").addEventListener("click", async () => {
+  const locale = firefoxLocaleFor(wantedLocale());
+  const status = $("language-status");
+  $("language-download").hidden = true;
+  status.className = "status";
+  status.textContent = tr("astrelle-language-downloading");
+  try {
+    await installLanguage(locale);
+    status.textContent = tr("astrelle-language-restart-to", { language: nameOf(locale) });
+    $("language-restart").hidden = false;
+  } catch (e) {
+    console.error("Astrelle settings: language", e);
+    status.className = "status error";
+    status.textContent = tr("astrelle-language-failed");
+    $("language-download").hidden = false;
+  }
+});
+offerFirefoxStrings();
 
