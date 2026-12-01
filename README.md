@@ -28,7 +28,7 @@ were never made with that in mind. Astrelle was, by someone who lives with it.
 Astrelle is meant to feel like one smooth, connected thing: the highlight glides from tab to tab,
 workspaces slide into each other, panels and the media player come and go from the edges.
 
-<p align="center"><img src="media/astrelle-motion.webp" width="720" alt="Astrelle in motion: the highlight gliding between tabs, switching workspaces, and a tab closing"></p>
+<p align="center"><img src="media/astrelle-motion.avif" width="800" alt="Astrelle in motion: the highlight gliding between tabs, music controls in the sidebar, switching workspaces, a page loading with the star, and a tab closing"></p>
 
 - **Tabs down the side**, with the address bar above them, like Arc and Zen. Prefer tabs on top?
   One click in Settings.
