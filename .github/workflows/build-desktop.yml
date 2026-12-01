@@ -43,7 +43,7 @@ jobs:
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
           WINDOWS='{"os":"windows-2022","target":"windows-x86_64"}'
-          MACOS='{"os":"macos-15","target":"macos-arm64"}'
+          MACOS='{"os":"macos-26","target":"macos-arm64"}'
           case "${{ inputs.only }}" in
             windows) echo "systems=[$WINDOWS]" ;;
             macos) echo "systems=[$MACOS]" ;;
@@ -93,6 +93,13 @@ jobs:
           Invoke-WebRequest https://ftp.mozilla.org/pub/mozilla/libraries/win32/MozillaBuildSetup-Latest.exe -OutFile "$env:RUNNER_TEMP\mozillabuild.exe"
           Start-Process -Wait -FilePath "$env:RUNNER_TEMP\mozillabuild.exe" -ArgumentList "/S"
           Test-Path C:\mozilla-build\msys2\usr\bin\bash.exe
+
+      # macOS: the newest Xcode there (Firefox needs Apple's SDK 26.5 or newer).
+      - if: runner.os == 'macOS'
+        run: |
+          XCODE=$(ls -d /Applications/Xcode*.app | sort -V | tail -n1)
+          sudo xcode-select -s "$XCODE"
+          echo "$XCODE, SDK $(xcrun --sdk macosx --show-sdk-version)"
 
       - name: Get Firefox source and apply our changes
         run: scripts/prepare.sh "${{ needs.version.outputs.version }}"
