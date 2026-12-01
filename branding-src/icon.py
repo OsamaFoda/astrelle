@@ -97,6 +97,19 @@ def tinted(star, colour, more):
     return out
 
 
+def lit(star):
+    """The star lit from within: its glass lighter and its colour deeper, its shape as it was."""
+    out = star.copy()
+    px = out.load()
+    for y in range(out.height):
+        for x in range(out.width):
+            r, g, b, a = px[x, y]
+            if a:
+                hue, light, sat = colorsys.rgb_to_hls(r / 255, g / 255, b / 255)
+                px[x, y] = (*(round(c * 255) for c in colorsys.hls_to_rgb(hue, min(0.92, 0.18 + light * 1.6), min(1, sat * 1.8 + 0.1))), a)
+    return out
+
+
 def outline(n=ROUNDNESS, cx=256, cy=256, a=TILE, count=360):
     """The tile: a superellipse as a closed path."""
     points = []
@@ -133,3 +146,7 @@ if __name__ == "__main__":
     open(os.path.join(ICONS, "astrelle.svg"), "w").write(icon(png))
     for name, (colour, more) in TINTS.items():
         tinted(Image.open(io.BytesIO(png)), colour, more).save(os.path.join(ICONS, f"star-{name}.png"), optimize=True)
+    # Each star lit up, as a loading tab's star is once charged (styles/aether.css): small (it's
+    # drawn at 16 pixels), its glass bright with its colour.
+    for name, star in [("rose", Image.open(io.BytesIO(png)).convert("RGBA"))] + [(n, Image.open(os.path.join(ICONS, f"star-{n}.png")).convert("RGBA")) for n in TINTS]:
+        lit(star).resize((64, 64), Image.LANCZOS).save(os.path.join(ICONS, f"star-lit-{name}.png"), optimize=True)

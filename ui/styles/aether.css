@@ -1381,21 +1381,27 @@ notification-message::before {
 /* The star in the colour theme's colour (as scripts/app-icon.mjs picks it; Rose's is the star's own). */
 :root {
   --aether-star: url("chrome://aether/content/icons/star.png");
+  --aether-star-lit: url("chrome://aether/content/icons/star-lit-rose.png");
 }
 :root[aether-palette="nebula"] {
   --aether-star: url("chrome://aether/content/icons/star-nebula.png");
+  --aether-star-lit: url("chrome://aether/content/icons/star-lit-nebula.png");
 }
 :root[aether-palette="ocean"] {
   --aether-star: url("chrome://aether/content/icons/star-ocean.png");
+  --aether-star-lit: url("chrome://aether/content/icons/star-lit-ocean.png");
 }
 :root[aether-palette="aurora"] {
   --aether-star: url("chrome://aether/content/icons/star-aurora.png");
+  --aether-star-lit: url("chrome://aether/content/icons/star-lit-aurora.png");
 }
 :root[aether-palette="sunset"] {
   --aether-star: url("chrome://aether/content/icons/star-sunset.png");
+  --aether-star-lit: url("chrome://aether/content/icons/star-lit-sunset.png");
 }
 :root[aether-palette="graphite"] {
   --aether-star: url("chrome://aether/content/icons/star-graphite.png");
+  --aether-star-lit: url("chrome://aether/content/icons/star-lit-graphite.png");
 }
 
 /* The address bar's "Astrelle" badge on Astrelle's (and Firefox's own) pages: that star, as on the
@@ -1404,12 +1410,12 @@ notification-message::before {
   list-style-image: var(--aether-star) !important;
 }
 
-/* ---- Loading: the star charging up, then a supernova ----
- * While a tab loads, Firefox's spinner is the star, swelling and brightening with a glow in the
- * theme's colour, then shrinking and dimming again, over and over (a little quicker once the page
- * is on its way). When it has loaded, Firefox's burst from the tab's icon is a supernova: a white
- * core in a shell of the theme's colour. Moving and fading only (the glow is a layer of its own),
- * on the graphics card; with reduced motion, the star stays still. */
+/* ---- Loading: the star gathering light, then a supernova ----
+ * While a tab loads, Firefox's spinner is the star: pale and dim at first, its colour deepening and
+ * brightening as a glow of the theme's colour spreads round it, then shimmering, slowly, until the
+ * page is in. When it has loaded, Firefox's burst from the tab's icon is a supernova: a white core in
+ * a shell of the theme's colour. Fading and growing only, on the graphics card; with reduced motion,
+ * the star stays still, charged. */
 .tab-throbber[busy] {
   overflow: visible !important;
   background: none !important;
@@ -1424,46 +1430,41 @@ notification-message::before {
     transform: none;
   }
 
-  /* The star, its glow behind it, swelling and fading with it. */
+  /* The star as it starts: pale and dim. */
   &::before {
-    z-index: 1;
-    inset: -6px;
-    background: var(--aether-star) center / 16px no-repeat,
-                radial-gradient(closest-side, color-mix(in srgb, var(--aether-accent) 70%, transparent) 40%, transparent) !important;
+    background: var(--aether-star) center / 16px no-repeat !important;
     opacity: 1 !important;
-    animation: aether-charge 1.3s ease-in-out infinite alternate !important;
+    filter: saturate(0.25) brightness(0.75);
+    animation: none !important;
   }
 
-  /* Electricity crackling round it: bolts that flicker and jump at random, a different crackle for
-   * each tab (scripts/tab-loading.mjs). */
+  /* Over it, the star charged: its colour deep and bright, a glow of the theme's colour spreading
+   * round it. It comes in over a second and a half, then shimmers, slowly, until the page is in.
+   * (The star twice, lit (icons/star-lit-*.png) fading in over pale, rather than its colour changing:
+   * that, the graphics card can do.) */
   &::after {
-    z-index: 2;
-    inset: -8px;
-    background: url("chrome://aether/content/icons/sparks.svg") center / contain no-repeat;
-    -moz-context-properties: fill;
-    fill: var(--aether-accent);
-    opacity: 0;
-  }
-
-  &[progress]::before {
-    animation-duration: 0.8s !important;
+    inset: -7px;
+    background: var(--aether-star-lit) center / 16px no-repeat,
+                radial-gradient(closest-side, color-mix(in srgb, var(--aether-accent) 40%, white) 12%,
+                                color-mix(in srgb, var(--aether-accent) 60%, transparent) 38%, transparent) !important;
+    animation: aether-charge 1.5s cubic-bezier(0.45, 0, 0.3, 1) both, aether-charged 1.8s ease-in-out 1.5s infinite alternate !important;
   }
 
   @media (prefers-reduced-motion: reduce) {
-    &::before,
     &::after {
       animation: none !important;
-    }
-
-    &::after {
-      display: none;
     }
   }
 }
 
 @keyframes aether-charge {
-  from { transform: scale(0.7); opacity: 0.55; }
-  to { transform: scale(1.08); opacity: 1; }
+  from { opacity: 0; scale: 0.7; }
+  to { opacity: 1; scale: 1.05; }
+}
+
+@keyframes aether-charged {
+  from { opacity: 1; scale: 1.05; }
+  to { opacity: 0.8; scale: 0.97; }
 }
 
 .tab-loading-burst[bursting]::before {
