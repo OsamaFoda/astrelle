@@ -1,5 +1,6 @@
 // A tab loading shows the star in the theme's colour charging up and cooling down, with its glow,
-// on the graphics card; once loaded, its burst is a supernova (a white core in the theme's colour).
+// and electricity crackling round it at random (a different crackle for each tab), all on the
+// graphics card; once loaded, its burst is a supernova (a white core in the theme's colour).
 const wait = ms => new Promise(r => setTimeout(r, ms));
 Services.prefs.setStringPref("aether.palette", "ocean");
 const tab = gBrowser.addTab("about:robots", { triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal() });
@@ -11,7 +12,8 @@ const star = getComputedStyle(throbber, "::before").backgroundImage;
 const charging = throbber.getAnimations({ subtree: true });
 const out = {
   star: star.includes("star-ocean.png"),
-  charges: charging.map(a => a.animationName).sort().join() === "aether-charge,aether-charge-glow",
+  charges: charging.some(a => a.animationName === "aether-charge"),
+  crackles: charging.some(a => a.effect?.pseudoElement === "::after" && a.effect.getKeyframes().length > 10),
   onCard: charging.every(a => a.isRunningOnCompositor),
 };
 tab.removeAttribute("busy");

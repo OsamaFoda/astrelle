@@ -1413,22 +1413,28 @@ notification-message::before {
     transform: none;
   }
 
+  /* The star, its glow behind it, swelling and fading with it. */
   &::before {
     z-index: 1;
-    background: var(--aether-star) center / contain no-repeat !important;
+    inset: -6px;
+    background: var(--aether-star) center / 16px no-repeat,
+                radial-gradient(closest-side, color-mix(in srgb, var(--aether-accent) 70%, transparent) 40%, transparent) !important;
     opacity: 1 !important;
     animation: aether-charge 1.3s ease-in-out infinite alternate !important;
   }
 
+  /* Electricity crackling round it: bolts that flicker and jump at random, a different crackle for
+   * each tab (scripts/tab-loading.mjs). */
   &::after {
-    inset: -5px;
-    border-radius: 50%;
-    background: radial-gradient(closest-side, color-mix(in srgb, var(--aether-accent) 75%, transparent), transparent);
-    animation: aether-charge-glow 1.3s ease-in-out infinite alternate;
+    z-index: 2;
+    inset: -8px;
+    background: url("chrome://aether/content/icons/sparks.svg") center / contain no-repeat;
+    -moz-context-properties: fill;
+    fill: var(--aether-accent);
+    opacity: 0;
   }
 
-  &[progress]::before,
-  &[progress]::after {
+  &[progress]::before {
     animation-duration: 0.8s !important;
   }
 
@@ -1439,7 +1445,7 @@ notification-message::before {
     }
 
     &::after {
-      opacity: 0.4;
+      display: none;
     }
   }
 }
@@ -1447,11 +1453,6 @@ notification-message::before {
 @keyframes aether-charge {
   from { transform: scale(0.7); opacity: 0.55; }
   to { transform: scale(1.08); opacity: 1; }
-}
-
-@keyframes aether-charge-glow {
-  from { transform: scale(0.5); opacity: 0; }
-  to { transform: scale(1.15); opacity: 0.9; }
 }
 
 .tab-loading-burst[bursting]::before {
