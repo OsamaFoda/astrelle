@@ -38,6 +38,11 @@ const out = {
   prev: !q(".aether-media-previous").hidden, next: !q(".aether-media-next").hidden, playing: q(".aether-media-play").hasAttribute("playing"),
   progress: !q(".aether-media-track").hidden,
 };
+// The line starts where the song has got to (21 s of 60, a little on by now), not full, and glides
+// on from there, on the graphics card.
+const bar = q(".aether-media-bar"), glide = bar.getAnimations()[0];
+out.lineAt = +(bar.getBoundingClientRect().width / q(".aether-media-track").getBoundingClientRect().width).toFixed(2);
+out.lineGlides = glide?.transitionProperty === "scale" && glide.playState === "running";
 // The card and the workspaces' row (moved down to the sidebar's foot) don't cover each other.
 const cardBox = card.getBoundingClientRect(), wsBox = document.getElementById("aether-workspaces")?.getBoundingClientRect();
 out.clearOfWorkspaces = !wsBox || cardBox.bottom <= wsBox.top + 1 || cardBox.top >= wsBox.bottom - 1;
@@ -107,6 +112,7 @@ if (going) { going.pause(); going.currentTime = going.effect.getComputedTiming()
 out.slidesLeft = Math.round(card.getBoundingClientRect().left - restingLeft);
 going?.play();
 const ok = out.soundPlaying && out.shown && out.clearOfWorkspaces && out.title === "Test Song" && out.artist === "Test Artist" && out.prev && out.next && out.playing && out.progress
+  && out.lineAt > 0.3 && out.lineAt < 0.6 && out.lineGlides
   && out.pausedByCard && out.playingAgain && out.nextReachedPage === "next pressed" && out.muted && out.wentToTab && out.backWhenAway && out.closed
   && out.animatesIn && out.plainShown && out.plainButtons && out.lineIsSlider && out.clickedMiddle === "at 30" && out.homeKey === "at 0" && out.skippedToEnd === "at 60" && out.animatesOut && out.slidesLeft < -40 && out.slidesIn < -20;
 return { ok, ...out };

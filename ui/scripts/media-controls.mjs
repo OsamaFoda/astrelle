@@ -122,6 +122,7 @@ export function init(win) {
     const mute = html("button", "aether-media-button aether-media-mute", controls);
     const track = html("div", "aether-media-track", element);
     const bar = html("div", "aether-media-bar", track);
+    const knob = html("div", "aether-media-knob", track);
     track.setAttribute("role", "slider");
     track.tabIndex = 0;
     for (const [button, id] of [[close, "astrelle-media-close"], [previous, "astrelle-media-previous"], [next, "astrelle-media-next"]]) {
@@ -162,6 +163,8 @@ export function init(win) {
       const duration = win.matchMedia("(prefers-reduced-motion: reduce)").matches ? 1 : SPRING_TIME;
       element.hidden = false;
       const resting = win.getComputedStyle(element);
+      // Shown now, the line can glide (it couldn't start while the card was hidden).
+      if (on) progress(controller?.isPlaying);
       const full = { height: `${element.getBoundingClientRect().height}px`, marginTop: resting.marginTop, marginBottom: resting.marginBottom,
                      paddingTop: resting.paddingTop, paddingBottom: resting.paddingBottom, opacity: 1, translate: "0 0", scale: "1" };
       const none = { height: "0px", marginTop: "0px", marginBottom: "0px", paddingTop: "0px", paddingBottom: "0px",
@@ -234,7 +237,15 @@ export function init(win) {
     }
 
     // The thin line along the bottom: where it is now, then (while playing) a steady glide to the
-    // end at the media's own pace, so nothing has to run to keep it moving.
+    // end at the media's own pace, so nothing has to run to keep it moving. The bar is the line's
+    // whole length scaled down to how far it's got, and the dot rides on a layer moved to its end:
+    // both glide on the graphics card, so a song playing doesn't keep the browser redrawing.
+    function place(at, seconds = 0) {
+      bar.style.transition = seconds ? `scale ${seconds}s linear` : "none";
+      knob.style.transition = seconds ? `translate ${seconds}s linear` : "none";
+      bar.style.scale = `${at} 1`;
+      knob.style.translate = `${(at - 1) * 100}%`;
+    }
     function progress(playing) {
       const position = positions.get(controller);
       if (!position?.duration || !Number.isFinite(position.duration)) {
@@ -250,12 +261,10 @@ export function init(win) {
       track.setAttribute("aria-valuenow", Math.round(now));
       track.setAttribute("aria-valuetext", `${clock(now)} / ${clock(position.duration)}`);
       if (dragging) return; // the line follows the pointer meanwhile
-      bar.style.transition = "none";
-      bar.style.width = `${(now / position.duration) * 100}%`;
+      place(now / position.duration);
       if (!playing) return;
       void bar.offsetWidth;
-      bar.style.transition = `width ${(position.duration - now) / rate}s linear`;
-      bar.style.width = "100%";
+      place(1, (position.duration - now) / rate);
     }
 
     // The line is a slider too: click or drag along it to go to that point, or use the arrow keys
@@ -283,11 +292,10 @@ export function init(win) {
       } catch {}
       dragging = true;
       track.toggleAttribute("dragging", true);
-      bar.style.transition = "none";
-      bar.style.width = `${fraction(event) * 100}%`;
+      place(fraction(event));
     });
     track.addEventListener("pointermove", event => {
-      if (dragging) bar.style.width = `${fraction(event) * 100}%`;
+      if (dragging) place(fraction(event));
     });
     const drop = event => {
       if (!dragging) return;

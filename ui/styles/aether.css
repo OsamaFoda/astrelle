@@ -2203,12 +2203,32 @@ split-view-footer[aether-own-page] {
   outline-offset: 3px;
 }
 
-/* A dot at the end of the line while you aim at it or drag it. */
-.aether-media-bar {
-  position: relative;
+.aether-media-track[hidden] {
+  display: none;
 }
 
-.aether-media-bar::after {
+/* How far it's got: the line's whole length, scaled down to that from its start (left), and a dot at
+ * its end while you aim at it or drag it, on a layer moved to the end. media-controls.mjs sets both,
+ * and glides them (on the graphics card) while it plays. */
+.aether-media-bar,
+.aether-media-knob {
+  position: absolute;
+  inset: 0;
+}
+
+.aether-media-bar {
+  border-radius: inherit;
+  background: var(--aether-accent);
+  transform-origin: left;
+  scale: 0 1;
+}
+
+.aether-media-knob {
+  translate: -100%;
+  pointer-events: none;
+}
+
+.aether-media-knob::after {
   content: "";
   position: absolute;
   inset-inline-end: -5px;
@@ -2222,19 +2242,8 @@ split-view-footer[aether-own-page] {
   transition: scale var(--aether-quick, 160ms) ease;
 }
 
-.aether-media-track:is(:hover, :focus-visible, [dragging]) .aether-media-bar::after {
+.aether-media-track:is(:hover, :focus-visible, [dragging]) .aether-media-knob::after {
   scale: 1;
-}
-
-.aether-media-track[hidden] {
-  display: none;
-}
-
-.aether-media-bar {
-  height: 100%;
-  width: 0;
-  border-radius: inherit;
-  background: var(--aether-accent);
 }
 
 /* ---- Reduce motion (the system's "reduce animation" setting) ----
