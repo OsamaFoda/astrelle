@@ -1,7 +1,8 @@
 // timeout: 60
 // Two tabs playing (YouTube and YouTube Music, say) while you are on another: a card each, the one
 // heard last on top, each with its own track, and each card's buttons reach its own tab; on one of
-// the tabs, only the other's card stays; closing one, the other settles into place without a jump.
+// the tabs, only the other's card stays; closing one (✕ pauses it), the other keeps its place and
+// settles without a jump.
 // (Output volume is zero: nothing is heard.)
 const wait = ms => new Promise(r => setTimeout(r, ms));
 Services.prefs.setIntPref("media.autoplay.default", 0);
@@ -39,17 +40,25 @@ out.ownTab = !video.linkedBrowser.browsingContext.mediaController.isPlaying && m
 gBrowser.selectedTab = music;
 await wait(1200);
 out.onMusic = titles();
+video.linkedBrowser.browsingContext.mediaController.play();
 gBrowser.selectedTab = other;
 await wait(1500);
-// Closing the lower card, the one above settles into place: never jumping, never past it and back.
-const upper = document.querySelectorAll(".aether-media:not([hidden])")[0];
-const tops = [upper.getBoundingClientRect().top];
-document.querySelectorAll(".aether-media:not([hidden])")[1].querySelector(".aether-media-close").click();
+// Closing the top card: it pauses its own tab and goes from where it is; the card under it stays
+// the one under it (not swapped above it), and settles without a jump.
+const [topCard, lowCard] = document.querySelectorAll(".aether-media:not([hidden])");
+const topTab = [video, music].find(t => t.label.startsWith(topCard.querySelector(".aether-media-title").textContent));
+const tops = [lowCard.getBoundingClientRect().top];
+topCard.querySelector(".aether-media-close").click();
+const order = () => { const all = [...document.querySelectorAll(".aether-media")]; return all.indexOf(lowCard) > all.indexOf(topCard) || !topCard.isConnected; };
+let keptOrder = true;
 const began = performance.now();
 while (performance.now() - began < 1200) {
   await new Promise(r => requestAnimationFrame(r));
-  tops.push(upper.getBoundingClientRect().top);
+  keptOrder &&= order();
+  tops.push(lowCard.getBoundingClientRect().top);
 }
 const steps = tops.slice(1).map((t, i) => t - tops[i]);
-out.settles = steps.every(d => d >= -0.5) && Math.max(...steps) < 40 && tops.at(-1) > tops[0];
-return { ok: out.both.join() === "Music,Video" && out.ownTab && out.onMusic.join() === "Video" && out.settles, ...out, steps: steps.map(Math.round).filter(Boolean).join(" ") };
+out.keptOrder = keptOrder;
+out.closedPaused = !topTab.linkedBrowser.browsingContext.mediaController.isPlaying;
+out.settles = Math.max(...steps.map(Math.abs)) < 40 && steps.every(d => d >= -0.5);
+return { ok: out.both.join() === "Music,Video" && out.ownTab && out.onMusic.join() === "Video" && out.keptOrder && out.closedPaused && out.settles, ...out, steps: steps.map(Math.round).filter(Boolean).join(" ") };

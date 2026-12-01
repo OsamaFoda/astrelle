@@ -1,9 +1,9 @@
 // Media controls in the sidebar, like Zen's: while audio or video plays in another tab (YouTube,
 // music), a glass card under the tabs shows what's playing, with play/pause, previous and next
 // (when the site offers them), mute, and the way back to its tab. It goes when you're on that tab,
-// when the media ends or its tab closes, or with ✕ (until that tab plays again). Several tabs
-// playing (YouTube and YouTube Music, say) have a card each, the one you heard last on top, up to
-// MOST of them.
+// when the media ends or its tab closes, or with ✕, which pauses it too (until that tab plays
+// again). Several tabs playing (YouTube and YouTube Music, say) have a card each, the one you heard
+// last on top, up to MOST of them.
 //
 // It asks Firefox's media controller (the one behind the keyboard's media keys and the desktop's
 // media panel): what's playing (the site's track details, or its tab's title and icon), whether
@@ -87,21 +87,18 @@ export function init(win) {
     for (const [tab, card] of cards) {
       if (!wanted.includes(tab)) card.leave();
     }
-    // In the order heard, the last on top: a new one comes in above the others.
-    let after = null;
+    // A new one comes in above the others (the last heard on top); the others stay where they are,
+    // and one going stays in its place as it goes.
     for (const tab of wanted) {
       let card = cards.get(tab);
       if (!card || card.leaving) {
         card?.drop();
         card = makeCard(tab);
         cards.set(tab, card);
+        main.insertBefore(card.element, main.querySelector(".aether-media:not([aether-leaving])") ?? room);
       }
       card.refresh();
-      const place = after ? after.element.nextSibling : main.querySelector(".aether-media");
-      if (card.element !== place) main.insertBefore(card.element, place);
-      if (!card.element.isConnected) main.append(card.element);
       card.come();
-      after = card;
     }
     main.append(room);
   }
@@ -127,7 +124,6 @@ export function init(win) {
     const bar = html("div", "aether-media-bar", track);
     track.setAttribute("role", "slider");
     track.tabIndex = 0;
-    main.append(element);
     for (const [button, id] of [[close, "astrelle-media-close"], [previous, "astrelle-media-previous"], [next, "astrelle-media-next"]]) {
       button.title = tr(id);
       button.setAttribute("aria-label", tr(id));
@@ -160,6 +156,7 @@ export function init(win) {
     function appear(on) {
       if (on === !element.hidden && !moving?.leaving) return;
       card.leaving = !on;
+      element.toggleAttribute("aether-leaving", !on);
       moving?.cancel();
       // The tab highlight's soft spring (scripts/tab-lens.mjs): a glide in with a slight settle.
       const duration = win.matchMedia("(prefers-reduced-motion: reduce)").matches ? 1 : SPRING_TIME;
@@ -328,7 +325,9 @@ export function init(win) {
       tab.toggleMuteAudio();
       update();
     });
+    // ✕ pauses it and puts the card away (until that tab plays again).
     close.addEventListener("click", () => {
+      controller?.pause();
       dismissed.add(tab);
       update();
     });
