@@ -1,7 +1,8 @@
 // timeout: 60
 // Two tabs playing (YouTube and YouTube Music, say) while you are on another: a card each, the one
 // heard last on top, each with its own track, and each card's buttons reach its own tab; on one of
-// the tabs, only the other's card stays. (Output volume is zero: nothing is heard.)
+// the tabs, only the other's card stays; closing one, the other settles into place without a jump.
+// (Output volume is zero: nothing is heard.)
 const wait = ms => new Promise(r => setTimeout(r, ms));
 Services.prefs.setIntPref("media.autoplay.default", 0);
 Services.prefs.setIntPref("media.autoplay.blocking_policy", 0);
@@ -39,4 +40,16 @@ gBrowser.selectedTab = music;
 await wait(1200);
 out.onMusic = titles();
 gBrowser.selectedTab = other;
-return { ok: out.both.join() === "Music,Video" && out.ownTab && out.onMusic.join() === "Video", ...out };
+await wait(1500);
+// Closing the lower card, the one above settles into place: never jumping, never past it and back.
+const upper = document.querySelectorAll(".aether-media:not([hidden])")[0];
+const tops = [upper.getBoundingClientRect().top];
+document.querySelectorAll(".aether-media:not([hidden])")[1].querySelector(".aether-media-close").click();
+const began = performance.now();
+while (performance.now() - began < 1200) {
+  await new Promise(r => requestAnimationFrame(r));
+  tops.push(upper.getBoundingClientRect().top);
+}
+const steps = tops.slice(1).map((t, i) => t - tops[i]);
+out.settles = steps.every(d => d >= -0.5) && Math.max(...steps) < 40 && tops.at(-1) > tops[0];
+return { ok: out.both.join() === "Music,Video" && out.ownTab && out.onMusic.join() === "Video" && out.settles, ...out, steps: steps.map(Math.round).filter(Boolean).join(" ") };

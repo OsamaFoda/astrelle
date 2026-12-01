@@ -78,6 +78,10 @@ export function init(win) {
   }
 
   const cards = new Map(); // tab -> its card
+  // Room under the cards for the workspaces' row (styles/aether.css), always after them.
+  const room = html("div", "aether-media-room");
+  room.setAttribute("slot", "tabstrip");
+  main.append(room);
   function update() {
     const wanted = choose();
     for (const [tab, card] of cards) {
@@ -99,6 +103,7 @@ export function init(win) {
       card.come();
       after = card;
     }
+    main.append(room);
   }
 
   function makeCard(tab) {
@@ -164,7 +169,8 @@ export function init(win) {
                      paddingTop: resting.paddingTop, paddingBottom: resting.paddingBottom, opacity: 1, translate: "0 0", scale: "1" };
       const none = { height: "0px", marginTop: "0px", marginBottom: "0px", paddingTop: "0px", paddingBottom: "0px",
                      opacity: 0, translate: "0 12px", scale: "0.94" };
-      // Out with plain glides: a spring's overshoot would show the card again as it goes.
+      // Out with plain glides (a spring's overshoot would show the card again as it goes): first to
+      // the edge, then the room it took closes, unhurried, so the cards and tabs around it settle in.
       const edge = `${(resting.direction === "rtl" ? 1 : -1) * (element.getBoundingClientRect().width + 16)}px 0`;
       moving = on
         ? element.animate([
@@ -174,9 +180,9 @@ export function init(win) {
         ], { duration: duration * 1.4 })
         : element.animate([
           { ...full, easing: "cubic-bezier(0.4, 0, 0.9, 0.6)" },
-          { ...full, translate: edge, opacity: 0, offset: 0.6, easing: "cubic-bezier(0.3, 0, 0.2, 1)" },
+          { ...full, translate: edge, opacity: 0, offset: 0.4, easing: "cubic-bezier(0.45, 0, 0.25, 1)" },
           { ...none, translate: edge, scale: "1" },
-        ], { duration: duration * 0.75, fill: "forwards" });
+        ], { duration: duration * 1.3, fill: "forwards" });
       moving.leaving = !on;
       const done = moving;
       done.finished.then(() => {

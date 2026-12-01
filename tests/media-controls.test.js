@@ -56,7 +56,7 @@ out.wentToTab = gBrowser.selectedTab === song && card.hidden;
 gBrowser.selectedTab = other; await wait(800);
 card = document.querySelector(".aether-media") ?? card;
 out.backWhenAway = !card.hidden;
-q(".aether-media-close").click(); await wait(500); // it slides out first
+q(".aether-media-close").click(); await wait(900); // it slides out first
 out.closed = card.hidden;
 // A site without previous/next of its own: back to the start, and on to the end.
 await IOUtils.writeUTF8(PathUtils.join(dir, "plain.html"), `<!doctype html><title>Plain page</title><audio id=a src="tone.wav" autoplay></audio><script>

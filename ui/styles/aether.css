@@ -405,17 +405,23 @@ toolbarbutton:hover:active .toolbarbutton-badge-stack {
   }
 
   /* The tabs end above the workspaces' row; with media cards under them (they follow the tab
-     list), the last card does instead. */
+     list), the cards do instead, over room of the same height after them (scripts/media-controls.mjs):
+     room that stays while a card comes or goes, so the others don't jump as it does. */
   #vertical-tabs {
     padding-bottom: var(--aether-ws-height, 0px) !important;
   }
 
-  sidebar-main:has(> .aether-media:not([hidden])) > #vertical-tabs {
+  sidebar-main:has(> .aether-media) > #vertical-tabs {
     padding-bottom: 0 !important;
   }
 
-  sidebar-main > .aether-media:not([hidden]):not(:has(~ .aether-media:not([hidden]))) {
-    margin-bottom: calc(var(--aether-ws-height, 0px) + 6px);
+  sidebar-main > .aether-media-room {
+    flex: none;
+    height: var(--aether-ws-height, 0px);
+  }
+
+  sidebar-main:not(:has(> .aether-media)) > .aether-media-room {
+    display: none;
   }
 
   #tabbrowser-tabbox {
