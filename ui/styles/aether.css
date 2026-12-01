@@ -499,13 +499,15 @@ toolbarbutton:hover:active .toolbarbutton-badge-stack {
     transition: var(--aether-conceal);
   }
 
-  /* Vertical tabs: the sidebar (and the address bar riding on it) comes in from the left. */
+  /* Vertical tabs: the sidebar (and the address bar riding on it) comes in from the start of the
+   * line: the left, or the right in right-to-left languages. */
   &[aether-vertical] {
     /* No z-index (it never overlaps the page now), and no fade: either would keep its glass
      * from blurring the wallpaper behind it. */
     #sidebar-container {
       position: fixed !important;
-      inset: var(--aether-compact-inset) auto var(--aether-compact-inset) var(--aether-compact-inset);
+      inset-block: var(--aether-compact-inset);
+      inset-inline: var(--aether-compact-inset) auto;
       width: var(--aether-sidebar-width, 250px);
     }
 
@@ -525,7 +527,8 @@ toolbarbutton:hover:active .toolbarbutton-badge-stack {
     }
 
     &[aether-urlbar-in-sidebar] #navigator-toolbox {
-      inset: var(--aether-compact-inset) auto var(--aether-compact-inset) var(--aether-compact-inset);
+      inset-block: var(--aether-compact-inset);
+      inset-inline: var(--aether-compact-inset) auto;
       z-index: 16;
     }
 
@@ -1759,14 +1762,16 @@ notification-message::before {
 :root[aether-liquid][aether-urlbar-in-sidebar]:not([aether-compact], [inFullscreen], [inDOMFullscreen]) {
   #sidebar-container {
     position: relative;
-    margin: 8px 0 8px 8px;
+    margin-block: 8px;
+    margin-inline: 8px 0;
     border-radius: 20px;
     background: var(--aether-liquid-fill) !important;
     box-shadow: var(--aether-liquid-light), var(--aether-liquid-drop);
   }
 
   #navigator-toolbox {
-    inset: 8px auto 8px 8px;
+    inset-block: 8px;
+    inset-inline: 8px auto;
   }
 
   /* With the sidebar's 4px splitter, an 8px gap. */
