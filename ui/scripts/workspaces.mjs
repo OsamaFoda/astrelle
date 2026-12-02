@@ -9,7 +9,7 @@ const { CustomizableUI } = ChromeUtils.importESModule("moz-src:///browser/compon
 const { SessionStore } = ChromeUtils.importESModule("resource:///modules/sessionstore/SessionStore.sys.mjs");
 import { tr } from "./l10n.mjs";
 import { COMMANDS, shortcutsOf } from "./commands.mjs";
-import { SPRING, SWELL } from "./tab-lens.mjs";
+import { SPRING, glide } from "./tab-lens.mjs";
 
 const LIST = "aether.workspaces"; // [{ id, name }], shared by all windows
 // Where each deleted workspace's tabs went, { deletedId: heirId }, so every window sends them to
@@ -116,12 +116,22 @@ export function init(win) {
     const side = Math.sign(order.indexOf(to) - order.indexOf(from)) || 1;
     const rtl = win.getComputedStyle(gBrowser.tabContainer).direction === "rtl";
     const dx = 28 * side * (rtl ? -1 : 1);
-    const tabs = gBrowser.visibleTabs.filter(t => !t.pinned);
-    tabs.forEach((tab, i) => {
-      const options = { duration: 420, delay: Math.min(i, 10) * 26, easing: SPRING, fill: "backwards" };
+    const list = gBrowser.tabContainer;
+    for (const running of list.getAnimations({ subtree: true })) if (running.id === "aether-ws-glide") running.cancel();
+    // Only what's in sight in the list (the rest would move unseen).
+    const box = list.arrowScrollbox?.scrollbox?.getBoundingClientRect();
+    const seen = el => { const r = el.getBoundingClientRect(); return !!r.height && (!box || (r.bottom > box.top && r.top < box.bottom)); };
+    const parts = [...list.querySelectorAll(".tabbrowser-tab:not([pinned]):not([hidden]), .tab-group-label-container")].filter(seen);
+    parts.forEach((part, i) => {
+      const options = { id: "aether-ws-glide", duration: 420, delay: Math.min(i, 10) * 26, easing: SPRING, fill: "backwards" };
       // The tab you land on keeps still for its glass to arrive; its name fades in.
-      if (tab.selected) tab.querySelector(".tab-content")?.animate([{ opacity: 0 }, { opacity: 1 }], { ...options, easing: "ease-out" });
-      else tab.animate([{ opacity: 0, translate: `${dx}px 0` }, { opacity: 1, translate: "0 0" }], options);
+      if (part.selected) {
+        part.querySelector(".tab-content")?.animate([{ opacity: 0 }, { opacity: 1 }], { ...options, easing: "ease-out" });
+        return;
+      }
+      part.animate([{ opacity: 0 }, { opacity: 1 }], options);
+      // Added to any other glide it's in (a tab closing above it, say), not in place of it.
+      part.animate([{ translate: `${dx}px 0` }, { translate: "0 0" }], { ...options, composite: "add" });
     });
   }
 
@@ -227,6 +237,12 @@ export function init(win) {
   // switch to, so it's just "+".
   function render(item = doc.getElementById(WIDGET)) {
     if (!item) return;
+    // Nothing to do when nothing in it changed: made again mid-slide (a tab restored as you
+    // arrive, say), the glass on its way would go.
+    const current0 = active();
+    const looks = JSON.stringify([workspaces().map(ws => [ws.id, ws.name]), current0]);
+    if (item.dataset.looks === looks && item.childElementCount) return;
+    item.dataset.looks = looks;
     const before = item.querySelector(".aether-ws[active]");
     const from = before && { id: before.dataset.ws, box: before.getBoundingClientRect() };
     const current = active();
@@ -298,19 +314,7 @@ export function init(win) {
     const handOver = () => to.getAnimations().forEach(a => a.transitionProperty && a.finish());
     to.setAttribute("aether-lens-moving", "");
     handOver();
-    const stretch = Math.min(1 + distance / 1200, 1.15);
-    const [midX, midY] = Math.abs(dy) > Math.abs(dx) ? [1 / Math.sqrt(stretch), stretch] : [stretch, 1 / Math.sqrt(stretch)];
-    const duration = Math.min(380 + distance * 0.35, 620);
-    const slide = lens.animate([{ translate: `${dx}px ${dy}px`, offset: 0 }], { duration, easing: SPRING });
-    const [sx, sy] = [start.width / end.width, start.height / end.height];
-    if (Math.abs(sx - 1) > 0.25 || Math.abs(sy - 1) > 0.25) {
-      lens.animate([{ scale: `${sx} ${sy}`, offset: 0 }], { duration, easing: SPRING });
-    } else {
-      lens.animate([
-        { scale: `${sx} ${sy}`, easing: SWELL },
-        { scale: `${midX} ${midY}`, offset: 0.4, easing: SWELL },
-      ], { duration: duration * 0.9 });
-    }
+    const { slide, duration } = glide(lens, start, end);
     // The name the glass arrives at takes the theme's colour as it gets there; the one it left
     // lets it go as it leaves.
     if (left) {

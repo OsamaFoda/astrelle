@@ -16,6 +16,35 @@ export const SPRING = `linear(${Array.from({ length: 41 }, (_, i) => {
 }).join(", ")})`;
 export const SWELL = "cubic-bezier(0.45, 0, 0.55, 1)";
 
+// How long a glide takes: longer trips a little longer.
+export const glideTime = distance => Math.min(380 + distance * 0.35, 620);
+
+// A glass's trip to where `moving` rests (`end`) from `start` (both boxes on screen): a slide on
+// the spring, and a stretch. Longer trips stretch more, along the way the glass travels, and thin
+// out across it. Between boxes of very different sizes (a pinned tab and a row; a short name and a
+// long one) the change of size is the stretch: it grows or shrinks in step with the slide, on the
+// same spring, so both its edges move steadily one way. Neither names an end value: each ends on
+// the element's own style. The tab highlight, the workspaces' glass, and so the same rhythm.
+export function glide(moving, start, end, { stretchSize = true } = {}) {
+  const dx = start.left + start.width / 2 - (end.left + end.width / 2);
+  const dy = start.top + start.height / 2 - (end.top + end.height / 2);
+  const distance = Math.hypot(dx, dy);
+  const duration = glideTime(distance);
+  const stretch = Math.min(1 + distance / 1200, 1.15);
+  const [midX, midY] = Math.abs(dy) > Math.abs(dx) ? [1 / Math.sqrt(stretch), stretch] : [stretch, 1 / Math.sqrt(stretch)];
+  const slide = moving.animate([{ translate: `${dx}px ${dy}px`, offset: 0 }], { id: "aether-lens", duration, easing: SPRING });
+  const [sx, sy] = stretchSize ? [start.width / end.width, start.height / end.height] : [1, 1];
+  if (Math.abs(sx - 1) > 0.25 || Math.abs(sy - 1) > 0.25) {
+    moving.animate([{ scale: `${sx} ${sy}`, offset: 0 }], { id: "aether-lens", duration, easing: SPRING });
+  } else {
+    moving.animate([
+      { scale: `${sx} ${sy}`, easing: SWELL },
+      { scale: `${midX} ${midY}`, offset: 0.4, easing: SWELL },
+    ], { id: "aether-lens", duration: duration * 0.9 });
+  }
+  return { slide, duration };
+}
+
 export function init(win) {
   const reducedMotion = win.matchMedia("(prefers-reduced-motion: reduce)");
   const tabs = win.gBrowser.tabContainer;
@@ -59,17 +88,10 @@ export function init(win) {
       const end = glass.getBoundingClientRect();
       if (!end.width) return;
 
-      // Centre to centre: the stretch below (scale) is about the glass's centre, so tabs of
-      // different sizes (a pinned one and the rest) line up at the start.
-      const dx = start.left + start.width / 2 - (end.left + end.width / 2);
-      const dy = start.top + start.height / 2 - (end.top + end.height / 2);
-      const distance = Math.hypot(dx, dy);
+      // Centre to centre (the stretch is about the glass's centre), so tabs of different sizes
+      // (a pinned one and the rest) line up at the start.
+      const distance = Math.hypot(start.left + start.width / 2 - (end.left + end.width / 2), start.top + start.height / 2 - (end.top + end.height / 2));
       if (distance < 1 || distance > 2000) return;
-
-      // Longer trips stretch more, along the way it travels, and thin out across it.
-      const stretch = Math.min(1 + distance / 1200, 1.15);
-      const [midX, midY] = Math.abs(dy) > Math.abs(dx) ? [1 / Math.sqrt(stretch), stretch] : [stretch, 1 / Math.sqrt(stretch)];
-      const duration = Math.min(380 + distance * 0.35, 620);
 
       // Between a pinned tab and the others, the stand-in travels, laid over where the glass rests.
       let moving = glass;
@@ -84,19 +106,8 @@ export function init(win) {
       }
 
       to.setAttribute("aether-lens-moving", "");
-      const slide = moving.animate([{ translate: `${dx}px ${dy}px`, offset: 0 }], { id: "aether-lens", duration, easing: SPRING });
-      const [sx, sy] = opening ? [1, 1] : [start.width / end.width, start.height / end.height];
-      if (Math.abs(sx - 1) > 0.25 || Math.abs(sy - 1) > 0.25) {
-        // Between tabs of very different sizes (a pinned one and the rest), the change of size is
-        // the stretch: it grows or shrinks in step with the slide, on the same spring, so both its
-        // edges move steadily one way. (Stretched on top, it overshot and came back.)
-        moving.animate([{ scale: `${sx} ${sy}`, offset: 0 }], { id: "aether-lens", duration, easing: SPRING });
-      } else {
-        moving.animate([
-          { scale: `${sx} ${sy}`, easing: SWELL },
-          { scale: `${midX} ${midY}`, offset: 0.4, easing: SWELL },
-        ], { id: "aether-lens", duration: duration * 0.9 });
-      }
+      // A tab that's still opening grows on, and a stretch would grow with it: no change of size.
+      const { slide } = glide(moving, start, end, { stretchSize: !opening });
       slide.finished.catch(() => {}).finally(() => {
         if (moving === standIn) land();
         if (!glass.getAnimations().some(a => a.id === "aether-lens" && a.playState === "running")) {

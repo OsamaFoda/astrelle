@@ -67,7 +67,8 @@ export function init(win) {
     const animations = [
       tab.animate([{ opacity: 0, translate: `${-14 * (win.RTL_UI ? -1 : 1)}px 0`, scale: "0.96" }],
         { duration: 180, easing: "ease-in", fill: "forwards" }),
-      ...under.map(el => el.animate([{ translate: `0 ${-distance}px` }], { duration, easing: SPRING, fill: "forwards" })),
+      // Added to any other glide they're in (a pinned tab's, a workspace's), not in place of it.
+      ...under.map(el => el.animate([{ translate: `0 ${-distance}px` }], { duration, easing: SPRING, fill: "forwards", composite: "add" })),
     ];
     closing.set(tab, animations);
     win.setTimeout(() => {

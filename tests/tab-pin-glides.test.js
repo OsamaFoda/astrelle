@@ -1,4 +1,4 @@
-// timeout: 90
+// timeout: 120
 // Pinning a tab and unpinning it are movements, in the sidebar and with tabs on top: a stand-in
 // (the tab's glass, icon and name) starts where the tab was and makes the trip while the tab itself
 // is unseen; it lands, goes, and the tab shows in its new place. The tabs it passed glide. All on
@@ -53,7 +53,28 @@ await wait(100);
 gBrowser.removeTab(c);
 await wait(200);
 out.closedMidway = { standInsLeft: ghosts() };
+// Nothing to do: no movement (Firefox's session restore asks this of every tab).
+const pinnedOne = gBrowser.tabs.find(t => t.pinned);
+gBrowser.pinTab(pinnedOne);
+out.noOp = { standIns: ghosts(), glides: tabs.getAnimations({ subtree: true }).filter(a => a.id === "aether-pin").length };
+await wait(800);
+// A session restored, pinned tabs and all: no movement.
+const { E10SUtils } = ChromeUtils.importESModule("resource://gre/modules/E10SUtils.sys.mjs");
+const entry = url => ({ entries: [{ url, triggeringPrincipal_base64: E10SUtils.SERIALIZED_SYSTEMPRINCIPAL }] });
+SessionStore.setWindowState(window, { windows: [{ tabs: [{ ...entry("about:mozilla"), pinned: true }, entry("about:logo")], selected: 2 }] }, false);
+await wait(50);
+out.restored = { standIns: ghosts(), pinnedThere: gBrowser.tabs.some(t => t.pinned && t.linkedBrowser.currentURI?.spec === "about:mozilla" || t.pinned && t.label.includes("Mozilla")) };
+await wait(800);
+// Pinned again as it lands: the tab stays unseen while its new stand-in flies.
+const d = gBrowser.tabs.at(-1);
+gBrowser.pinTab(d);
+await wait(860);
+gBrowser.unpinTab(d);
+await wait(200);
+out.again = { hiddenWhileFlying: d.hasAttribute("aether-pin-flying") && ghosts() >= 1 };
+await wait(1200);
 const good = r => r.standIn && r.hidden && r.startsWhereItWas && r.landed && r.onCard;
 const ok = Object.values({ s: out.sidebar, t: out.top }).every(layout => good(layout.pin) && layout.pin.pinned && good(layout.unpin) && !layout.unpin.pinned)
-  && out.together.standIns === 2 && out.together.bothPinned && out.closedMidway.standInsLeft === 0;
+  && out.together.standIns === 2 && out.together.bothPinned && out.closedMidway.standInsLeft === 0
+  && out.noOp.standIns === 0 && out.noOp.glides === 0 && out.restored.standIns === 0 && out.again.hiddenWhileFlying;
 return { ok, ...out };

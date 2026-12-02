@@ -9,7 +9,7 @@
 // graphics card (motion.mjs). Not while a session is restored or the window is starting, nor for
 // a tab out of sight at either end (it fades in where it lands); at once with reduced motion.
 
-import { SPRING, SWELL } from "./tab-lens.mjs";
+import { SPRING, SWELL, glideTime } from "./tab-lens.mjs";
 
 const HTML = "http://www.w3.org/1999/xhtml";
 const DEFAULT_ICON = "chrome://global/skin/icons/defaultFavicon.svg";
@@ -130,15 +130,20 @@ export function init(win) {
 
     tabs.append(ghost);
     tab.setAttribute("aether-pin-flying", "");
+    let melt = null;
     const trip = {
       // Where the stand-in is on screen now, for a move that starts before this one ends.
       now: () => ({ ...from, glass: at(glass), icon: at(ghost.querySelector(".aether-pin-icon")) ?? from.icon,
                     label: at(ghost.querySelector(".aether-pin-label")) ?? from.label }),
       cancel: () => {
         runs.forEach(run => run.cancel());
+        melt?.cancel();
         ghost.remove();
-        tab.removeAttribute("aether-pin-flying");
-        if (trips.get(tab) === trip) trips.delete(tab);
+        // The tab shows only if no newer trip of its own has it unseen.
+        if (trips.get(tab) === trip) {
+          trips.delete(tab);
+          tab.removeAttribute("aether-pin-flying");
+        }
       },
     };
     trips.set(tab, trip);
@@ -146,18 +151,28 @@ export function init(win) {
       if (trips.get(tab) !== trip || !ghost.isConnected) return;
       // The tab shows again under its stand-in, which melts away over it.
       tab.removeAttribute("aether-pin-flying");
-      ghost.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 120, easing: "ease-out" }).finished.finally(trip.cancel);
+      melt = ghost.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 120, easing: "ease-out" });
+      melt.finished.then(() => trip.cancel(), () => {});
     });
   }
 
-  // Pins or unpins `moving` (by `firefox`), each from where it is to where it goes.
+  // The part of the list in sight: a glide there is seen; one out of sight would only cost.
+  const sight = () => tabs.arrowScrollbox?.scrollbox?.getBoundingClientRect() ?? tabs.getBoundingClientRect();
+  const seen = (r, box) => !!r.width && r.bottom > box.top && r.top < box.bottom && r.right > box.left && r.left < box.right;
+
+  // Pins or unpins `moving` (by `firefox`), each from where it is to where it goes. Tabs still on
+  // their way from an earlier move go on, from where they are, to where they now go.
   function move(moving, firefox) {
     moving = moving.filter(tab => tab?.isConnected && !tab.hidden);
     if (inside || quiet || reducedMotion.matches || !moving.length || !win.gBrowserInit?.delayedStartupFinished) return firefox();
-    const was = new Map(moving.map(tab => [tab, { pinned: tab.pinned, seen: trips.has(tab) || inSight(tab), from: trips.get(tab)?.now() ?? measure(tab) }]));
-    moving.forEach(tab => trips.get(tab)?.cancel());
+    const travelling = [...new Set([...moving, ...trips.keys()])].filter(tab => tab.isConnected && !tab.hidden);
+    const was = new Map(travelling.map(tab => [tab, {
+      pinned: tab.pinned, moved: moving.includes(tab), seen: trips.has(tab) || inSight(tab), from: trips.get(tab)?.now() ?? measure(tab),
+    }]));
+    travelling.forEach(tab => trips.get(tab)?.cancel());
     // The others, where they are on screen now (part way along, if an earlier move hasn't
     // finished), and then without the earlier move, where they land.
+    const box = sight();
     const before = new Map(parts().filter(part => !was.has(part)).map(part => [part, part.getBoundingClientRect()]));
     for (const part of before.keys()) {
       for (const running of part.getAnimations()) if (running.id === "aether-pin") running.cancel();
@@ -170,21 +185,23 @@ export function init(win) {
       inside--;
     }
     const right = rtl();
+    const after = sight();
     for (const part of parts()) {
       const a = before.get(part);
       if (!a?.width) continue;
       const b = part.getBoundingClientRect();
-      if (!b.width) continue;
+      if (!b.width || (!seen(a, box) && !seen(b, after))) continue;
       const dx = right ? a.right - b.right : a.left - b.left, dy = a.top - b.top;
       const distance = Math.hypot(dx, dy);
       if (distance < 1) continue;
+      // Added to any other glide it's in (a tab closing above it, a workspace's), not in place of it.
       part.animate([{ translate: `${dx}px ${dy}px` }, { translate: "0 0" }],
-                   { id: "aether-pin", duration: Math.min(380 + distance * 0.35, 620), easing: SPRING });
+                   { id: "aether-pin", duration: glideTime(distance), easing: SPRING, composite: "add" });
     }
-    for (const [tab, { pinned, seen, from }] of was) {
-      if (tab.pinned === pinned || !tab.isConnected || tab.hidden) continue; // not moved after all
+    for (const [tab, { pinned, moved, seen: wasSeen, from }] of was) {
+      if ((moved && tab.pinned === pinned) || !tab.isConnected || tab.hidden) continue; // not moved after all
       const to = measure(tab);
-      if (seen && inSight(tab) && from.glass && to.glass) travel(tab, from, to, tab.pinned);
+      if (wasSeen && inSight(tab) && from.glass && to.glass) travel(tab, from, to, tab.pinned);
       else if (inSight(tab)) tab.animate([{ opacity: 0 }, { opacity: 1 }], { id: "aether-pin", duration: 260, easing: "ease-out" });
     }
     return result;
@@ -193,15 +210,18 @@ export function init(win) {
   for (const [name, many] of [["pinTab", false], ["unpinTab", false], ["pinMultiSelectedTabs", true], ["unpinMultiSelectedTabs", true]]) {
     const firefox = gBrowser[name];
     if (typeof firefox !== "function") continue;
+    const pins = !name.startsWith("un");
     gBrowser[name] = function (...args) {
-      const moving = many ? this.selectedTabs.filter(tab => tab.pinned === name.startsWith("un")) : [args[0]];
-      return move(moving, () => firefox.apply(this, args));
+      // Only tabs it changes (Firefox's session restore asks for every tab, pinned or not).
+      const moving = (many ? this.selectedTabs : [args[0]]).filter(tab => tab && tab.pinned !== pins && tab !== win.FirefoxViewHandler?.tab);
+      return moving.length ? move(moving, () => firefox.apply(this, args)) : firefox.apply(this, args);
     };
   }
   // A session restored makes and pins its tabs as it goes: no movement for that.
-  const restore = gBrowser.createTabsFromSessionData;
-  if (typeof restore === "function") {
-    gBrowser.createTabsFromSessionData = function (...args) {
+  for (const name of ["createTabsForSessionRestore", "createTabsFromSessionData"]) {
+    const restore = gBrowser[name];
+    if (typeof restore !== "function") continue;
+    gBrowser[name] = function (...args) {
       quiet++;
       try {
         return restore.apply(this, args);
