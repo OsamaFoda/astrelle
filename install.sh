@@ -91,11 +91,20 @@ main() {
     say "Downloading Astrelle $release (about 90 MB)…"
     tarball="$work/astrelle.tar.xz"
     curl -fL --progress-bar "$url" -o "$tarball" || fail "the download didn't finish. Run this again to retry."
-    # Checked against the release's published checksum, where it has one.
+    # Checked against its checksum, always, so a download damaged on the way (a connection that
+    # dropped and came back) is never installed: the release's own .sha256, or else GitHub's
+    # digest of the file (in the release's details, the "digest" just before its download link).
+    local sum
     if curl -fsSL "$url.sha256" -o "$work/sum" 2>/dev/null; then
-      [ "$(cut -d' ' -f1 "$work/sum")" = "$(sha256sum "$tarball" | cut -d' ' -f1)" ] \
-        || fail "the download doesn't match its checksum (damaged on the way?). Run this again."
+      sum="$(cut -d' ' -f1 "$work/sum")"
+    else
+      sum="$(printf '%s' "$info" | awk -v url="$url" '
+        /"digest":/ { split($0, d, "\""); digest = d[4] }
+        index($0, "\"browser_download_url\": \"" url "\"") { sub(/^sha256:/, "", digest); print digest; exit }')"
     fi
+    [ -n "$sum" ] || fail "couldn't find the download's checksum to check it against. Run this again."
+    [ "$sum" = "$(sha256sum "$tarball" | cut -d' ' -f1)" ] \
+      || fail "the download doesn't match its checksum (damaged on the way?). Run this again."
   fi
 
   say "Unpacking…"

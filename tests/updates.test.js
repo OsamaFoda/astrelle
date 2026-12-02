@@ -23,6 +23,15 @@ out.sameNone = !(await check(window)) && !bar("aether-update");
 latest("v153.8.0esr-1");
 out.newerOffered = await check(window) && !!bar("aether-update");
 out.labels = buttons("aether-update").map(b => b.label ?? b.textContent);
+// It comes along to another tab and its next pages, until answered.
+const elsewhere = gBrowser.selectedTab = gBrowser.addTrustedTab("about:robots");
+await wait(600);
+out.followsToTab = !!gBrowser.getNotificationBox().getNotificationWithValue("aether-update");
+gBrowser.selectedBrowser.loadURI(Services.io.newURI("about:mozilla"), { triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal() });
+await wait(1000);
+out.staysThroughPages = !!gBrowser.getNotificationBox().getNotificationWithValue("aether-update");
+gBrowser.removeTab(elsewhere);
+await wait(300);
 const tabs = gBrowser.tabs.length;
 buttons("aether-update")[0].click();
 await wait(500);
@@ -32,6 +41,13 @@ await check(window);
 buttons("aether-update")[1].click();
 await wait(300);
 out.notNowKeptAway = !(await check(window)) && !bar("aether-update");
+// Answered on one tab, it's gone from all.
+out.goneEverywhere = gBrowser.tabs.every(t => !gBrowser.getNotificationBox(t.linkedBrowser).getNotificationWithValue("aether-update"));
+// Asked while GitHub can't be reached: not counted as checked (it asks again within the hour).
+Services.prefs.clearUserPref("aether.updates.lastCheck");
+Services.prefs.setStringPref("aether.updates.url", "http://127.0.0.1:9/unreachable");
+await check(window).catch(() => false);
+out.failedNotCounted = !Services.prefs.prefHasUserValue("aether.updates.lastCheck");
 latest("v153.8.0esr-2");
 out.nextReleaseOffered = await check(window);
 bar("aether-update")?.close();
@@ -59,6 +75,7 @@ out.failed = await tryUpdate(1);
 
 for (const p of ["aether.updates.current", "aether.updates.page", "aether.updates.installer", "aether.updates.url", "aether.updates.declined"]) Services.prefs.clearUserPref(p);
 const ok = out.order && out.sameNone && out.newerOffered && out.labels.join() === "Download,Not now" && out.download && out.notNowKeptAway
+  && out.followsToTab && out.staysThroughPages && out.goneEverywhere && out.failedNotCounted
   && out.nextReleaseOffered && out.updated.label === "Update" && out.updated.working && out.updated.args === "--while-open"
   && out.updated.restart && !out.updated.failed && out.failed.failed && !out.failed.restart;
 return { ok, ...out };

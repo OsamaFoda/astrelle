@@ -7,6 +7,7 @@
 const { AddonManager } = ChromeUtils.importESModule("resource://gre/modules/AddonManager.sys.mjs");
 const { setTimeout } = ChromeUtils.importESModule("resource://gre/modules/Timer.sys.mjs");
 import { tr } from "./l10n.mjs";
+import { askInEveryTab } from "./ask.mjs";
 
 // The languages Firefox ships in (its release archive's xpi/ folder).
 export const LOCALES = ["ach", "af", "an", "ar", "ast", "az", "be", "bg", "bn", "br", "bs", "ca", "ca-valencia", "cak", "cs", "cy",
@@ -105,7 +106,9 @@ export async function offerLanguage(win) {
   const box = win.gBrowser.getNotificationBox();
   if (box.getNotificationWithValue("aether-language")) return true;
   const name = nameOf(locale);
-  const bar = await box.appendNotification("aether-language", {
+  // On whichever tab you're on, until it's answered (ask.mjs); what follows, where you are then.
+  const here = () => win.gBrowser.getNotificationBox();
+  const bar = await askInEveryTab(win, "aether-language", {
     label: tr("astrelle-language-offer", { language: name }),
     priority: box.PRIORITY_INFO_MEDIUM,
   }, [
@@ -113,12 +116,12 @@ export async function offerLanguage(win) {
       label: tr("astrelle-language-download"),
       callback: () => {
         installLanguage(locale).then(() => {
-          box.appendNotification("aether-language-restart", {
+          here().appendNotification("aether-language-restart", {
             label: tr("astrelle-language-restart-to", { language: name }),
-            priority: box.PRIORITY_INFO_MEDIUM,
+            priority: here().PRIORITY_INFO_MEDIUM,
           }, [{ label: tr("astrelle-language-restart"), callback: restart }]);
         }, () => {
-          box.appendNotification("aether-language-failed", { label: tr("astrelle-language-failed"), priority: box.PRIORITY_WARNING_LOW }, []);
+          here().appendNotification("aether-language-failed", { label: tr("astrelle-language-failed"), priority: here().PRIORITY_WARNING_LOW }, []);
         });
         return false;
       },

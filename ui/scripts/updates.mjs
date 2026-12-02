@@ -9,6 +9,7 @@
 import { inFlatpak } from "./app-icon.mjs";
 import { restart } from "./languages.mjs";
 import { tr } from "./l10n.mjs";
+import { askInEveryTab } from "./ask.mjs";
 
 const { Subprocess } = ChromeUtils.importESModule("resource://gre/modules/Subprocess.sys.mjs");
 const { setTimeout, setInterval } = ChromeUtils.importESModule("resource://gre/modules/Timer.sys.mjs");
@@ -79,17 +80,20 @@ async function update(box) {
 export async function check(win) {
   const mine = await current();
   if (!mine) return false;
-  Services.prefs.setIntPref(LAST, Math.floor(Date.now() / 1000));
   const response = await fetch(latestURL(), { credentials: "omit", cache: "no-store" });
   if (!response.ok) return false;
   const latest = (await response.json()).tag_name ?? "";
+  // Counted as checked only once GitHub has answered: offline at the time (often, on a capped or
+  // patchy connection), it asks again within the hour, not a day later.
+  Services.prefs.setIntPref(LAST, Math.floor(Date.now() / 1000));
   if (!isNewer(latest, mine) || Services.prefs.getStringPref(DECLINED, "") === latest || win.closed) return false;
   const box = win.gBrowser.getNotificationBox();
   if (box.getNotificationWithValue("aether-update")) return true;
   const own = await installer();
-  await box.appendNotification("aether-update", { label: tr("astrelle-update-ready"), priority: box.PRIORITY_INFO_MEDIUM }, [
+  // On whichever tab you're on, until it's answered (ask.mjs).
+  await askInEveryTab(win, "aether-update", { label: tr("astrelle-update-ready"), priority: box.PRIORITY_INFO_MEDIUM }, [
     own
-      ? { label: tr("astrelle-update-now"), callback: () => void update(box) }
+      ? { label: tr("astrelle-update-now"), callback: () => void update(win.gBrowser.getNotificationBox()) }
       : { label: tr("astrelle-update-download"), callback: () => win.openTrustedLinkIn(pageURL(), "tab") },
     { label: tr("astrelle-language-not-now"), callback: () => Services.prefs.setStringPref(DECLINED, latest) },
   ]);

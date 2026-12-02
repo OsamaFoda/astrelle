@@ -415,29 +415,62 @@ function originsFor(sites) {
   return [...new Set(origins)];
 }
 
+// Allows autoplay for these origins, and takes it back from those Astrelle allowed before that
+// aren't among them. A site's rule of the person's own (allowed or blocked) is theirs: never
+// replaced, and never taken away.
 function grant(origins) {
+  const perms = Services.perms;
+  const principal = origin => Services.scriptSecurityManager.createContentPrincipalFromOrigin(origin);
   const before = JSON.parse(Services.prefs.getStringPref(GRANTED, "[]"));
   for (const origin of before.filter(o => !origins.includes(o))) {
-    Services.perms.removeFromPrincipal(Services.scriptSecurityManager.createContentPrincipalFromOrigin(origin), "autoplay-media");
+    if (perms.testExactPermissionFromPrincipal(principal(origin), "autoplay-media") === perms.ALLOW_ACTION) {
+      perms.removeFromPrincipal(principal(origin), "autoplay-media");
+    }
   }
+  const given = before.filter(o => origins.includes(o));
   for (const origin of origins.filter(o => !before.includes(o))) {
-    Services.perms.addFromPrincipal(Services.scriptSecurityManager.createContentPrincipalFromOrigin(origin), "autoplay-media", Services.perms.ALLOW_ACTION);
+    if (perms.testExactPermissionFromPrincipal(principal(origin), "autoplay-media") !== perms.UNKNOWN_ACTION) continue;
+    perms.addFromPrincipal(principal(origin), "autoplay-media", perms.ALLOW_ACTION);
+    given.push(origin);
   }
-  if (origins.length) Services.prefs.setStringPref(GRANTED, JSON.stringify(origins));
+  if (given.length) Services.prefs.setStringPref(GRANTED, JSON.stringify(given));
   else Services.prefs.clearUserPref(GRANTED);
+}
+
+// The browser's own settings for these, as the person had them before the saver set them (null:
+// Firefox's or Astrelle's default), given back when it stops. One they change while it runs (in
+// Firefox's Settings, say) is theirs: left as it is, then and after.
+const MEDIA_BEFORE = "aether.sip.mediaBefore";
+function takeMedia() {
+  if (Services.prefs.prefHasUserValue(MEDIA_BEFORE)) return; // taken already: what's there now stays
+  const before = {};
+  for (const [pref, ours] of Object.entries(MEDIA_PREFS)) {
+    const own = Services.prefs.prefHasUserValue(pref) ? Services.prefs.getIntPref(pref) : null;
+    before[pref] = own === ours ? null : own; // (ours already, from before this was remembered)
+  }
+  Services.prefs.setStringPref(MEDIA_BEFORE, JSON.stringify(before));
+  for (const [pref, value] of Object.entries(MEDIA_PREFS)) Services.prefs.setIntPref(pref, value);
+}
+function giveBackMedia() {
+  if (!Services.prefs.prefHasUserValue(MEDIA_BEFORE)) return; // never taken: nothing to give back
+  const before = JSON.parse(Services.prefs.getStringPref(MEDIA_BEFORE));
+  for (const [pref, ours] of Object.entries(MEDIA_PREFS)) {
+    if (Services.prefs.getIntPref(pref) !== ours) continue; // changed by the person meanwhile
+    if (before[pref] === null || before[pref] === undefined) Services.prefs.clearUserPref(pref);
+    else Services.prefs.setIntPref(pref, before[pref]);
+  }
+  Services.prefs.clearUserPref(MEDIA_BEFORE);
 }
 
 // While Sip runs with its autoplay saver on, the browser also blocks autoplay and preloads only
 // what's needed, YouTube and the sites whose rule turns the saver off excepted (Sip's autoplay.js
-// still decides which YouTube pages may play). Otherwise Firefox's own defaults come back.
+// still decides which YouTube pages may play). Otherwise the person's own settings come back.
 export async function applySipMedia() {
   const addon = await AddonManager.getAddonByID(SIP_ID);
   const stored = addon?.isActive ? await sipGet(["opt.saver", "opt.autoplay", "opt.sites"]) : null;
   const on = !!stored && (stored["opt.saver"] ?? SIP_DEFAULTS.saver) && (stored["opt.autoplay"] ?? SIP_DEFAULTS.autoplay);
-  for (const [pref, value] of Object.entries(MEDIA_PREFS)) {
-    if (on) Services.prefs.setIntPref(pref, value);
-    else Services.prefs.clearUserPref(pref);
-  }
+  if (on) takeMedia();
+  else giveBackMedia();
   grant(on ? originsFor(stored["opt.sites"]) : []);
   return on;
 }
