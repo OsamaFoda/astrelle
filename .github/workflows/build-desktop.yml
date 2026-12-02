@@ -77,9 +77,16 @@ jobs:
           for tool in gnu-sed findutils coreutils gnu-tar; do echo "$(brew --prefix)/opt/$tool/libexec/gnubin" >> "$GITHUB_PATH"; done
           # Firefox links with LLVM's linker (ld64.lld), which Apple's tools don't have.
           echo "$(brew --prefix lld)/bin" >> "$GITHUB_PATH"
-          # Rust: this machine has rustup but no toolchain (the others come with stable).
-          rustup default stable
           echo "$(brew --prefix)/bin" >> "$GITHUB_PATH"
+
+      # Rust, on every system: the version Mozilla builds this ESR with (release.env), whatever the
+      # runner's image comes with or lacks; only the compiler and its standard library.
+      - name: Rust
+        run: |
+          source release.env
+          rustup toolchain install "$RUST_VERSION" --profile minimal
+          rustup default "$RUST_VERSION"
+          rustc --version
 
       # Windows: more room to swap. Firefox's biggest pieces (its Rust library above all) need more
       # memory than the runner's 16 GB, and without it the build runs out late on.
@@ -173,16 +180,16 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           source release.env
-          # The program's zip (not the symbols', tests' or type libraries' beside it).
-          ZIPPED=$(ls src/obj/dist/*.zip | grep -v -e symbols -e test -e xpt_artifacts | head -n1)
+          # The program's zip, by its name (as the Linux build finds its tarball): the others beside
+          # it (symbols, tests, type libraries, ...) are named otherwise.
+          ZIPPED=$(ls src/obj/dist/"$APP_NAME"-*.win64.zip 2>/dev/null | head -n1 || true)
+          test -n "$ZIPPED" || { echo "No $APP_NAME-*.win64.zip in src/obj/dist:"; ls -l src/obj/dist; exit 1; }
           echo "Packaging $ZIPPED"
           mkdir pkg
           7z x -opkg "$ZIPPED" >/dev/null
-          # The program's folder in the zip, whatever it's called: the one with application.ini.
-          INI=$(find pkg -maxdepth 3 -name application.ini | head -n1)
-          test -n "$INI" || { echo "No application.ini in $ZIPPED:"; find pkg -maxdepth 2; exit 1; }
-          APPDIR=$(dirname "$INI")
+          APPDIR="pkg/$APP_NAME"
+          test -f "$APPDIR/application.ini" || { echo "No $APPDIR/application.ini in $ZIPPED:"; find pkg -maxdepth 2; exit 1; }
           scripts/install_ui.sh "$APPDIR"
           ZIP="astrelle-${{ needs.version.outputs.version }}-${{ matrix.target }}.zip"
-          (cd "$(dirname "$APPDIR")" && 7z a "$GITHUB_WORKSPACE/$ZIP" "$(basename "$APPDIR")" >/dev/null)
+          (cd pkg && 7z a "../$ZIP" "$APP_NAME" >/dev/null)
           gh release upload "${{ needs.version.outputs.tag }}" "$ZIP"
