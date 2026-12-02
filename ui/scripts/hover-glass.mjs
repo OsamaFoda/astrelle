@@ -85,9 +85,12 @@ export function init(win) {
     fading = win.requestAnimationFrame(step);
   }
 
+  // Away from the window (another app, or it's minimized), the bar can stay out, but no pictures
+  // are taken: nothing's looking. Coming back takes a fresh one at once.
+  let away = !doc.hasFocus();
   let busy = false;
   async function snapshot() {
-    if (busy || !wanted()) return;
+    if (busy || away || doc.hidden || !wanted()) return;
     if (fading) return; // the four-times-a-second picture waits for a fade to end
     const browser = win.gBrowser.selectedBrowser;
     // Another tab still loading: the last picture stays until it has something to show.
@@ -142,13 +145,26 @@ export function init(win) {
     timer = 0;
     wipe();
   };
+  const start = () => {
+    snapshot();
+    timer ||= win.setInterval(keepUp, EVERY);
+  };
   for (const el of [sidebar, toolbox]) {
     el.addEventListener("transitionrun", event => {
       if (event.target !== el || el !== bar() || event.propertyName !== "transform" || !wanted()) return;
-      snapshot();
-      timer ||= win.setInterval(keepUp, EVERY);
+      start();
     });
   }
+  win.addEventListener("deactivate", () => {
+    away = true;
+    win.clearInterval(timer);
+    timer = 0;
+  });
+  win.addEventListener("activate", () => {
+    away = false;
+    if (wanted() && out()) start();
+    else keepUp(); // gone meanwhile: its picture goes too
+  });
   // Another tab under it: a fresh picture now, not in a moment, faded in over the last.
   win.gBrowser.tabContainer.addEventListener("TabSelect", () => {
     if (!wanted() || !out()) return;

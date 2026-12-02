@@ -95,7 +95,30 @@ out.privateFrosted = /-moz-element/.test(priv.getComputedStyle(priv.document.get
 priv.close();
 move(innerWidth / 2, innerHeight / 2);
 for (const p of ["aether.liquidGlass", "aether.compactMode", "sidebar.verticalTabs", "aether.compactReveal"]) Services.prefs.clearUserPref(p);
-const ok = out["sidebar over"].frosted && out["top over"].frosted && out["top over"].at === "8px 8px" && !out["sidebar push"].frosted
+// Away from the window with the sidebar kept out: no pictures meanwhile; back, a fresh one at once.
+{
+  Services.prefs.setBoolPref("aether.liquidGlass", true);
+  Services.prefs.setBoolPref("aether.compactMode", true);
+  Services.prefs.setBoolPref("sidebar.verticalTabs", true);
+  Services.prefs.setStringPref("aether.compactReveal", "over");
+  move(innerWidth / 2, innerHeight / 2);
+  await wait(1500);
+  move(2, innerHeight / 2);
+  await wait(400);
+  move(100, innerHeight / 2);
+  await wait(900);
+  const bar = document.getElementById("sidebar-container");
+  window.dispatchEvent(new Event("deactivate"));
+  root.setAttribute("aether-kept", "");
+  bar.style.removeProperty("--aether-hover-at");
+  await wait(1200);
+  const whileAway = bar.style.getPropertyValue("--aether-hover-at");
+  window.dispatchEvent(new Event("activate"));
+  await wait(400);
+  out.away = { noPicturesWhileAway: !whileAway, freshOnReturn: !!bar.style.getPropertyValue("--aether-hover-at") };
+  root.removeAttribute("aether-kept");
+}
+const ok = out.away.noPicturesWhileAway && out.away.freshOnReturn && out["sidebar over"].frosted && out["top over"].frosted && out["top over"].at === "8px 8px" && !out["sidebar push"].frosted
   && out.scrolled === "green blue" && out.sliding.length > 0 && out.sliding.every(s => s === "green blue")
   && out.wipedOnceGone && out.privateFrosted === false;
 return { ok, ...out };
