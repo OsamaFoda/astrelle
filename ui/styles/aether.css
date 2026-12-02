@@ -2286,16 +2286,27 @@ split-view-footer[aether-own-page] {
   pointer-events: none;
 }
 
-.aether-pin-glass {
+.aether-pin-ghost > * {
   position: absolute;
   box-sizing: border-box;
-  overflow: hidden;
+}
+
+.aether-pin-glass {
   /* Frosting the tabs it passes over, as glass does, so their names don't show through its own. */
   backdrop-filter: blur(10px) saturate(1.3);
 }
 
-.aether-pin-glass > * {
-  position: absolute;
+/* With tabs on top Firefox draws no frost behind things in the toolbar: the glass on its way is
+ * nearly solid there instead. */
+:root:not([aether-vertical]) .aether-pin-glass {
+  background-color: color-mix(in srgb, var(--toolbar-bgcolor, Canvas) 88%, transparent) !important;
+}
+
+/* The copy of the tab's icon, coloured as the tab's own is (icons drawn in the text's colour). */
+.aether-pin-icon {
+  -moz-context-properties: fill, fill-opacity, stroke;
+  fill: currentColor;
+  color: var(--tab-selected-textcolor, currentColor);
 }
 
 .aether-pin-label {

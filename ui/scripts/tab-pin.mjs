@@ -1,11 +1,13 @@
 // Pinning a tab, or unpinning it, is one movement. Firefox moves it at once (into the pinned tiles,
-// or back into the list) and the tabs around it jumped. Now it morphs on its way: pinned, the row
-// draws in to a tile as it flies to its place, its name folding into its icon, which glides on
-// ahead; unpinned, the tile opens out into a row as it travels, and its name unfolds from the icon.
-// Its glass (selected, hovered or a tile's own) changes shape with it, and the tabs it passes glide
-// aside, all on the tab highlight's spring. In the sidebar and with tabs on top alike. A stand-in
-// does the travelling, over the tab list, so nothing on the way cuts it off; the tab itself shows
-// again where it lands. At once with reduced motion.
+// or back into the list) and the tabs around it jumped. Now a stand-in makes the trip over the tab
+// list: the tab's glass, in its new shape, stretched at the start to the shape it had and
+// relaxing into the new one as it flies (as the tab highlight does between a tile and a row); its
+// icon gliding from where it sat to where it sits, lifting a little mid-way; its name fading
+// into the icon (pinned) or out of it (unpinned). The tabs it passes glide aside, all on the tab
+// highlight's spring, and the tab shows again where it lands. Several pinned or unpinned together
+// go together. In the sidebar and with tabs on top. Only moving, stretching and fading, on the
+// graphics card (motion.mjs). Not while a session is restored or the window is starting, nor for
+// a tab out of sight at either end (it fades in where it lands); at once with reduced motion.
 
 import { SPRING, SWELL } from "./tab-lens.mjs";
 
@@ -18,15 +20,24 @@ export function init(win) {
   const tabs = gBrowser.tabContainer;
   const reducedMotion = win.matchMedia("(prefers-reduced-motion: reduce)");
   const parts = () => [...tabs.querySelectorAll(".tabbrowser-tab:not([hidden]), .tab-group-label-container")];
-  let trips = []; // stand-ins on their way: a new move ends them where they are
+  const trips = new Map(); // tab -> its stand-in's trip
+  let quiet = 0;   // restoring a session: no movement
+  let inside = 0;  // a move of several under way: Firefox's pinTab calls within it are part of it
 
-  // The tab's pieces as they are now, measured against the tab list (where the stand-in travels).
-  function measure(tab) {
+  const rel = r => {
     const box = tabs.getBoundingClientRect();
-    const at = el => {
-      const r = el?.getBoundingClientRect();
-      return r?.width ? { left: r.left - box.left, top: r.top - box.top, width: r.width, height: r.height } : null;
-    };
+    return { left: r.left - box.left, top: r.top - box.top, width: r.width, height: r.height };
+  };
+  const at = el => {
+    const r = el?.getBoundingClientRect();
+    return r?.width ? rel(r) : null;
+  };
+  const centre = r => [r.left + r.width / 2, r.top + r.height / 2];
+  const place = (el, r) => Object.assign(el.style, { left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px` });
+  const rtl = () => win.getComputedStyle(tabs).direction === "rtl";
+
+  // The tab's pieces as they are now, against the tab list (where the stand-in travels).
+  function measure(tab) {
     const glass = tab.querySelector(".tab-background");
     const look = win.getComputedStyle(glass);
     const label = tab.querySelector(".tab-label");
@@ -34,130 +45,171 @@ export function init(win) {
     // A tab with no glass of its own (not selected or hovered) travels in the hover glass, so it
     // doesn't cross the other tabs as a bare icon and name.
     const bare = look.backgroundImage === "none" && /rgba\(0, 0, 0, 0\)|transparent/.test(look.backgroundColor);
-    const lists = win.getComputedStyle(tabs);
     return {
       glass: at(glass), icon: at(tab.querySelector(".tab-icon-stack")), label: at(tab.querySelector(".tab-label-container")),
       look: {
-        backgroundColor: bare ? lists.getPropertyValue("--aether-glass-hover").trim() || "rgba(128, 128, 128, 0.15)" : look.backgroundColor,
+        backgroundColor: bare ? win.getComputedStyle(tabs).getPropertyValue("--aether-glass-hover").trim() || "rgba(128, 128, 128, 0.15)" : look.backgroundColor,
         backgroundImage: look.backgroundImage, boxShadow: look.boxShadow, borderRadius: look.borderRadius,
       },
       font: labelLook && { fontFamily: labelLook.fontFamily, fontSize: labelLook.fontSize, fontWeight: labelLook.fontWeight, color: labelLook.color },
     };
   }
-  const iconOf = tab => {
-    const image = tab.querySelector(".tab-icon-image");
-    return tab.getAttribute("image") || image?.getAttribute("src") || win.getComputedStyle(image ?? tab).listStyleImage.match(/url\("(.*)"\)/)?.[1] || DEFAULT_ICON;
-  };
-  const place = (el, r) => Object.assign(el.style, { left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px` });
-  const centre = r => [r.left + r.width / 2, r.top + r.height / 2];
 
-  function travel(tab, from, to, duration, pinning) {
-    const rtl = win.getComputedStyle(tabs).direction === "rtl";
+  // Whether the tab is in sight in the box it sits in (the pinned tiles, or the list, which can be
+  // scrolled): a trip to or from somewhere out of sight would end or start nowhere you can see.
+  function inSight(tab) {
+    const r = tab.getBoundingClientRect();
+    const box = tab.closest("arrowscrollbox")?.scrollbox?.getBoundingClientRect();
+    return !!r.width && (!box || (r.top >= box.top - 1 && r.bottom <= box.bottom + 1 && r.left >= box.left - 1 && r.right <= box.right + 1));
+  }
+
+  // The tab's own icon, copied with what it was loaded with (so nothing loads again, or otherwise).
+  function iconOf(tab) {
+    const own = tab.querySelector(".tab-icon-image");
+    const icon = own ? own.cloneNode(false) : doc.createElementNS(HTML, "img");
+    icon.removeAttribute("id");
+    icon.className = "aether-pin-icon";
+    // No picture of its own: Firefox draws its icon (the default one, or Astrelle's star) with CSS.
+    if (!icon.getAttribute("src")) {
+      const drawn = own && win.getComputedStyle(own).content;
+      icon.style.content = drawn?.startsWith("url(") ? drawn : `url("${DEFAULT_ICON}")`;
+    }
+    return icon;
+  }
+
+  function travel(tab, from, to, pinning) {
+    const right = rtl();
+    const [fx, fy] = centre(from.glass), [tx, ty] = centre(to.glass);
+    const shift = `${fx - tx}px ${fy - ty}px`;
+    const duration = Math.min(Math.max(480 + Math.hypot(fx - tx, fy - ty) * 0.3, 520), 720);
     const ghost = doc.createElementNS(HTML, "div");
     ghost.className = "aether-pin-ghost";
+    const runs = [];
+
+    // The glass in its new shape, stretched to the old one at the start.
     const glass = doc.createElementNS(HTML, "div");
     glass.className = "aether-pin-glass";
     place(glass, to.glass);
     Object.assign(glass.style, to.look);
     ghost.append(glass);
-    const runs = [];
-    // The glass: from the shape it had to the shape it gets, its look changing on the way.
-    runs.push(glass.animate([
-      { left: `${from.glass.left}px`, top: `${from.glass.top}px`, width: `${from.glass.width}px`, height: `${from.glass.height}px`, ...from.look },
-      { left: `${to.glass.left}px`, top: `${to.glass.top}px`, width: `${to.glass.width}px`, height: `${to.glass.height}px`, ...to.look },
-    ], { duration, easing: SPRING }));
+    runs.push(glass.animate([{ translate: shift, scale: `${from.glass.width / to.glass.width} ${from.glass.height / to.glass.height}` },
+                             { translate: "0 0", scale: "1 1" }], { duration, easing: SPRING }));
 
-    // Inside the glass, as in a tab: the icon moves from where it sits in one shape to where it
-    // sits in the other (a row's start, a tile's middle), lifting a little mid-way; the name
-    // fades into it as the row draws in (pinned), or out of it as the row opens (unpinned).
-    const within = (piece, outer) => ({ left: piece.left - outer.left, top: piece.top - outer.top, width: piece.width, height: piece.height });
+    // The icon, from where it sat to where it sits. A shape without one (a row with tabs on top,
+    // for a page with none) has it fade in or out at the tab's start.
     if (from.icon || to.icon) {
-      const icon = doc.createElementNS(HTML, "img");
-      icon.className = "aether-pin-icon";
-      icon.src = iconOf(tab);
-      const known = to.icon ?? from.icon;
+      const known = to.icon ?? from.icon, knownGlass = to.icon ? to.glass : from.glass;
       const size = Math.min(known.width, known.height, 16) || 16;
-      // A shape without an icon (a row with tabs on top, for a page with none): it fades in or out
-      // where it would be, at the tab's start.
-      const inside = (piece, outer) => piece ? within(piece, outer)
-        : { left: within(known, to.icon ? to.glass : from.glass).left, top: outer.height / 2 - size / 2, width: size, height: size };
-      const spot = r => { const [cx, cy] = centre(r); return { left: `${cx - size / 2}px`, top: `${cy - size / 2}px` }; };
-      Object.assign(icon.style, { width: `${size}px`, height: `${size}px`, ...spot(inside(to.icon, to.glass)) });
-      glass.append(icon);
-      runs.push(icon.animate([{ ...spot(inside(from.icon, from.glass)), opacity: from.icon ? 1 : 0 },
-                              { ...spot(inside(to.icon, to.glass)), opacity: to.icon ? 1 : 0 }], { duration, easing: SPRING }));
+      const start = right ? knownGlass.left + knownGlass.width - (known.left + known.width) : known.left - knownGlass.left;
+      const spot = (icon, outer) => icon ? centre(icon)
+        : [right ? outer.left + outer.width - start - size / 2 : outer.left + start + size / 2, outer.top + outer.height / 2];
+      const [ax, ay] = spot(from.icon, from.glass), [bx, by] = spot(to.icon, to.glass);
+      const icon = iconOf(tab);
+      place(icon, { left: bx - size / 2, top: by - size / 2, width: size, height: size });
+      ghost.append(icon);
+      runs.push(icon.animate([{ translate: `${ax - bx}px ${ay - by}px`, opacity: from.icon ? 1 : 0 },
+                              { translate: "0 0", opacity: to.icon ? 1 : 0 }], { duration, easing: SPRING }));
       runs.push(icon.animate([{ scale: 1, easing: SWELL }, { scale: 1.2, offset: 0.4, easing: SWELL }, { scale: 1 }], { duration }));
     }
+
+    // The name rides with the glass, fading into the icon early (pinned), or out of it late.
     const named = pinning ? from : to;
     if (named.label && named.font) {
       const label = doc.createElementNS(HTML, "div");
       label.className = "aether-pin-label";
       label.textContent = tab.label;
-      label.dir = rtl ? "rtl" : "ltr";
-      const at = within(named.label, named.glass);
-      Object.assign(label.style, named.font, { lineHeight: `${at.height}px`, height: `${at.height}px`, top: `${at.top}px`, width: `${at.width}px` },
-                    rtl ? { right: `${named.glass.width - at.left - at.width}px` } : { left: `${at.left}px` });
-      glass.append(label);
-      const toward = `${rtl ? 14 : -14}px 0`;
-      runs.push(label.animate(pinning
-        ? [{ opacity: 1, translate: "0 0" }, { opacity: 0, translate: toward, offset: 0.45 }, { opacity: 0, translate: toward }]
-        : [{ opacity: 0, translate: toward }, { opacity: 0, translate: toward, offset: 0.4 }, { opacity: 1, translate: "0 0" }],
-        { duration, easing: "ease-out" }));
+      label.dir = right ? "rtl" : "ltr";
+      place(label, named.label);
+      Object.assign(label.style, named.font, { lineHeight: `${named.label.height}px` });
+      ghost.append(label);
+      const along = pinning ? [{ translate: "0 0" }, { translate: `${tx - fx}px ${ty - fy}px` }] : [{ translate: shift }, { translate: "0 0" }];
+      runs.push(label.animate(along, { duration, easing: SPRING }));
+      runs.push(label.animate(pinning ? [{ opacity: 1 }, { opacity: 0, offset: 0.3 }, { opacity: 0 }]
+                                      : [{ opacity: 0 }, { opacity: 0, offset: 0.45 }, { opacity: 1 }], { duration }));
     }
 
     tabs.append(ghost);
     tab.setAttribute("aether-pin-flying", "");
-    const trip = { ghost, tab, runs, end: null };
-    trip.end = () => {
-      if (!ghost.isConnected) return;
-      trips = trips.filter(t => t !== trip);
-      tab.removeAttribute("aether-pin-flying");
-      // The tab shows again under its stand-in, which melts away over it.
-      ghost.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 120, easing: "ease-out" }).finished.then(() => ghost.remove(), () => ghost.remove());
+    const trip = {
+      // Where the stand-in is on screen now, for a move that starts before this one ends.
+      now: () => ({ ...from, glass: at(glass), icon: at(ghost.querySelector(".aether-pin-icon")) ?? from.icon,
+                    label: at(ghost.querySelector(".aether-pin-label")) ?? from.label }),
+      cancel: () => {
+        runs.forEach(run => run.cancel());
+        ghost.remove();
+        tab.removeAttribute("aether-pin-flying");
+        if (trips.get(tab) === trip) trips.delete(tab);
+      },
     };
-    trips.push(trip);
-    Promise.allSettled(runs.map(run => run.finished)).then(trip.end);
+    trips.set(tab, trip);
+    Promise.allSettled(runs.map(run => run.finished)).then(() => {
+      if (trips.get(tab) !== trip || !ghost.isConnected) return;
+      // The tab shows again under its stand-in, which melts away over it.
+      tab.removeAttribute("aether-pin-flying");
+      ghost.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 120, easing: "ease-out" }).finished.finally(trip.cancel);
+    });
   }
 
-  const animated = firefox => function (tab, ...rest) {
-    if (reducedMotion.matches || !tab?.isConnected || tab.hidden) return firefox.call(this, tab, ...rest);
-    // A move still under way ends now: its tab shows where it landed.
-    for (const trip of [...trips]) {
-      trip.runs.forEach(run => run.cancel());
-      trip.ghost.remove();
-      trip.tab.removeAttribute("aether-pin-flying");
-      trips = trips.filter(t => t !== trip);
-    }
-    const pinning = !tab.pinned;
-    const from = measure(tab);
+  // Pins or unpins `moving` (by `firefox`), each from where it is to where it goes.
+  function move(moving, firefox) {
+    moving = moving.filter(tab => tab?.isConnected && !tab.hidden);
+    if (inside || quiet || reducedMotion.matches || !moving.length || !win.gBrowserInit?.delayedStartupFinished) return firefox();
+    const was = new Map(moving.map(tab => [tab, { pinned: tab.pinned, seen: trips.has(tab) || inSight(tab), from: trips.get(tab)?.now() ?? measure(tab) }]));
+    moving.forEach(tab => trips.get(tab)?.cancel());
     // The others, where they are on screen now (part way along, if an earlier move hasn't
     // finished), and then without the earlier move, where they land.
-    const before = new Map(parts().map(part => [part, part.getBoundingClientRect()]));
+    const before = new Map(parts().filter(part => !was.has(part)).map(part => [part, part.getBoundingClientRect()]));
     for (const part of before.keys()) {
       for (const running of part.getAnimations()) if (running.id === "aether-pin") running.cancel();
     }
-    const result = firefox.call(this, tab, ...rest);
-    if (tab.pinned !== pinning || !tab.isConnected) return result; // Firefox didn't move it
-    const to = measure(tab);
-    const rtl = win.getComputedStyle(tabs).direction === "rtl";
+    inside++;
+    let result;
+    try {
+      result = firefox();
+    } finally {
+      inside--;
+    }
+    const right = rtl();
     for (const part of parts()) {
-      if (part === tab) continue;
       const a = before.get(part);
       if (!a?.width) continue;
       const b = part.getBoundingClientRect();
       if (!b.width) continue;
-      const dx = rtl ? a.right - b.right : a.left - b.left, dy = a.top - b.top;
+      const dx = right ? a.right - b.right : a.left - b.left, dy = a.top - b.top;
       const distance = Math.hypot(dx, dy);
       if (distance < 1) continue;
       part.animate([{ translate: `${dx}px ${dy}px` }, { translate: "0 0" }],
                    { id: "aether-pin", duration: Math.min(380 + distance * 0.35, 620), easing: SPRING });
     }
-    if (from.glass && to.glass) {
-      const [ax, ay] = centre(from.glass), [bx, by] = centre(to.glass);
-      travel(tab, from, to, Math.min(Math.max(480 + Math.hypot(bx - ax, by - ay) * 0.3, 520), 720), pinning);
+    for (const [tab, { pinned, seen, from }] of was) {
+      if (tab.pinned === pinned || !tab.isConnected || tab.hidden) continue; // not moved after all
+      const to = measure(tab);
+      if (seen && inSight(tab) && from.glass && to.glass) travel(tab, from, to, tab.pinned);
+      else if (inSight(tab)) tab.animate([{ opacity: 0 }, { opacity: 1 }], { id: "aether-pin", duration: 260, easing: "ease-out" });
     }
     return result;
-  };
-  gBrowser.pinTab = animated(gBrowser.pinTab);
-  gBrowser.unpinTab = animated(gBrowser.unpinTab);
+  }
+
+  for (const [name, many] of [["pinTab", false], ["unpinTab", false], ["pinMultiSelectedTabs", true], ["unpinMultiSelectedTabs", true]]) {
+    const firefox = gBrowser[name];
+    if (typeof firefox !== "function") continue;
+    gBrowser[name] = function (...args) {
+      const moving = many ? this.selectedTabs.filter(tab => tab.pinned === name.startsWith("un")) : [args[0]];
+      return move(moving, () => firefox.apply(this, args));
+    };
+  }
+  // A session restored makes and pins its tabs as it goes: no movement for that.
+  const restore = gBrowser.createTabsFromSessionData;
+  if (typeof restore === "function") {
+    gBrowser.createTabsFromSessionData = function (...args) {
+      quiet++;
+      try {
+        return restore.apply(this, args);
+      } finally {
+        quiet--;
+      }
+    };
+  }
+  // A tab closed, or put away with its workspace, mid-way: its stand-in goes with it.
+  for (const type of ["TabClose", "TabHide"]) tabs.addEventListener(type, event => trips.get(event.target)?.cancel());
 }
