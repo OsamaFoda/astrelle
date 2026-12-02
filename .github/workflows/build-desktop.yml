@@ -77,6 +77,8 @@ jobs:
           for tool in gnu-sed findutils coreutils gnu-tar; do echo "$(brew --prefix)/opt/$tool/libexec/gnubin" >> "$GITHUB_PATH"; done
           # Firefox links with LLVM's linker (ld64.lld), which Apple's tools don't have.
           echo "$(brew --prefix lld)/bin" >> "$GITHUB_PATH"
+          # Rust: this machine has rustup but no toolchain (the others come with stable).
+          rustup default stable
           echo "$(brew --prefix)/bin" >> "$GITHUB_PATH"
 
       # Windows: more room to swap. Firefox's biggest pieces (its Rust library above all) need more
@@ -171,12 +173,15 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           source release.env
-          ZIPPED=$(ls src/obj/dist/*.zip | grep -v -e symbols -e test | head -n1)
+          # The program's zip (not the symbols', tests' or type libraries' beside it).
+          ZIPPED=$(ls src/obj/dist/*.zip | grep -v -e symbols -e test -e xpt_artifacts | head -n1)
+          echo "Packaging $ZIPPED"
           mkdir pkg
           7z x -opkg "$ZIPPED" >/dev/null
           # The program's folder in the zip, whatever it's called: the one with application.ini.
-          APPDIR=$(dirname "$(find pkg -maxdepth 3 -name application.ini | head -n1)")
-          test -d "$APPDIR" || { echo "No application.ini in $ZIPPED:"; find pkg -maxdepth 2; exit 1; }
+          INI=$(find pkg -maxdepth 3 -name application.ini | head -n1)
+          test -n "$INI" || { echo "No application.ini in $ZIPPED:"; find pkg -maxdepth 2; exit 1; }
+          APPDIR=$(dirname "$INI")
           scripts/install_ui.sh "$APPDIR"
           ZIP="astrelle-${{ needs.version.outputs.version }}-${{ matrix.target }}.zip"
           (cd "$(dirname "$APPDIR")" && 7z a "$GITHUB_WORKSPACE/$ZIP" "$(basename "$APPDIR")" >/dev/null)
