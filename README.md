@@ -110,4 +110,4 @@ patch. The road to 1.0 is in [ROADMAP.md](ROADMAP.md).
 
 ## Code signing
 
-Windows builds are signed for free by SignPath Foundation; see the [code signing policy](CODE_SIGNING_POLICY.md).
+Windows builds will be signed for free by SignPath Foundation (applied for); see the [code signing policy](CODE_SIGNING_POLICY.md).
