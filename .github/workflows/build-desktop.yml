@@ -86,10 +86,14 @@ jobs:
           source release.env
           rustup toolchain install "$RUST_VERSION" --profile minimal
           rustup default "$RUST_VERSION"
-          # Ahead of Homebrew's, whose rustup (added above with its bin folder) answered Firefox's
-          # `rustup which rustc` as if it were rustc itself, and the Mac build stopped there.
-          [ "$RUNNER_OS" = macOS ] && echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
-          which -a rustup rustc || true
+          # On the Mac the runner's Rust is Homebrew's rustup, whose rustc and cargo are stand-ins
+          # that Firefox's configure can't unwrap (its `rustup which rustc` ran as rustc itself, and
+          # the build stopped there). It's given the real ones, which it then uses as they are.
+          if [ "$RUNNER_OS" = macOS ]; then
+            echo "RUSTC=$(rustup which rustc)" >> "$GITHUB_ENV"
+            echo "CARGO=$(rustup which cargo)" >> "$GITHUB_ENV"
+            rustup which rustc
+          fi
           rustc --version
 
       # Windows: more room to swap. Firefox's biggest pieces (its Rust library above all) need more
