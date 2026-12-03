@@ -6,10 +6,19 @@
 // own are added to the pack's group: the brand name (the same in every language) and its feature
 // names in that language (ui/locales/<locale>/toolkit/branding/brandings.ftl, English where there's
 // no translation yet). Registered once, by boot.sys.mjs, before any window.
+//
+// Some languages' menus get Astrelle's words too, by the same means: in Arabic, tabs are علامة
+// تبويب (Mozilla's pack says لسان) and bookmarks الإشارات المرجعية, in the files you see most
+// (ui/locales/ar/browser/, converted from the ESR 153 pack and read through).
 
 const BASE = "chrome://aether/content/";
 const BRAND = "branding/brand.ftl";
 const BRANDINGS = "toolkit/branding/brandings.ftl";
+const OWN = {
+  ar: ["tabbrowser", "tabContextMenu", "browser", "menubar", "toolbarContextMenu", "appmenu", "sidebar", "browserContext",
+    "allTabsMenu", "confirmationHints", "recentlyClosed", "openTabs", "places"].map(name => `browser/${name}.ftl`),
+};
+export const ownFiles = locale => OWN[folderFor(locale)] ?? [];
 import { folderFor } from "./astrelle-locales.mjs";
 
 // The files a pack has under one of its sources' localization folders, as the URLs Fluent asks
@@ -37,7 +46,7 @@ function rebrand(langpack) {
     const name = `${sourceName}-${id}`;
     const prePath = `resource://${id}/${basePath}localization/{locale}/`;
     const index = locales.flatMap(locale => packFiles(langpack, basePath, locale)
-      .filter(file => file !== BRAND && file !== BRANDINGS)
+      .filter(file => file !== BRAND && file !== BRANDINGS && !ownFiles(locale).includes(file))
       .map(file => prePath.replace("{locale}", locale) + file));
     replaced.push(new L10nFileSource(name, id, locales, prePath, {}, index));
   }
@@ -50,7 +59,7 @@ function rebrand(langpack) {
     new L10nFileSource(`${own}-brand`, id, locales, BASE, {}, [`${BASE}branding/brand.ftl`]),
     ...locales.map(locale => {
       const folder = `${BASE}locales/${folderFor(locale) ?? "en-US"}/`;
-      return new L10nFileSource(`${own}-${locale}`, id, [locale], folder, {}, [folder + BRANDINGS]);
+      return new L10nFileSource(`${own}-${locale}`, id, [locale], folder, {}, [BRANDINGS, ...ownFiles(locale)].map(file => folder + file));
     }),
   ]);
 }

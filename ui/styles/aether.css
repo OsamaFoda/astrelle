@@ -1442,7 +1442,9 @@ notification-message::before {
   }
 
   /* Over it, the star charged: its colour deep and bright, a glow of the theme's colour spreading
-   * round it. It comes in over a second and a half, then shimmers, slowly, until the page is in.
+   * round it. It comes in over a second and a half, then shimmers, slowly, a few times, and holds
+   * its glow until the page is in (a shimmer that went on and on would keep the graphics card
+   * drawing every frame for as long as a slow page takes).
    * (The star twice, lit (icons/star-lit-*.png) fading in over pale, rather than its colour changing:
    * that, the graphics card can do.) */
   &::after {
@@ -1450,7 +1452,7 @@ notification-message::before {
     background: var(--aether-star-lit) center / 16px no-repeat,
                 radial-gradient(closest-side, color-mix(in srgb, var(--aether-accent) 40%, white) 12%,
                                 color-mix(in srgb, var(--aether-accent) 60%, transparent) 38%, transparent) !important;
-    animation: aether-charge 1.5s cubic-bezier(0.45, 0, 0.3, 1) both, aether-charged 1.8s ease-in-out 1.5s infinite alternate !important;
+    animation: aether-charge 1.5s cubic-bezier(0.45, 0, 0.3, 1) both, aether-charged 1.8s ease-in-out 1.5s 4 alternate forwards !important;
   }
 
   @media (prefers-reduced-motion: reduce) {

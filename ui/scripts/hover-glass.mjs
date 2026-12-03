@@ -2,8 +2,11 @@
 // "over"): what's behind it then is the website, not the wallpaper, and Firefox's glass can't blur
 // a web page. So the page as it's showing is snapshotted, at a quarter of its size, and the strip
 // under the bar is cut out of it, blurred, and drawn behind the bar's frost, staying where that
-// strip is on the screen while the bar slides over it, as glass over the page would. Taken as the bar starts to come in, then four times a second while it's
-// out, so a page that scrolls or plays shows through. Another tab's picture fades in over the
+// strip is on the screen while the bar slides over it, as glass over the page would. Taken as the
+// bar starts to come in, then while it's out: four times a second while the page under it changes
+// (it scrolls, or plays), so that shows through, but less and less often while it stays the same
+// (at most every 2 s), and at once after a key, a click, the wheel or a page arriving. A picture
+// like the last isn't drawn again. Another tab's picture fades in over the
 // last one's (a tab still loading keeps the last one until it has drawn), so the glass's colour
 // changes gently, not in a blink. (Sliding beside the page, the wallpaper is
 // behind it and the glass blurs that itself.) Styles: aether.css.
@@ -16,7 +19,8 @@ const { PrivateBrowsingUtils } = ChromeUtils.importESModule("resource://gre/modu
 const ID = "aether-hover-backdrop";
 const SCALE = 0.25;
 const BLUR = 4; // px of the small picture: about 16 of the page's
-const EVERY = 250; // ms, while it's out
+const EVERY = 250; // ms, while the page under the bar changes
+const RESTING = 2000; // ms at most, while it stays the same
 const PATIENCE = 1000; // ms: a picture not taken by then is given up on, so the next can be
 const FADE = 700; // ms: another tab's picture fades in over the last one's
 
@@ -89,6 +93,14 @@ export function init(win) {
   // are taken: nothing's looking. Coming back takes a fresh one at once.
   let away = !doc.hasFocus();
   let busy = false;
+  let every = EVERY;
+  let last = 0; // the last picture's fingerprint
+  const fingerprint = c => {
+    const data = c.getContext("2d").getImageData(0, 0, c.width, c.height).data;
+    let hash = c.width * 31 + c.height;
+    for (let i = 0; i < data.length; i += 16) hash = (hash * 31 + data[i] + data[i + 1] * 3 + data[i + 2] * 7) >>> 0;
+    return hash;
+  };
   async function snapshot() {
     if (busy || away || doc.hidden || !wanted()) return;
     if (fading) return; // the four-times-a-second picture waits for a fade to end
@@ -124,6 +136,12 @@ export function init(win) {
       drawing.filter = `blur(${BLUR}px)`;
       drawing.drawImage(picture, sx, sy, w + 2 * pad, h + 2 * pad, -pad, -pad, w + 2 * pad, h + 2 * pad);
       picture.close();
+      // The same as last time: nothing to redraw, and the next look can wait longer.
+      const print = fingerprint(next);
+      const same = print === last && !fadeWanted && root.hasAttribute("aether-hover-backdrop");
+      every = same ? Math.min(RESTING, every * 2) : EVERY;
+      last = print;
+      if (same) return;
       show(fadeWanted);
       fadeWanted = false;
       root.setAttribute("aether-hover-backdrop", "");
@@ -138,17 +156,46 @@ export function init(win) {
 
   // As it starts to come in (its slide begins), then while it's out, and no longer: once it's gone,
   // the picture goes too.
+  // Whether it's still out is checked four times a second (cheap); a picture is taken when one is
+  // due (`every` after the last).
   let timer = 0;
-  const keepUp = () => {
-    if (wanted() && out()) return snapshot();
-    win.clearInterval(timer);
+  let due = 0;
+  const stop = () => {
+    win.clearTimeout(timer);
     timer = 0;
-    wipe();
   };
-  const start = () => {
-    snapshot();
-    timer ||= win.setInterval(keepUp, EVERY);
+  const keepUp = async () => {
+    timer = 0;
+    if (!wanted() || !out()) {
+      last = 0;
+      return wipe();
+    }
+    if (win.performance.now() >= due) {
+      await snapshot();
+      due = win.performance.now() + every;
+    }
+    if (!away && !timer) timer = win.setTimeout(keepUp, EVERY);
   };
+  // (As the slide begins the bar isn't out yet: the first picture is taken all the same.)
+  const start = async () => {
+    stop();
+    every = EVERY;
+    await snapshot();
+    due = win.performance.now() + every;
+    if (!away && !timer) timer = win.setTimeout(keepUp, EVERY);
+  };
+  // Something you did, or a page arriving, can change what's under it: look again soon.
+  const nudge = () => {
+    if (!timer) return;
+    every = EVERY;
+    due = 0;
+  };
+  for (const type of ["wheel", "keydown", "mousedown"]) win.addEventListener(type, nudge, { capture: true, passive: true });
+  win.gBrowser.addProgressListener({
+    onStateChange(webProgress, request, flags) {
+      if (flags & Ci.nsIWebProgressListener.STATE_STOP) nudge();
+    },
+  });
   for (const el of [sidebar, toolbox]) {
     el.addEventListener("transitionrun", event => {
       if (event.target !== el || el !== bar() || event.propertyName !== "transform" || !wanted()) return;
@@ -157,8 +204,7 @@ export function init(win) {
   }
   win.addEventListener("deactivate", () => {
     away = true;
-    win.clearInterval(timer);
-    timer = 0;
+    stop();
   });
   win.addEventListener("activate", () => {
     away = false;
@@ -169,6 +215,7 @@ export function init(win) {
   win.gBrowser.tabContainer.addEventListener("TabSelect", () => {
     if (!wanted() || !out()) return;
     fadeWanted = true;
+    every = EVERY;
     snapshot();
   });
 }
