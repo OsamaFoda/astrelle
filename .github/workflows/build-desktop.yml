@@ -70,6 +70,13 @@ jobs:
         run: git config --global core.autocrlf false
       - uses: actions/checkout@v4
 
+      # macOS: Python 3.12, as the Linux build has. The runner's own (3.15) is newer than Firefox ESR
+      # 153's build tools: their download of the build's toolchains (cbindgen, ...) failed with it.
+      - if: runner.os == 'macOS'
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
       # macOS: the GNU tools and a current bash, which scripts/prepare.sh is written for.
       - if: runner.os == 'macOS'
         run: |
