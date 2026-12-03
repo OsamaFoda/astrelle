@@ -107,3 +107,7 @@ throwaway profiles: `python3 tools/test.py`.
 
 Once a year Mozilla starts a new ESR line: change `ESR_MAJOR` in `release.env` and re-check every
 patch. The road to 1.0 is in [ROADMAP.md](ROADMAP.md).
+
+## Code signing
+
+Windows builds are signed for free by SignPath Foundation; see the [code signing policy](CODE_SIGNING_POLICY.md).
