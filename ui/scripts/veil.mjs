@@ -14,6 +14,7 @@ const { AddonManager } = ChromeUtils.importESModule("resource://gre/modules/Addo
 const { ExtensionStorageIDB } = ChromeUtils.importESModule("resource://gre/modules/ExtensionStorageIDB.sys.mjs");
 const { setTimeout } = ChromeUtils.importESModule("resource://gre/modules/Timer.sys.mjs");
 const { CustomizableUI } = ChromeUtils.importESModule("moz-src:///browser/components/customizableui/CustomizableUI.sys.mjs");
+import { SIP_ID, sipGet, sipSet } from "./sip.mjs";
 
 export const UBLOCK = "uBlock0@raymondhill.net";
 // uBlock's button (the count of what it blocked on the page, and its switch for the site), on the
@@ -108,10 +109,31 @@ export async function addVeilLists({ patience = 0 } = {}) {
 
 // A uBlock that hasn't had Veil's lists yet (installed before Veil, or by hand) gets them once,
 // a little after start-up.
+// Sip blocks a short list of data-heavy ad servers. While Veil runs it blocks all of those and far
+// more, so Astrelle tells Sip (its storage's `veil`), and Sip's own list steps aside and says
+// "Veil does this"; the person's setting in Sip stays as it was, for when Veil is off. Told at
+// start-up and whenever uBlock or Sip is turned on or off, installed or removed.
+export async function tellSip() {
+  const addon = await AddonManager.getAddonByID(UBLOCK);
+  const on = !!addon?.isActive;
+  const { veil } = await sipGet(["veil"]);
+  if ((veil === true) !== on) await sipSet(on ? { veil: true } : {}, on ? [] : ["veil"]);
+}
+
+const tellLater = () => setTimeout(() => tellSip().catch(e => console.error("Astrelle: Veil and Sip", e)), 1000);
+
 let started = false;
 export function init() {
   if (started) return;
   started = true;
+  const ours = addon => addon?.id === UBLOCK || addon?.id === SIP_ID;
+  AddonManager.addAddonListener({
+    onEnabled: addon => ours(addon) && tellLater(),
+    onDisabled: addon => addon?.id === UBLOCK && tellLater(),
+    onInstalled: addon => ours(addon) && tellLater(),
+    onUninstalled: addon => addon?.id === UBLOCK && tellLater(),
+  });
+  setTimeout(() => tellSip().catch(e => console.error("Astrelle: Veil and Sip", e)), 5000);
   if (Services.prefs.getIntPref(ADDED, 0) >= VERSION) return;
   setTimeout(async () => {
     try {

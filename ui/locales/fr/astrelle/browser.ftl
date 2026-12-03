@@ -1,12 +1,12 @@
-# Astrelle : la fenêtre du navigateur (barre latérale, menus, boutons). Traduit de l’anglais.
+# Astrelle : la fenêtre du navigateur (panneau latéral, menus, boutons). Traduit de l’anglais.
 
-## La barre latérale, la barre d’outils et les menus
+## La panneau latéral, la barre d’outils et les menus
 
 astrelle-frosted-glass = Verre dépoli
 astrelle-compact-mode = Mode compact
-astrelle-compact-mode-tooltip = Mode compact : masquer la barre latérale jusqu’à ce que la souris atteigne le bord ({ $keys })
+astrelle-compact-mode-tooltip = Mode compact : masquer le panneau latéral jusqu’à ce que la souris atteigne le bord ({ $keys })
 astrelle-compact-mode-item = Mode compact
-astrelle-compact-mode-description = Masquer la barre latérale jusqu’à ce que la souris atteigne le bord de la fenêtre ({ $keys })
+astrelle-compact-mode-description = Masquer le panneau latéral jusqu’à ce que la souris atteigne le bord de la fenêtre ({ $keys })
 astrelle-manage-settings = Gérer les paramètres d’Astrelle
 astrelle-new-private-window-tooltip = Nouvelle fenêtre privée ({ $keys })
 astrelle-settings-menu = Paramètres d’Astrelle…
@@ -119,7 +119,7 @@ astrelle-command-workspace-next = Espace de travail suivant
 astrelle-command-workspace-previous = Espace de travail précédent
 astrelle-command-workspace-move-next = Déplacer l’onglet vers l’espace de travail suivant
 astrelle-command-workspace-move-previous = Déplacer l’onglet vers l’espace de travail précédent
-astrelle-command-layout = Barre latérale ou barre du haut
+astrelle-command-layout = Panneau latéral ou barre du haut
     .keywords = disposition onglets vertical horizontal
 astrelle-command-frosted-glass = Activer ou désactiver le verre dépoli
     .keywords = liquid apparence style

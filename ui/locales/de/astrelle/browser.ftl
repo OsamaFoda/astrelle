@@ -4,9 +4,9 @@
 
 astrelle-frosted-glass = Milchglas
 astrelle-compact-mode = Kompaktmodus
-astrelle-compact-mode-tooltip = Kompaktmodus: Seitenleiste ausblenden, bis die Maus den Rand erreicht ({ $keys })
+astrelle-compact-mode-tooltip = Kompaktmodus: Sidebar ausblenden, bis die Maus den Rand erreicht ({ $keys })
 astrelle-compact-mode-item = Kompaktmodus
-astrelle-compact-mode-description = Seitenleiste ausblenden, bis die Maus den Fensterrand erreicht ({ $keys })
+astrelle-compact-mode-description = Sidebar ausblenden, bis die Maus den Fensterrand erreicht ({ $keys })
 astrelle-manage-settings = Astrelle-Einstellungen verwalten
 astrelle-new-private-window-tooltip = Neues privates Fenster ({ $keys })
 astrelle-settings-menu = Astrelle-Einstellungen…
@@ -116,7 +116,7 @@ astrelle-command-workspace-next = Nächster Arbeitsbereich
 astrelle-command-workspace-previous = Vorheriger Arbeitsbereich
 astrelle-command-workspace-move-next = Tab in den nächsten Arbeitsbereich verschieben
 astrelle-command-workspace-move-previous = Tab in den vorherigen Arbeitsbereich verschieben
-astrelle-command-layout = Seitenleiste oder Leiste oben
+astrelle-command-layout = Sidebar oder Leiste oben
     .keywords = Layout Tabs senkrecht waagerecht
 astrelle-command-frosted-glass = Milchglas ein oder aus
     .keywords = liquid Aussehen Stil

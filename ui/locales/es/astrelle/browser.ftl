@@ -4,9 +4,9 @@
 
 astrelle-frosted-glass = Vidrio esmerilado
 astrelle-compact-mode = Modo compacto
-astrelle-compact-mode-tooltip = Modo compacto: ocultar la barra lateral hasta que el ratón llegue al borde ({ $keys })
+astrelle-compact-mode-tooltip = Modo compacto: ocultar el panel lateral hasta que el ratón llegue al borde ({ $keys })
 astrelle-compact-mode-item = Modo compacto
-astrelle-compact-mode-description = Ocultar la barra lateral hasta que el ratón llegue al borde de la ventana ({ $keys })
+astrelle-compact-mode-description = Ocultar el panel lateral hasta que el ratón llegue al borde de la ventana ({ $keys })
 astrelle-manage-settings = Gestionar los ajustes de Astrelle
 astrelle-new-private-window-tooltip = Nueva ventana privada ({ $keys })
 astrelle-settings-menu = Ajustes de Astrelle…
@@ -116,7 +116,7 @@ astrelle-command-workspace-next = Siguiente espacio de trabajo
 astrelle-command-workspace-previous = Espacio de trabajo anterior
 astrelle-command-workspace-move-next = Mover la pestaña al siguiente espacio de trabajo
 astrelle-command-workspace-move-previous = Mover la pestaña al espacio de trabajo anterior
-astrelle-command-layout = Barra lateral o barra superior
+astrelle-command-layout = Panel lateral o barra superior
     .keywords = diseño pestañas vertical horizontal
 astrelle-command-frosted-glass = Activar o desactivar el vidrio esmerilado
     .keywords = liquid aspecto estilo

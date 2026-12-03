@@ -26,5 +26,5 @@
 -fakespot-brand-full-name = Fakespot by Mozilla
 -firefox-suggest-brand-name = الاقتراحات
 -firefox-home-brand-name = صفحة Astrelle الرئيسية
--firefoxview-brand-name = نظرة على الألسنة
+-firefoxview-brand-name = نظرة على علامات التبويب
 -firefoxlabs-brand-name = مختبرات Astrelle

@@ -21,7 +21,7 @@ const plain = text => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase()
 // spaces between words, whether it's anywhere in it.
 const NO_SPACES = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u;
 const found = (text, word) => text.includes(NO_SPACES.test(word) ? word : " " + word);
-// A name's words, and in Arabic each also without its "ال" ("the"), so "مضغوط" finds "المضغوط".
+// A name's words, and in Arabic each also without its "ال" ("the"), so "مدمج" finds "المدمج".
 const searchable = text => {
   const words = plain(text);
   return ` ${words} ${words.replace(/(^| )ال(?=\p{L}{2})/gu, "$1")}`;

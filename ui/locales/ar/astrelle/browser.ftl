@@ -1,19 +1,20 @@
 # Astrelle: the browser window, in Arabic.
+# Terms: علامة تبويب (tab), الإشارات المرجعية (bookmarks), السجل (history), رشفة (Sip), ستار (Veil).
 
 ## The sidebar, toolbar and menus
 
-astrelle-frosted-glass = زجاج مُضبَّب
-astrelle-compact-mode = الوضع المضغوط
-astrelle-compact-mode-tooltip = الوضع المضغوط: يخفي الشريط الجانبي حتى يصل الفأر إلى الحافة ({ $keys })
-astrelle-compact-mode-item = الوضع المضغوط
-astrelle-compact-mode-description = يخفي الشريط الجانبي حتى يصل الفأر إلى حافة النافذة ({ $keys })
+astrelle-frosted-glass = زجاج مُصنفَر
+astrelle-compact-mode = الوضع المدمج
+astrelle-compact-mode-tooltip = الوضع المدمج: يُخفي الشريط الجانبي إلى أن يبلغ المؤشر حافة النافذة ({ $keys })
+astrelle-compact-mode-item = الوضع المدمج
+astrelle-compact-mode-description = يُخفي الشريط الجانبي إلى أن يبلغ المؤشر حافة النافذة ({ $keys })
 astrelle-manage-settings = إدارة إعدادات Astrelle
 astrelle-new-private-window-tooltip = نافذة خاصة جديدة ({ $keys })
 astrelle-settings-menu = إعدادات Astrelle…
 astrelle-settings = إعدادات Astrelle
-astrelle-split-view = العرض المقسوم
-astrelle-split-view-tooltip = العرض المقسوم: لسانان جنبًا إلى جنب ({ $keys })
-astrelle-peek-open-in-tab = افتح في لسان
+astrelle-split-view = العرض المُقسَّم
+astrelle-split-view-tooltip = العرض المُقسَّم: علامتا تبويب متجاورتان ({ $keys })
+astrelle-peek-open-in-tab = فتح في علامة تبويب
 astrelle-peek-close = إغلاق (Esc)
 
 ## Workspaces
@@ -24,21 +25,21 @@ astrelle-workspace-new-prompt = اسم مساحة العمل الجديدة:
 astrelle-workspace-rename-title = إعادة تسمية مساحة العمل
 astrelle-workspace-rename-prompt = الاسم الجديد:
 astrelle-workspace-delete-title = حذف مساحة العمل
+# $name: the workspace; $tabs: how many tabs it has; $heir: where they go.
 astrelle-workspace-delete-prompt =
     { $tabs ->
-        [zero] حذف «{ $name }»؟ لا توجد فيها ألسنة لنقلها إلى «{ $heir }».
-        [one] حذف «{ $name }»؟ سيُنقل لسانها إلى «{ $heir }».
-        [two] حذف «{ $name }»؟ سيُنقل لساناها إلى «{ $heir }».
-        [few] حذف «{ $name }»؟ ستُنقل ألسنتها الـ{ $tabs } إلى «{ $heir }».
-        [many] حذف «{ $name }»؟ ستُنقل ألسنتها الـ{ $tabs } إلى «{ $heir }».
-       *[other] حذف «{ $name }»؟ ستُنقل ألسنتها الـ{ $tabs } إلى «{ $heir }».
+        [0] هل تريد حذف «{ $name }»؟ لا توجد فيها علامات تبويب.
+        [one] هل تريد حذف «{ $name }»؟ ستُنقل علامة التبويب التي فيها إلى «{ $heir }».
+        [two] هل تريد حذف «{ $name }»؟ ستُنقل علامتا التبويب اللتان فيها إلى «{ $heir }».
+        [few] هل تريد حذف «{ $name }»؟ ستُنقل علامات التبويب التي فيها ({ $tabs }) إلى «{ $heir }».
+       *[other] هل تريد حذف «{ $name }»؟ ستُنقل علامات التبويب التي فيها ({ $tabs }) إلى «{ $heir }».
     }
-astrelle-workspace-button-title = { $name } (نقرة يمنى لإعادة التسمية أو الحذف)
-astrelle-workspace-add-title = مساحة عمل جديدة: مجموعة منفصلة من الألسنة تنتقل إليها، مثل الدراسة أو العمل
+astrelle-workspace-button-title = { $name } (انقر بالزر الأيمن لإعادة التسمية أو الحذف)
+astrelle-workspace-add-title = مساحة عمل جديدة: مجموعة مستقلة من علامات التبويب تنتقل إليها، مثل «الدراسة» أو «العمل»
 astrelle-workspace-add = مساحة عمل جديدة
 astrelle-workspace-rename = إعادة تسمية…
 astrelle-workspace-delete = حذف…
-astrelle-move-to-workspace = انقل إلى مساحة عمل
+astrelle-move-to-workspace = نقل إلى مساحة عمل
 
 ## New Tab
 
@@ -47,140 +48,143 @@ astrelle-newtab-unpin = إلغاء التثبيت
 
 ## Welcome and Settings
 
-astrelle-addon-downloading = جارٍ التنزيل والتشغيل…
-astrelle-protection-on = الحماية تعمل ✓
-astrelle-protection-off = الحماية متوقفة
-astrelle-turning-on = جارٍ التشغيل…
-astrelle-turning-off = جارٍ الإيقاف…
-astrelle-download-failed = تعذّر التنزيل. تحقق من اتصالك وحاول مجددًا.
-astrelle-download-failed-skip = تعذّر التنزيل. تحقق من اتصالك وحاول مجددًا، أو تخطَّ الآن.
-astrelle-welcome-done-both = الحماية وسِب يعملان. يمكنك تغيير ذلك في أي وقت من إعدادات Astrelle.
-astrelle-welcome-done-protection = الحماية تعمل. يمكنك تغيير ذلك في أي وقت من إعدادات Astrelle.
-astrelle-welcome-done-sip = سِب يعمل. يمكنك تغيير ذلك في أي وقت من إعدادات Astrelle.
-astrelle-welcome-done-none = يمكنك تشغيل الحماية أو سِب في أي وقت من إعدادات Astrelle.
-astrelle-choose-wallpaper = اختر خلفية
+astrelle-addon-downloading = جارٍ التنزيل والتفعيل…
+astrelle-protection-on = الحماية مُفعَّلة ✓
+astrelle-protection-off = الحماية معطَّلة
+astrelle-turning-on = جارٍ التفعيل…
+astrelle-turning-off = جارٍ التعطيل…
+astrelle-download-failed = تعذّر التنزيل. تأكد من اتصالك بالإنترنت ثم حاول مرة أخرى.
+astrelle-download-failed-skip = تعذّر التنزيل. تأكد من اتصالك بالإنترنت ثم حاول مرة أخرى، أو تخطَّ هذه الخطوة الآن.
+astrelle-welcome-done-both = الحماية ورشفة مُفعَّلتان. يمكنك تغيير ذلك متى شئت من إعدادات Astrelle.
+astrelle-welcome-done-protection = الحماية مُفعَّلة. يمكنك تغيير ذلك متى شئت من إعدادات Astrelle.
+astrelle-welcome-done-sip = رشفة مُفعَّلة. يمكنك تغيير ذلك متى شئت من إعدادات Astrelle.
+astrelle-welcome-done-none = يمكنك تفعيل الحماية أو رشفة متى شئت من إعدادات Astrelle.
+astrelle-choose-wallpaper = اختيار خلفية
 astrelle-wallpaper-silk = حرير
 astrelle-wallpaper-calm = سماء هادئة (قديمة)
-astrelle-wallpaper-theme = سمتك
-astrelle-wallpaper-desktop = سطح مكتبك
-astrelle-choose-picture = اختر صورة…
-astrelle-sip-used-saved = سيكمل سِب الحساب من هنا ✓
-astrelle-sip-used-invalid = أدخل ما يقول مزوّد الخدمة إنك استهلكته، بالجيجا.
+astrelle-wallpaper-theme = خلفية السمة
+astrelle-wallpaper-desktop = خلفية سطح المكتب
+astrelle-choose-picture = اختيار صورة…
+astrelle-sip-used-saved = ستُكمل رشفة العدّ من هنا ✓
+astrelle-sip-used-invalid = أدخل الاستهلاك الذي تذكره شركة الاتصالات، بالغيغابايت.
 
 ## Languages
+# $language: a language's own name, e.g. العربية
 
-astrelle-language-offer = قوائم Astrelle ونوافذه متاحة بـ{ $language }. هل تنزّلها (أقل من ١ ميجا)؟
+astrelle-language-offer = قوائم Astrelle ونوافذه متوفرة باللغة { $language }. هل تريد تنزيلها (أقل من ١ ميغابايت)؟
 astrelle-language-download = تنزيل
 astrelle-language-not-now = ليس الآن
 astrelle-language-restart-to = أعد تشغيل Astrelle لإكمال التحويل إلى { $language }.
 astrelle-language-restart = إعادة التشغيل
-astrelle-language-failed = تعذّر تنزيل اللغة. تحقق من اتصالك، ثم اخترها مجددًا من إعدادات Astrelle.
-astrelle-language-system = مثل نظامك ({ $language })
+astrelle-language-failed = تعذّر تنزيل اللغة. تأكد من اتصالك بالإنترنت، ثم اخترها مرة أخرى من إعدادات Astrelle.
+astrelle-language-system = لغة النظام ({ $language })
 astrelle-language-downloading = جارٍ التنزيل…
-astrelle-language-restart-needed = أعد تشغيل Astrelle لتراه بهذه اللغة.
+astrelle-language-restart-needed = أعد تشغيل Astrelle لتظهر بهذه اللغة.
 astrelle-media-play = تشغيل
 astrelle-media-pause = إيقاف مؤقت
 astrelle-media-previous = السابق
 astrelle-media-next = التالي
 astrelle-media-mute = كتم الصوت
-astrelle-media-unmute = إلغاء الكتم
+astrelle-media-unmute = إلغاء كتم الصوت
 astrelle-media-close = إيقاف مؤقت وإغلاق
-astrelle-media-go-to-tab = انتقل إلى اللسان الذي يعرض { $title }
+astrelle-media-go-to-tab = الانتقال إلى علامة التبويب التي تعرض { $title }
 astrelle-media-restart = العودة إلى البداية
-astrelle-media-skip-to-end = تخطَّ إلى النهاية (إلى التالي حيث يشغّله الموقع)
+astrelle-media-skip-to-end = التخطي إلى النهاية (والانتقال إلى التالي إن كان الموقع يشغّله)
 
 ## Updates (scripts/updates.mjs)
 
-astrelle-update-ready = صدر إصدار جديد من Astrelle، مع أحدث الإصلاحات.
+astrelle-update-ready = صدر إصدار جديد من Astrelle يتضمن أحدث الإصلاحات.
 astrelle-update-now = تحديث
 astrelle-update-download = تنزيل
-astrelle-update-updating = يجري تحديث Astrelle… يمكنك متابعة التصفح.
-astrelle-update-restart-to = تم تحديث Astrelle. أعد تشغيله لإتمام التحديث.
-astrelle-update-failed = تعذّر تحديث Astrelle. تحقق من اتصالك؛ سيُعرض التحديث مجددًا غدًا.
+astrelle-update-updating = جارٍ تحديث Astrelle… يمكنك متابعة التصفح.
+astrelle-update-restart-to = اكتمل تحديث Astrelle. أعد تشغيله لإنهاء التحديث.
+astrelle-update-failed = تعذّر تحديث Astrelle. تأكد من اتصالك بالإنترنت، وسيُعرض عليك التحديث مجددًا غدًا.
 
 ## Mistyped site endings (scripts/site-endings.mjs)
+# $fixed: the address Astrelle went to; $typed: the one typed, which doesn't exist.
 
-astrelle-site-ending-went = فُتح { $fixed }: الموقع { $typed } غير موجود.
-astrelle-site-ending-go-typed = الذهاب إلى { $typed }
+astrelle-site-ending-went = فُتح { $fixed } لأن { $typed } غير موجود.
+astrelle-site-ending-go-typed = الانتقال إلى { $typed }
 
 ## The command list (scripts/command-palette.mjs, Ctrl+Alt+K or F2) and its commands
 ## (scripts/commands.mjs). A command's .keywords are more words a search finds it by (not shown).
 
 astrelle-commands = الأوامر
 astrelle-commands-menu = الأوامر…
-astrelle-commands-search = ابحث في الأوامر
+astrelle-commands-search = البحث في الأوامر
 astrelle-commands-none = لا يوجد أمر مطابق
-astrelle-command-palette = قائمة الأوامر: كل أمر واختصاره
-astrelle-command-compact-mode = تشغيل الوضع المضغوط أو إيقافه
-astrelle-command-split-view = تشغيل العرض المقسوم أو إيقافه
+astrelle-command-palette = قائمة الأوامر: كل الأوامر مع اختصاراتها
+astrelle-command-compact-mode = تفعيل الوضع المدمج أو تعطيله
+astrelle-command-split-view = تفعيل العرض المُقسَّم أو تعطيله
 astrelle-command-workspace-next = مساحة العمل التالية
 astrelle-command-workspace-previous = مساحة العمل السابقة
-astrelle-command-workspace-move-next = انقل اللسان إلى مساحة العمل التالية
-astrelle-command-workspace-move-previous = انقل اللسان إلى مساحة العمل السابقة
+astrelle-command-workspace-move-next = نقل علامة التبويب إلى مساحة العمل التالية
+astrelle-command-workspace-move-previous = نقل علامة التبويب إلى مساحة العمل السابقة
 astrelle-command-layout = شريط جانبي أو شريط علوي
-    .keywords = التخطيط الألسنة عمودي أفقي
-astrelle-command-frosted-glass = تشغيل الزجاج المضبب أو إيقافه
-    .keywords = سائل المظهر النمط
+    .keywords = تخطيط علامات تبويب عمودي أفقي جانبي
+astrelle-command-frosted-glass = تفعيل الزجاج المُصنفَر أو تعطيله
+    .keywords = زجاج شفاف مظهر شكل
 # $name: a colour theme, e.g. Ocean
 astrelle-command-theme = سمة الألوان: { $name }
-    .keywords = لون ألوان
-astrelle-command-veil = إعدادات Veil
-    .keywords = حماية حجب الإعلانات المتتبعات
-astrelle-command-data-saver = إعدادات موفّر البيانات
-    .keywords = sip الباقة حد البيانات
+    .keywords = لون ألوان سمة
+astrelle-command-veil = إعدادات ستار
+    .keywords = حماية حجب إعلانات متتبعات veil
+astrelle-command-data-saver = إعدادات توفير البيانات
+    .keywords = رشفة sip باقة بيانات إنترنت
 astrelle-command-welcome = جولة الترحيب
-    .keywords = البداية الإعداد
-astrelle-command-new-tab = لسان جديد
+    .keywords = بداية إعداد ترحيب
+astrelle-command-new-tab = علامة تبويب جديدة
 astrelle-command-new-window = نافذة جديدة
 astrelle-command-private-window = نافذة خاصة جديدة
-    .keywords = تصفح خاص متخف
-astrelle-command-reopen-tab = أعد فتح اللسان المغلق
+    .keywords = تصفح خاص متخفٍ
+astrelle-command-reopen-tab = إعادة فتح علامة التبويب المغلقة
     .keywords = تراجع استعادة
-astrelle-command-close-tab = أغلق اللسان
-astrelle-command-reload = أعد تحميل الصفحة
+astrelle-command-close-tab = إغلاق علامة التبويب
+astrelle-command-reload = إعادة تحميل الصفحة
     .keywords = تحديث
-astrelle-command-history = التأريخ
-    .keywords = السجل المزارة
-astrelle-command-bookmarks = العلامات
-    .keywords = المفضلة المحفوظة
-astrelle-command-bookmark-page = علّم هذه الصفحة
-    .keywords = حفظ نجمة علامة
+astrelle-command-history = السجل
+    .keywords = تاريخ زيارات سابقة
+astrelle-command-bookmarks = الإشارات المرجعية
+    .keywords = مفضلة محفوظات علامات
+astrelle-command-bookmark-page = إضافة إشارة مرجعية لهذه الصفحة
+    .keywords = حفظ نجمة مفضلة
 astrelle-command-downloads = التنزيلات
-astrelle-command-find = ابحث في الصفحة
+astrelle-command-find = البحث في الصفحة
     .keywords = بحث
-astrelle-command-print = اطبع
-    .keywords = طباعة ورق pdf
-astrelle-command-zoom-in = كبّر
-    .keywords = تكبير أكبر
-astrelle-command-zoom-out = صغّر
-    .keywords = تصغير أصغر
-astrelle-command-zoom-reset = أعد ضبط التكبير
+astrelle-command-print = طباعة
+    .keywords = ورق pdf
+astrelle-command-zoom-in = تكبير
+    .keywords = أكبر
+astrelle-command-zoom-out = تصغير
+    .keywords = أصغر
+astrelle-command-zoom-reset = إعادة ضبط التكبير
     .keywords = الحجم الفعلي
 astrelle-command-full-screen = ملء الشاشة
-    .keywords = الشاشة كاملة تكبير
-astrelle-command-reader-view = منظور القارئ
-    .keywords = قراءة مقال
+    .keywords = شاشة كاملة
+astrelle-command-reader-view = وضع القراءة
+    .keywords = قراءة مقال قارئ
 astrelle-command-screenshot = لقطة شاشة
-    .keywords = التقاط صورة
+    .keywords = تصوير صورة
 astrelle-command-add-ons = الإضافات
     .keywords = امتدادات سمات
-astrelle-command-clear-history = امسح التأريخ الحديث
-    .keywords = حذف الكعكات الذاكرة المؤقتة السجل
-astrelle-command-advanced-settings = إعدادات متقدمة
+astrelle-command-clear-history = مسح السجل الحديث
+    .keywords = حذف ملفات تعريف الارتباط كوكيز ذاكرة التخزين المؤقت تاريخ
+astrelle-command-advanced-settings = الإعدادات المتقدمة
     .keywords = فايرفوكس firefox تفضيلات خيارات
 astrelle-media-position = موضع التشغيل (انقر أو اسحب لتغييره)
 
 ## Veil in the address bar's panel (scripts/veil-panel.mjs)
-astrelle-veil = Veil
-astrelle-veil-on-guard = Veil يحرسك
+
+astrelle-veil = ستار
+astrelle-veil-on-guard = ستار يحميك
 astrelle-veil-blocked =
     { $count ->
-        [0] لا شيء يستحق الحجب في هذه الصفحة حتى الآن.
-        [1] حجب Veil إعلانًا أو متتبعًا واحدًا في هذه الصفحة.
-       *[other] حجب Veil { $count } من الإعلانات والمتتبعات في هذه الصفحة.
+        [0] لم يحجب ستار شيئًا في هذه الصفحة حتى الآن.
+        [1] حجب ستار إعلانًا أو متتبِّعًا واحدًا في هذه الصفحة.
+       *[other] ما حجبه ستار من إعلانات ومتتبِّعات في هذه الصفحة: { $count }
     }
-astrelle-veil-paused = Veil متوقف مؤقتًا في هذا الموقع.
-astrelle-veil-site = Veil في هذا الموقع
-astrelle-veil-off = Veil متوقف
-astrelle-veil-off-description = شغّله لحجب الإعلانات والمتتبعات في كل المواقع.
-astrelle-veil-turn-on = تشغيل Veil
+astrelle-veil-paused = ستار متوقف مؤقتًا في هذا الموقع.
+astrelle-veil-site = ستار في هذا الموقع
+astrelle-veil-off = ستار معطَّل
+astrelle-veil-off-description = فعّله لحجب الإعلانات والمتتبِّعات في كل المواقع.
+astrelle-veil-turn-on = تفعيل ستار

@@ -25,7 +25,7 @@ const seen = {
   centred: Math.abs(card.left + card.width / 2 - innerWidth / 2) < 2,
   keysAtLeft: keysBox.right <= name.left && name.right > card.right - 40,
 };
-input.value = "مضغوط وضع"; // "compact mode", the other way round and without "the"
+input.value = "مدمج وضع"; // "compact mode", the other way round and without "the"
 input.dispatchEvent(new Event("input"));
 seen.search = [...palette.querySelectorAll('[role="option"] .aether-command-name')].map(n => n.textContent);
 press(input, "Escape", "Escape");
@@ -33,7 +33,7 @@ await wait(300);
 Services.locale.requestedLocales = ["en-US"];
 document.documentElement.dir = "";
 return {
-  ok: seen.placeholder === "ابحث في الأوامر" && seen.name === "تشغيل الوضع المضغوط أو إيقافه" && seen.keys === "Ctrl+Alt+C" &&
+  ok: seen.placeholder === "البحث في الأوامر" && seen.name === "تفعيل الوضع المدمج أو تعطيله" && seen.keys === "Ctrl+Alt+C" &&
     seen.keysDirection === "ltr" && seen.inputDirection === "rtl" && seen.centred && seen.keysAtLeft &&
     seen.search[0] === seen.name,
   ...seen,
