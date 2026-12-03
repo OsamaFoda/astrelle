@@ -1,10 +1,11 @@
 // A "Split View" toolbar button for Firefox's own split view: click it to put a second tab beside
-// the current one, and click it again to separate them. Also Ctrl+Alt+S. Firefox only offers this
+// the current one, and click it again to separate them. Also Ctrl+Alt+S (⌘⌥S; its shortcut is the command list's, scripts/commands.mjs). Firefox only offers this
 // from the tab right-click menu. The new tab is Astrelle's New Tab page, rather than Firefox's own
 // page for it, which doesn't look like Astrelle (the address bar still finds your open tabs).
 
 const { CustomizableUI } = ChromeUtils.importESModule("moz-src:///browser/components/customizableui/CustomizableUI.sys.mjs");
 import { tr } from "./l10n.mjs";
+import { commandById, shortcutsOf } from "./commands.mjs";
 
 const WIDGET = "aether-split-view";
 
@@ -13,11 +14,12 @@ function toggle(win) {
   else win.BrowserCommands.addTabSplitView();
 }
 
+const tooltip = tr("astrelle-split-view-tooltip", { keys: shortcutsOf(commandById("split-view"))[0] });
 try {
   CustomizableUI.createWidget({
     id: WIDGET,
     label: tr("astrelle-split-view"),
-    tooltiptext: tr("astrelle-split-view-tooltip"),
+    tooltiptext: tooltip,
     defaultArea: CustomizableUI.AREA_NAVBAR,
     overflows: false, // always visible, never tucked into the » menu
     onCreated(node) {
@@ -67,11 +69,5 @@ export function init(win) {
   // For the command list (scripts/commands.mjs).
   win.aetherSplitView = { toggle: () => toggle(win) };
 
-  win.addEventListener("keydown", event => {
-    if (event.ctrlKey && event.altKey && !event.shiftKey && !event.metaKey && event.code === "KeyS") {
-      event.preventDefault();
-      toggle(win);
-    }
-  }, true);
   update();
 }

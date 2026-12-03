@@ -6,13 +6,17 @@
 // own shortcut, so it does just what pressing the shortcut does (its shortcut is read from that
 // <key>, written as Firefox's menus write it). Astrelle's own shortcuts are Ctrl+Alt+<letter> (Firefox
 // uses Ctrl+Alt+R, U, X and Z; GNOME Ctrl+Alt+T, Delete and the arrows), matched by the key's place
-// on the keyboard, so they work in every keyboard layout, Arabic included.
+// on the keyboard, so they work in every keyboard layout, Arabic included. On a Mac they're ⌘⌥, where
+// Firefox's developer tools have ⌘⌥ with I, M, C, K, Z, E and W: there the command list is ⌘⌥P,
+// compact mode ⌘⌥B, and workspaces go along with ⌘⌥] and ⌘⌥[ (⌘⌥ and the arrows are its tab keys).
 //
 // Nothing runs when this is imported (the Settings page imports it too): Astrelle's modules that do
 // something as they load are reached through the window (win.aetherWorkspaces, …) or loaded when a
 // command runs.
 
 const { ShortcutUtils } = ChromeUtils.importESModule("resource://gre/modules/ShortcutUtils.sys.mjs");
+const { AppConstants } = ChromeUtils.importESModule("resource://gre/modules/AppConstants.sys.mjs");
+const MAC = AppConstants.platform === "macosx";
 import { PALETTES } from "./palette.mjs";
 
 const BASE = "chrome://aether/content/";
@@ -36,20 +40,21 @@ const workspaceCount = () => {
 // Astrelle's own shortcuts, written like Firefox's <key>s: modifiers, and a letter or a keycode.
 const ctrlAlt = key => ({ modifiers: "accel,alt", key });
 const ctrlAltShift = key => ({ modifiers: "accel,alt,shift", key });
+const ctrlAltBracket = (way, shift = false) => ({ modifiers: shift ? "accel,alt,shift" : "accel,alt", key: way === 1 ? "]" : "[" });
 
 // id: also its string, astrelle-command-<id> (browser.ftl), unless `label` names another.
-// own: Astrelle's (listed in Settings). keys: its shortcuts; `heard` names the module that
-// listens for them, otherwise the command list does. key: the id of Firefox's <key> it runs.
+// own: Astrelle's (listed in Settings). keys: its shortcuts, which the command list listens for
+// (scripts/command-palette.mjs). key: the id of Firefox's <key> it runs.
 // available(win): false hides it for now.
 export const COMMANDS = [
   // Shown in Settings, not in the list itself.
-  { id: "palette", own: true, keys: [ctrlAlt("K"), { keycode: "VK_F2" }], inList: false },
-  { id: "compact-mode", own: true, keys: [ctrlAlt("C")], heard: "compact-mode.mjs", run: () => flip("aether.compactMode") },
-  { id: "split-view", own: true, keys: [ctrlAlt("S")], heard: "split-view.mjs", run: win => win.aetherSplitView.toggle() },
-  { id: "workspace-next", own: true, keys: [ctrlAlt("E")], available: () => workspaceCount() > 1, run: win => win.aetherWorkspaces.switchBy(1) },
-  { id: "workspace-previous", own: true, keys: [ctrlAlt("Q")], available: () => workspaceCount() > 1, run: win => win.aetherWorkspaces.switchBy(-1) },
-  { id: "workspace-move-next", own: true, keys: [ctrlAltShift("E")], available: () => workspaceCount() > 1, run: win => win.aetherWorkspaces.moveBy(1) },
-  { id: "workspace-move-previous", own: true, keys: [ctrlAltShift("Q")], available: () => workspaceCount() > 1, run: win => win.aetherWorkspaces.moveBy(-1) },
+  { id: "palette", own: true, keys: [ctrlAlt(MAC ? "P" : "K"), { keycode: "VK_F2" }], inList: false },
+  { id: "compact-mode", own: true, keys: [ctrlAlt(MAC ? "B" : "C")], run: () => flip("aether.compactMode") },
+  { id: "split-view", own: true, keys: [ctrlAlt("S")], run: win => win.aetherSplitView.toggle() },
+  { id: "workspace-next", own: true, keys: [MAC ? ctrlAltBracket(1) : ctrlAlt("E")], available: () => workspaceCount() > 1, run: win => win.aetherWorkspaces.switchBy(1) },
+  { id: "workspace-previous", own: true, keys: [MAC ? ctrlAltBracket(-1) : ctrlAlt("Q")], available: () => workspaceCount() > 1, run: win => win.aetherWorkspaces.switchBy(-1) },
+  { id: "workspace-move-next", own: true, keys: [MAC ? ctrlAltBracket(1, true) : ctrlAltShift("E")], available: () => workspaceCount() > 1, run: win => win.aetherWorkspaces.moveBy(1) },
+  { id: "workspace-move-previous", own: true, keys: [MAC ? ctrlAltBracket(-1, true) : ctrlAltShift("Q")], available: () => workspaceCount() > 1, run: win => win.aetherWorkspaces.moveBy(-1) },
   { id: "workspace-new", own: true, label: "astrelle-workspace-add", keys: [ctrlAlt("N")], run: win => win.aetherWorkspaces.create() },
   { id: "settings", own: true, label: "astrelle-settings", run: win => openSettings(win) },
   { id: "layout", own: true, run: () => choices().layout.set(choices().layout.get() === "sidebar" ? "top" : "sidebar") },
@@ -88,15 +93,48 @@ export const COMMANDS = [
 
 export const labelOf = command => command.label ?? `astrelle-command-${command.id}`;
 
-// The command a key press is the shortcut of, among those the command list listens for.
-export function commandForKey(event) {
-  if (event.metaKey) return null;
-  return COMMANDS.find(command => !command.heard && command.keys?.some(key => {
+// Whether a key press is Astrelle's to act on now. A page gets it first, as with Firefox's own
+// shortcuts (all but the few it keeps for itself): F2 renames in VS Code for the web, Google Docs
+// has Ctrl+Alt keys of its own, and Astrelle acts only on what the page leaves alone (Firefox hands
+// the press back then, and it comes here again). And AltGr is never a shortcut where it types
+// (Windows and Linux; a Mac's Option counts as AltGr too, and there ⌘ makes it a shortcut).
+export function shortcutNow(event, win) {
+  if (event.defaultPrevented || (!MAC && event.getModifierState?.("AltGraph"))) return false;
+  try {
+    return !win.gBrowser?._maybeRequestReplyFromRemoteContent?.(event);
+  } catch {
+    return true; // (a press that can't wait for the page: there's no page to wait for)
+  }
+}
+
+// Keys by their place on the keyboard, for those that aren't letters.
+const PLACES = { "[": "BracketLeft", "]": "BracketRight" };
+const LETTER = /^[a-z]$/i, OTHER_SCRIPT = /^(?!\p{Script=Latin})\p{L}$/u;
+
+// Whether a key press is one of a command's shortcuts. "accel" is Ctrl, or ⌘ on a Mac. A letter is
+// the one the key types in this layout (on a French keyboard Q is where A is elsewhere), or the key in
+// that place where the layout's letters aren't Latin (Arabic, Russian…); a key that types something
+// else with them held (German Ctrl+Alt+Q: @, E: €; Polish Ctrl+Alt+S: ś) is typing, not a shortcut.
+// On a Mac, with ⌘ held, it's the key in that place: nothing's being typed, and Option changes what
+// a key would type, not which key it is.
+export function keyMatches(command, event) {
+  return command?.keys?.some(key => {
     const modifiers = (key.modifiers ?? "").split(",");
-    if (event.ctrlKey !== modifiers.includes("accel") || event.altKey !== modifiers.includes("alt") ||
-        event.shiftKey !== modifiers.includes("shift")) return false;
-    return key.keycode ? event.key === key.keycode.slice(3) : event.code === `Key${key.key}`;
-  })) ?? null;
+    const accel = MAC ? event.metaKey : event.ctrlKey;
+    if (accel !== modifiers.includes("accel") || event.altKey !== modifiers.includes("alt") ||
+        event.shiftKey !== modifiers.includes("shift") || (MAC ? event.ctrlKey : event.metaKey)) return false;
+    if (key.keycode) return event.keyCode === event[`DOM_${key.keycode}`];
+    const place = PLACES[key.key] ?? `Key${key.key}`;
+    if (MAC || PLACES[key.key]) return event.code === place;
+    if (LETTER.test(event.key)) return event.key.toUpperCase() === key.key;
+    return OTHER_SCRIPT.test(event.key) && event.code === place;
+  }) ?? false;
+}
+export const commandById = id => COMMANDS.find(command => command.id === id);
+
+// The command a key press is the shortcut of.
+export function commandForKey(event) {
+  return COMMANDS.find(command => keyMatches(command, event)) ?? null;
 }
 
 // A shortcut as Firefox's menus write it ("Ctrl+Alt+K"), in the browser's language.
@@ -111,7 +149,8 @@ export function shortcutsOf(command, doc) {
 
 // A shortcut's keys one by one (["Ctrl", "Alt", "K"]), for the Settings card's key caps.
 export function keysOf(key) {
-  return [...ShortcutUtils.getModifierString(key.modifiers ?? "").split("+").filter(Boolean),
+  const modifiers = ShortcutUtils.getModifierString(key.modifiers ?? "");
+  return [...(modifiers.includes("+") ? modifiers.split("+") : [...modifiers]).filter(Boolean),
     ShortcutUtils.getKeyString(key.keycode ?? "", key.key ?? "")];
 }
 

@@ -4,15 +4,15 @@
 
 astrelle-frosted-glass = Frosted Glass
 astrelle-compact-mode = Compact Mode
-astrelle-compact-mode-tooltip = Compact Mode: hide the sidebar until the mouse reaches the edge (Ctrl+Alt+C)
+astrelle-compact-mode-tooltip = Compact Mode: hide the sidebar until the mouse reaches the edge ({ $keys })
 astrelle-compact-mode-item = Compact mode
-astrelle-compact-mode-description = Hide the sidebar until the mouse reaches the edge of the window (Ctrl+Alt+C)
+astrelle-compact-mode-description = Hide the sidebar until the mouse reaches the edge of the window ({ $keys })
 astrelle-manage-settings = Manage Astrelle settings
-astrelle-new-private-window-tooltip = New private window (Ctrl+Shift+P)
+astrelle-new-private-window-tooltip = New private window ({ $keys })
 astrelle-settings-menu = Astrelle Settings…
 astrelle-settings = Astrelle Settings
 astrelle-split-view = Split View
-astrelle-split-view-tooltip = Split View: show two tabs side by side (Ctrl+Alt+S)
+astrelle-split-view-tooltip = Split View: show two tabs side by side ({ $keys })
 astrelle-peek-open-in-tab = Open in tab
 astrelle-peek-close = Close (Esc)
 

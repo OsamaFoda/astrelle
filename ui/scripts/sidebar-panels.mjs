@@ -24,17 +24,21 @@ export function init(win) {
     main.shadowRoot.append(Object.assign(win.document.createElementNS("http://www.w3.org/1999/xhtml", "link"),
       { rel: "stylesheet", href: "chrome://aether/content/styles/sidebar-tools.css" }));
     const row = () => main.shadowRoot.querySelector(".tools-and-extensions");
+    // How far along the row is scrolled from its start (right to left, scrollLeft counts down from 0).
+    const along = r => Math.abs(r.scrollLeft);
+    const rtl = r => win.getComputedStyle(r).direction === "rtl";
     const fade = () => {
       const r = row();
       if (!r) return;
-      r.style.setProperty("--aether-fade-start", r.scrollLeft > 1 ? "24px" : "0px");
-      r.style.setProperty("--aether-fade-end", r.scrollLeft + r.clientWidth < r.scrollWidth - 1 ? "24px" : "0px");
+      r.style.setProperty("--aether-fade-start", along(r) > 1 ? "24px" : "0px");
+      r.style.setProperty("--aether-fade-end", along(r) + r.clientWidth < r.scrollWidth - 1 ? "24px" : "0px");
     };
     main.shadowRoot.addEventListener("wheel", event => {
       const r = row();
       if (!r?.contains(event.target) || r.scrollWidth <= r.clientWidth || event.deltaX) return;
       // A mouse wheel counts in lines (or pages), not pixels, here in the browser's own UI.
-      r.scrollLeft += event.deltaY * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? r.clientWidth : 1);
+      // Down goes on along the row, whichever way it reads.
+      r.scrollLeft += (rtl(r) ? -1 : 1) * event.deltaY * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? r.clientWidth : 1);
       event.preventDefault();
     }, { passive: false });
     main.shadowRoot.addEventListener("scroll", fade, true);
@@ -42,6 +46,8 @@ export function init(win) {
     // New icons draw themselves a moment after they're added: measure once they have.
     new win.MutationObserver(() => win.requestAnimationFrame(() => win.requestAnimationFrame(fade)))
       .observe(main.shadowRoot, { childList: true, subtree: true });
+    // Its language turned to right to left, or back: the row starts again at its other end.
+    new win.MutationObserver(() => win.requestAnimationFrame(fade)).observe(win.document.documentElement, { attributeFilter: ["dir"] });
     fade();
   });
 

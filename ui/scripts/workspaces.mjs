@@ -8,7 +8,7 @@
 const { CustomizableUI } = ChromeUtils.importESModule("moz-src:///browser/components/customizableui/CustomizableUI.sys.mjs");
 const { SessionStore } = ChromeUtils.importESModule("resource:///modules/sessionstore/SessionStore.sys.mjs");
 import { tr } from "./l10n.mjs";
-import { COMMANDS, shortcutsOf } from "./commands.mjs";
+import { commandById, shortcutsOf } from "./commands.mjs";
 import { SPRING, glide } from "./tab-lens.mjs";
 
 const LIST = "aether.workspaces"; // [{ id, name }], shared by all windows
@@ -177,10 +177,10 @@ export function init(win) {
     return list[(here + step + list.length) % list.length].id;
   }
 
-  // Ctrl+Alt+E and Ctrl+Alt+Q (as in Zen), and the command list.
+  // Ctrl+Alt+E and Ctrl+Alt+Q (on a Mac ⌘⌥] and ⌘⌥[), and the command list.
   const switchBy = step => switchTo(neighbour(step));
 
-  // Ctrl+Alt+Shift+E and Ctrl+Alt+Shift+Q: the tab (or the selected tabs) goes to the next or
+  // Ctrl+Alt+Shift+E and Ctrl+Alt+Shift+Q (⌘⌥⇧] and ⌘⌥⇧[): the tab (or the selected tabs) goes to the next or
   // previous workspace, and you go with it, as Ctrl+Shift+Page Down takes a tab along the tab strip.
   function moveBy(step) {
     const tab = gBrowser.selectedTab;
@@ -359,7 +359,7 @@ export function init(win) {
     const tabs = tab?.multiselected ? gBrowser.selectedTabs : [tab];
     moveMenu.hidden = !tab || tab.pinned || workspaces().length < 2;
     // For the tab you're on, the next and previous workspaces show the keys that move it there.
-    const keyFor = id => shortcutsOf(COMMANDS.find(command => command.id === id))[0];
+    const keyFor = id => shortcutsOf(commandById(id))[0];
     const keys = tab?.selected && !moveMenu.hidden ?
       { [neighbour(-1)]: keyFor("workspace-move-previous"), [neighbour(1)]: keyFor("workspace-move-next") } : {};
     movePopup.replaceChildren(...workspaces().filter(w => w.id !== workspaceOf(tab)).map(ws => {

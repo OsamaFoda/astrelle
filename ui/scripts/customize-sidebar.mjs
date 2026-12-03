@@ -10,6 +10,7 @@
 
 import { openSettings } from "./about-aether.mjs";
 import { tr } from "./l10n.mjs";
+import { commandById, shortcutsOf } from "./commands.mjs";
 
 const PAGE = "chrome://browser/content/sidebar/sidebar-customize.html";
 const COMPACT = "aether.compactMode";
@@ -52,7 +53,7 @@ export function init(win) {
     const compact = doc.createElement("moz-checkbox");
     compact.id = "aether-compact-mode";
     compact.setAttribute("label", tr("astrelle-compact-mode-item"));
-    compact.setAttribute("description", tr("astrelle-compact-mode-description"));
+    compact.setAttribute("description", tr("astrelle-compact-mode-description", { keys: shortcutsOf(commandById("compact-mode"))[0] }));
     const sync = () => (compact.checked = Services.prefs.getBoolPref(COMPACT, false));
     compact.addEventListener("change", () => Services.prefs.setBoolPref(COMPACT, compact.checked));
     Services.prefs.addObserver(COMPACT, sync);

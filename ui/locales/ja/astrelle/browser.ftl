@@ -4,15 +4,15 @@
 
 astrelle-frosted-glass = すりガラス
 astrelle-compact-mode = コンパクトモード
-astrelle-compact-mode-tooltip = コンパクトモード: マウスが端に来るまでサイドバーを隠します (Ctrl+Alt+C)
+astrelle-compact-mode-tooltip = コンパクトモード: マウスが端に来るまでサイドバーを隠します ({ $keys })
 astrelle-compact-mode-item = コンパクトモード
-astrelle-compact-mode-description = マウスがウィンドウの端に来るまでサイドバーを隠します (Ctrl+Alt+C)
+astrelle-compact-mode-description = マウスがウィンドウの端に来るまでサイドバーを隠します ({ $keys })
 astrelle-manage-settings = Astrelle の設定を管理
-astrelle-new-private-window-tooltip = 新しいプライベートウィンドウ (Ctrl+Shift+P)
+astrelle-new-private-window-tooltip = 新しいプライベートウィンドウ ({ $keys })
 astrelle-settings-menu = Astrelle の設定…
 astrelle-settings = Astrelle の設定
 astrelle-split-view = 分割ビュー
-astrelle-split-view-tooltip = 分割ビュー: 2 つのタブを並べて表示します (Ctrl+Alt+S)
+astrelle-split-view-tooltip = 分割ビュー: 2 つのタブを並べて表示します ({ $keys })
 astrelle-peek-open-in-tab = タブで開く
 astrelle-peek-close = 閉じる (Esc)
 

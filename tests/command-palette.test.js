@@ -54,7 +54,7 @@ seen.closedByEnter = !palette();
 seen.focusBack = document.activeElement !== input;
 
 // Next time, with nothing typed, it comes first.
-press(document.documentElement, "F2", "F2");
+press(document.documentElement, "F2", "F2", { keyCode: KeyEvent.DOM_VK_F2 });
 await wait(300);
 seen.f2 = Boolean(palette());
 seen.recentFirst = names()[0];

@@ -1,4 +1,5 @@
 import { tr } from "./l10n.mjs";
+import { shortcutsOf } from "./commands.mjs";
 // With vertical tabs, a new tab (Ctrl+T, the + button) goes to the top of the list, just below
 // pinned tabs, like Zen, and the "+ New Tab" button sits there too (styles/aether.css,
 // :root[aether-newtabs-top]). (There was a choice of the end of the list, aether.newTabsAt; its
@@ -34,7 +35,7 @@ export function init(win) {
     button.addEventListener("mousemove", event => {
       const hover = onPrivate(event);
       button.toggleAttribute("aether-private-hover", hover);
-      if (hover) button.setAttribute("tooltiptext", tr("astrelle-new-private-window-tooltip"));
+      if (hover) button.setAttribute("tooltiptext", tr("astrelle-new-private-window-tooltip", { keys: shortcutsOf({ key: "key_privatebrowsing" }, win.document)[0] ?? "" }));
       else if (tooltip) button.setAttribute("tooltiptext", tooltip);
       else button.removeAttribute("tooltiptext");
     });

@@ -10,6 +10,7 @@ import { silkWallpaper } from "../scripts/wallpaper.mjs";
 import { starURL } from "../scripts/app-icon.mjs";
 import { CHOICES, setProtection, setSip, saveSipBudget, saveSipUsedSoFar, saveSipYoutube } from "../scripts/choices.mjs";
 import { tr } from "../scripts/l10n.mjs";
+import { commandById, shortcutsOf } from "../scripts/commands.mjs";
 
 const NEW_TAB = "chrome://aether/content/newtab/newtab.html";
 
@@ -252,3 +253,13 @@ const CACHE = "browser.cache.disk.capacity";
 $("cache-size").value = String(Services.prefs.getIntPref(CACHE, 1048576));
 $("cache-size").addEventListener("change", event => Services.prefs.setIntPref(CACHE, Number(event.target.value)));
 
+// Shortcuts written in the text as this computer's keys (⌘⌥B on a Mac, Ctrl+Alt+C elsewhere): Astrelle's
+// from its list (scripts/commands.mjs), Firefox's from its own <key> in the window.
+function showKeys(keys) {
+  const chrome = window.browsingContext.topChromeWindow?.document;
+  for (const [id, command] of Object.entries(keys)) {
+    const element = document.querySelector(`[data-l10n-id="${id}"]`);
+    if (element) document.l10n.setArgs(element, { keys: shortcutsOf(command, chrome)[0] ?? "" });
+  }
+}
+showKeys({ "welcome-ctrl-alt-s-puts-two": commandById("split-view"), "welcome-ctrl-alt-c-hides-the": commandById("compact-mode") });

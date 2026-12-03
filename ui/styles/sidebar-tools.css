@@ -40,6 +40,12 @@
   > * {
     flex: none;
   }
+
+  /* Right to left, the row starts at the right: what's past its end is to the left. */
+  &:-moz-locale-dir(rtl) {
+    mask-image: linear-gradient(to left, transparent, #000 var(--aether-fade-start, 0px),
+                                #000 calc(100% - var(--aether-fade-end, 0px)), transparent);
+  }
 }
 
 /* Firefox's handle for making the tools' part taller: they're one row, and the tile marks where they

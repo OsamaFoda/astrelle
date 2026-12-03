@@ -78,6 +78,19 @@ export function init(win) {
   }
 
   const cards = new Map(); // tab -> its card
+
+  // Moves the other cards' places at once (`change`: a card shown or gone), and glides each from
+  // where it was, added to any glide it's already in.
+  function glideOthers(change, duration, except) {
+    const before = new Map([...main.querySelectorAll(".aether-media")].filter(el => el !== except && !el.hidden)
+      .map(el => [el, el.getBoundingClientRect().top]));
+    change();
+    for (const [el, top] of before) {
+      if (!el.isConnected || el.hidden) continue;
+      const dy = top - el.getBoundingClientRect().top;
+      if (Math.abs(dy) >= 1) el.animate([{ translate: `0 ${dy}px` }, { translate: "0 0" }], { duration, easing: SPRING, composite: "add" });
+    }
+  }
   // Room under the cards for the workspaces' row (styles/aether.css), always after them.
   const room = html("div", "aether-media-room");
   room.setAttribute("slot", "tabstrip");
@@ -154,41 +167,32 @@ export function init(win) {
         if (cards.get(tab) === card) cards.delete(tab);
       },
     };
+    // Coming, the card slides in from the sidebar's edge as it fades in, on the tab highlight's
+    // spring (scripts/tab-lens.mjs); going, it slides out to the edge as it fades (a plain glide: a
+    // spring's overshoot would show it again), then its place closes. Its place opens and closes at
+    // once, laid out the once rather than on every frame, and the cards that moves glide there: only
+    // moving and fading, on the graphics card (scripts/motion.mjs).
     function appear(on) {
       if (on === !element.hidden && !moving?.leaving) return;
       card.leaving = !on;
       element.toggleAttribute("aether-leaving", !on);
       moving?.cancel();
-      // The tab highlight's soft spring (scripts/tab-lens.mjs): a glide in with a slight settle.
       const duration = win.matchMedia("(prefers-reduced-motion: reduce)").matches ? 1 : SPRING_TIME;
-      element.hidden = false;
+      glideOthers(() => (element.hidden = false), duration, element);
       const resting = win.getComputedStyle(element);
       // Shown now, the line can glide (it couldn't start while the card was hidden).
       if (on) progress(controller?.isPlaying);
-      const full = { height: `${element.getBoundingClientRect().height}px`, marginTop: resting.marginTop, marginBottom: resting.marginBottom,
-                     paddingTop: resting.paddingTop, paddingBottom: resting.paddingBottom, opacity: 1, translate: "0 0", scale: "1" };
-      const none = { height: "0px", marginTop: "0px", marginBottom: "0px", paddingTop: "0px", paddingBottom: "0px",
-                     opacity: 0, translate: "0 12px", scale: "0.94" };
-      // Out with plain glides (a spring's overshoot would show the card again as it goes): first to
-      // the edge, then the room it took closes, unhurried, so the cards and tabs around it settle in.
       const edge = `${(resting.direction === "rtl" ? 1 : -1) * (element.getBoundingClientRect().width + 16)}px 0`;
       moving = on
-        ? element.animate([
-          { ...none, translate: edge, scale: "1", easing: "cubic-bezier(0.3, 0, 0.2, 1)" },
-          { ...full, translate: edge, opacity: 0, offset: 0.35, easing: SPRING },
-          full,
-        ], { duration: duration * 1.4 })
-        : element.animate([
-          { ...full, easing: "cubic-bezier(0.4, 0, 0.9, 0.6)" },
-          { ...full, translate: edge, opacity: 0, offset: 0.4, easing: "cubic-bezier(0.45, 0, 0.25, 1)" },
-          { ...none, translate: edge, scale: "1" },
-        ], { duration: duration * 1.3, fill: "forwards" });
+        ? element.animate([{ opacity: 0, translate: edge }, { opacity: 1, translate: "0 0" }], { duration: duration * 1.4, easing: SPRING })
+        : element.animate([{ opacity: 1, translate: "0 0" }, { opacity: 0, translate: edge }],
+          { duration: duration * 0.8, easing: "cubic-bezier(0.4, 0, 0.9, 0.6)", fill: "forwards" });
       moving.leaving = !on;
       const done = moving;
       done.finished.then(() => {
         if (moving !== done) return;
         moving = null;
-        if (!on) card.drop(); // gone: a tab that plays again gets a new card
+        if (!on) glideOthers(() => card.drop(), duration, element); // gone: a tab that plays again gets a new card
       }, () => {});
     }
 

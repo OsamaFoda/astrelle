@@ -4,15 +4,15 @@
 
 astrelle-frosted-glass = زجاج مُضبَّب
 astrelle-compact-mode = الوضع المضغوط
-astrelle-compact-mode-tooltip = الوضع المضغوط: يخفي الشريط الجانبي حتى يصل الفأر إلى الحافة (Ctrl+Alt+C)
+astrelle-compact-mode-tooltip = الوضع المضغوط: يخفي الشريط الجانبي حتى يصل الفأر إلى الحافة ({ $keys })
 astrelle-compact-mode-item = الوضع المضغوط
-astrelle-compact-mode-description = يخفي الشريط الجانبي حتى يصل الفأر إلى حافة النافذة (Ctrl+Alt+C)
+astrelle-compact-mode-description = يخفي الشريط الجانبي حتى يصل الفأر إلى حافة النافذة ({ $keys })
 astrelle-manage-settings = إدارة إعدادات Astrelle
-astrelle-new-private-window-tooltip = نافذة خاصة جديدة (Ctrl+Shift+P)
+astrelle-new-private-window-tooltip = نافذة خاصة جديدة ({ $keys })
 astrelle-settings-menu = إعدادات Astrelle…
 astrelle-settings = إعدادات Astrelle
 astrelle-split-view = العرض المقسوم
-astrelle-split-view-tooltip = العرض المقسوم: لسانان جنبًا إلى جنب (Ctrl+Alt+S)
+astrelle-split-view-tooltip = العرض المقسوم: لسانان جنبًا إلى جنب ({ $keys })
 astrelle-peek-open-in-tab = افتح في لسان
 astrelle-peek-close = إغلاق (Esc)
 

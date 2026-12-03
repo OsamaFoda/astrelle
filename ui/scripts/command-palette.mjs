@@ -1,4 +1,4 @@
-// The command list: Ctrl+Alt+K, or F2 as in Vivaldi, opens a glass panel at the top of the window
+// The command list: Ctrl+Alt+K (⌘⌥P on a Mac), or F2 as in Vivaldi, opens a glass panel at the top of the window
 // with a search over every command (scripts/commands.mjs), Astrelle's own and Firefox's everyday
 // ones, each with its shortcut on the far side, so nobody has to remember them. Typing narrows it
 // (the words in any order, each the start of a word); the arrow keys and Enter, or the mouse, run
@@ -6,12 +6,12 @@
 // It also listens for the Astrelle shortcuts no other module listens for (the workspace ones), and
 // is "Commands…" in the sidebar and toolbar right-click menus. The look is in aether.css.
 
-import { COMMANDS, commandForKey, isAvailable, labelOf, run, shortcutsOf } from "./commands.mjs";
+import { COMMANDS, commandById, commandForKey, isAvailable, labelOf, run, shortcutNow, shortcutsOf } from "./commands.mjs";
 import { tr } from "./l10n.mjs";
 
 const RECENT = "aether.commands.recent"; // the ids of the commands last run from the list, newest first
 const MENUS = ["toolbar-context-menu", "sidebar-context-menu"];
-const PALETTE = COMMANDS.find(command => command.id === "palette");
+const PALETTE = commandById("palette");
 // The commands' names and search words (.keywords), and the colour themes' names (settings.ftl).
 const l10n = new Localization(["astrelle/browser.ftl", "astrelle/settings.ftl"], true);
 
@@ -203,9 +203,10 @@ export function init(win) {
     event.stopPropagation();
   }
 
+  // Every one of Astrelle's shortcuts (compact mode, split view, workspaces…) is heard here.
   win.addEventListener("keydown", event => {
     const command = commandForKey(event);
-    if (!command) return;
+    if (!command || !shortcutNow(event, win)) return;
     event.preventDefault();
     if (event.repeat) return; // held down, once
     if (command === PALETTE) {

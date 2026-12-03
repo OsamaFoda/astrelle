@@ -1,6 +1,6 @@
 // Compact mode: the sidebar (or, with top tabs, the toolbar) slides away so the page fills the
 // window, and comes back, pushing the page aside, when the mouse reaches that edge or the address
-// bar is focused. Toggled with Ctrl+Alt+C, its toolbar button, or "Compact Mode" in the sidebar
+// bar is focused. Toggled with Ctrl+Alt+C (⌘⌥B on a Mac; scripts/commands.mjs), its toolbar button, or "Compact Mode" in the sidebar
 // and toolbar right-click menus; remembered in the aether.compactMode pref. The look is in aether.css.
 //
 // With tabs down the side, compact mode is the only way the sidebar hides: it's otherwise always
@@ -11,6 +11,7 @@
 
 const { CustomizableUI } = ChromeUtils.importESModule("moz-src:///browser/components/customizableui/CustomizableUI.sys.mjs");
 import { tr } from "./l10n.mjs";
+import { commandById, shortcutsOf } from "./commands.mjs";
 
 const PREF = "aether.compactMode";
 // How the bars come out: "push" the page aside (or down), or float "over" it (Astrelle Settings).
@@ -20,12 +21,13 @@ const VISIBILITY = "sidebar.visibility";
 const MENUS = ["toolbar-context-menu", "sidebar-context-menu"];
 const WIDGET = "aether-compact-mode";
 
-// A toolbar button too, so it's easy to find.
+// A toolbar button too, so it's easy to find. (Its shortcut, from Astrelle's list: scripts/commands.mjs.)
+const tooltip = tr("astrelle-compact-mode-tooltip", { keys: shortcutsOf(commandById("compact-mode"))[0] });
 try {
   CustomizableUI.createWidget({
     id: WIDGET,
     label: tr("astrelle-compact-mode"),
-    tooltiptext: tr("astrelle-compact-mode-tooltip"),
+    tooltiptext: tooltip,
     defaultArea: CustomizableUI.AREA_NAVBAR,
     overflows: false, // always visible, never tucked into the » menu
     onCreated(node) {
@@ -113,20 +115,13 @@ export function init(win) {
     attributeFilter: ["sidebar-launcher-expanded", "hidden"],
   });
 
-  win.addEventListener("keydown", event => {
-    if (event.ctrlKey && event.altKey && !event.shiftKey && !event.metaKey && event.code === "KeyC") {
-      event.preventDefault();
-      if (!event.repeat) toggle(); // held down, once
-    }
-  }, true);
-
   for (const id of MENUS) {
     const menu = doc.getElementById(id);
     if (!menu) continue;
     const item = doc.createXULElement("menuitem");
     item.setAttribute("type", "checkbox");
     item.setAttribute("label", tr("astrelle-compact-mode"));
-    item.setAttribute("acceltext", "Ctrl+Alt+C");
+    item.setAttribute("acceltext", shortcutsOf(commandById("compact-mode"))[0]);
     item.addEventListener("command", toggle);
     menu.prepend(item);
     menu.addEventListener("popupshowing", () => {

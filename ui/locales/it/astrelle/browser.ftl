@@ -4,15 +4,15 @@
 
 astrelle-frosted-glass = Vetro smerigliato
 astrelle-compact-mode = Modalità compatta
-astrelle-compact-mode-tooltip = Modalità compatta: nascondi la barra laterale finché il mouse non raggiunge il bordo (Ctrl+Alt+C)
+astrelle-compact-mode-tooltip = Modalità compatta: nascondi la barra laterale finché il mouse non raggiunge il bordo ({ $keys })
 astrelle-compact-mode-item = Modalità compatta
-astrelle-compact-mode-description = Nascondi la barra laterale finché il mouse non raggiunge il bordo della finestra (Ctrl+Alt+C)
+astrelle-compact-mode-description = Nascondi la barra laterale finché il mouse non raggiunge il bordo della finestra ({ $keys })
 astrelle-manage-settings = Gestisci le impostazioni di Astrelle
-astrelle-new-private-window-tooltip = Nuova finestra anonima (Ctrl+Maiusc+P)
+astrelle-new-private-window-tooltip = Nuova finestra anonima ({ $keys })
 astrelle-settings-menu = Impostazioni di Astrelle…
 astrelle-settings = Impostazioni di Astrelle
 astrelle-split-view = Vista divisa
-astrelle-split-view-tooltip = Vista divisa: mostra due schede affiancate (Ctrl+Alt+S)
+astrelle-split-view-tooltip = Vista divisa: mostra due schede affiancate ({ $keys })
 astrelle-peek-open-in-tab = Apri in una scheda
 astrelle-peek-close = Chiudi (Esc)
 

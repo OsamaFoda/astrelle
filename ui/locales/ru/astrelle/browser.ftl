@@ -4,15 +4,15 @@
 
 astrelle-frosted-glass = Матовое стекло
 astrelle-compact-mode = Компактный режим
-astrelle-compact-mode-tooltip = Компактный режим: скрывать боковую панель, пока мышь не дойдёт до края (Ctrl+Alt+C)
+astrelle-compact-mode-tooltip = Компактный режим: скрывать боковую панель, пока мышь не дойдёт до края ({ $keys })
 astrelle-compact-mode-item = Компактный режим
-astrelle-compact-mode-description = Скрывать боковую панель, пока мышь не дойдёт до края окна (Ctrl+Alt+C)
+astrelle-compact-mode-description = Скрывать боковую панель, пока мышь не дойдёт до края окна ({ $keys })
 astrelle-manage-settings = Управление настройками Astrelle
-astrelle-new-private-window-tooltip = Новое приватное окно (Ctrl+Shift+P)
+astrelle-new-private-window-tooltip = Новое приватное окно ({ $keys })
 astrelle-settings-menu = Настройки Astrelle…
 astrelle-settings = Настройки Astrelle
 astrelle-split-view = Разделённый вид
-astrelle-split-view-tooltip = Разделённый вид: показать две вкладки рядом (Ctrl+Alt+S)
+astrelle-split-view-tooltip = Разделённый вид: показать две вкладки рядом ({ $keys })
 astrelle-peek-open-in-tab = Открыть во вкладке
 astrelle-peek-close = Закрыть (Esc)
 

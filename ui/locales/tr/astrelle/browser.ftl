@@ -4,15 +4,15 @@
 
 astrelle-frosted-glass = Buzlu cam
 astrelle-compact-mode = Kompakt mod
-astrelle-compact-mode-tooltip = Kompakt mod: fare kenara gelene kadar kenar çubuğunu gizle (Ctrl+Alt+C)
+astrelle-compact-mode-tooltip = Kompakt mod: fare kenara gelene kadar kenar çubuğunu gizle ({ $keys })
 astrelle-compact-mode-item = Kompakt mod
-astrelle-compact-mode-description = Fare pencerenin kenarına gelene kadar kenar çubuğunu gizle (Ctrl+Alt+C)
+astrelle-compact-mode-description = Fare pencerenin kenarına gelene kadar kenar çubuğunu gizle ({ $keys })
 astrelle-manage-settings = Astrelle ayarlarını yönet
-astrelle-new-private-window-tooltip = Yeni gizli pencere (Ctrl+Shift+P)
+astrelle-new-private-window-tooltip = Yeni gizli pencere ({ $keys })
 astrelle-settings-menu = Astrelle ayarları…
 astrelle-settings = Astrelle ayarları
 astrelle-split-view = Bölünmüş görünüm
-astrelle-split-view-tooltip = Bölünmüş görünüm: iki sekmeyi yan yana göster (Ctrl+Alt+S)
+astrelle-split-view-tooltip = Bölünmüş görünüm: iki sekmeyi yan yana göster ({ $keys })
 astrelle-peek-open-in-tab = Sekmede aç
 astrelle-peek-close = Kapat (Esc)
 

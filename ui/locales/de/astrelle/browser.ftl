@@ -4,15 +4,15 @@
 
 astrelle-frosted-glass = Milchglas
 astrelle-compact-mode = Kompaktmodus
-astrelle-compact-mode-tooltip = Kompaktmodus: Seitenleiste ausblenden, bis die Maus den Rand erreicht (Strg+Alt+C)
+astrelle-compact-mode-tooltip = Kompaktmodus: Seitenleiste ausblenden, bis die Maus den Rand erreicht ({ $keys })
 astrelle-compact-mode-item = Kompaktmodus
-astrelle-compact-mode-description = Seitenleiste ausblenden, bis die Maus den Fensterrand erreicht (Strg+Alt+C)
+astrelle-compact-mode-description = Seitenleiste ausblenden, bis die Maus den Fensterrand erreicht ({ $keys })
 astrelle-manage-settings = Astrelle-Einstellungen verwalten
-astrelle-new-private-window-tooltip = Neues privates Fenster (Strg+Umschalt+P)
+astrelle-new-private-window-tooltip = Neues privates Fenster ({ $keys })
 astrelle-settings-menu = Astrelle-Einstellungen…
 astrelle-settings = Astrelle-Einstellungen
 astrelle-split-view = Geteilte Ansicht
-astrelle-split-view-tooltip = Geteilte Ansicht: zwei Tabs nebeneinander anzeigen (Strg+Alt+S)
+astrelle-split-view-tooltip = Geteilte Ansicht: zwei Tabs nebeneinander anzeigen ({ $keys })
 astrelle-peek-open-in-tab = In Tab öffnen
 astrelle-peek-close = Schließen (Esc)
 

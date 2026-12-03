@@ -12,7 +12,7 @@ import { CALM_WALLPAPER, chosenWallpaper, desktopWallpaper, silkWallpaper } from
 import { thumbnail, wallpaperFiles, wallpaperFolder } from "../scripts/thumbnails.mjs";
 import { CHOICES, protectionState, setProtection, sipState, setSip, readSipBudget, saveSipBudget, followSipSettings, readSipSummary, readSipYoutube, saveSipYoutube, saveSipUsedSoFar, openSip, showSipButton } from "../scripts/choices.mjs";
 import { tr } from "../scripts/l10n.mjs";
-import { COMMANDS, keysOf, labelOf } from "../scripts/commands.mjs";
+import { COMMANDS, commandById, keysOf, labelOf, shortcutsOf } from "../scripts/commands.mjs";
 import { firefoxLocaleFor, hasFirefoxStrings, installLanguage, LOCALES, nameOf, restart, setLanguage, wantedLocale } from "../scripts/languages.mjs";
 
 const $ = id => document.getElementById(id);
@@ -529,3 +529,13 @@ $("language-download").addEventListener("click", async () => {
 });
 offerFirefoxStrings();
 
+// Shortcuts written in the text as this computer's keys (⌘⌥B on a Mac, Ctrl+Alt+C elsewhere): Astrelle's
+// from its list (scripts/commands.mjs), Firefox's from its own <key> in the window.
+function showKeys(keys) {
+  const chrome = window.browsingContext.topChromeWindow?.document;
+  for (const [id, command] of Object.entries(keys)) {
+    const element = document.querySelector(`[data-l10n-id="${id}"]`);
+    if (element) document.l10n.setArgs(element, { keys: shortcutsOf(command, chrome)[0] ?? "" });
+  }
+}
+showKeys({ "settings-hide-the-bars-so-pages": commandById("compact-mode"), "settings-a-row-of-your-bookmarks": { key: "viewBookmarksToolbarKb" } });

@@ -4,15 +4,15 @@
 
 astrelle-frosted-glass = 磨砂玻璃
 astrelle-compact-mode = 紧凑模式
-astrelle-compact-mode-tooltip = 紧凑模式：隐藏侧栏，直到鼠标移到边缘（Ctrl+Alt+C）
+astrelle-compact-mode-tooltip = 紧凑模式：隐藏侧栏，直到鼠标移到边缘（{ $keys }）
 astrelle-compact-mode-item = 紧凑模式
-astrelle-compact-mode-description = 隐藏侧栏，直到鼠标移到窗口边缘（Ctrl+Alt+C）
+astrelle-compact-mode-description = 隐藏侧栏，直到鼠标移到窗口边缘（{ $keys }）
 astrelle-manage-settings = 管理 Astrelle 设置
-astrelle-new-private-window-tooltip = 新建隐私窗口（Ctrl+Shift+P）
+astrelle-new-private-window-tooltip = 新建隐私窗口（{ $keys }）
 astrelle-settings-menu = Astrelle 设置…
 astrelle-settings = Astrelle 设置
 astrelle-split-view = 分屏视图
-astrelle-split-view-tooltip = 分屏视图：并排显示两个标签页（Ctrl+Alt+S）
+astrelle-split-view-tooltip = 分屏视图：并排显示两个标签页（{ $keys }）
 astrelle-peek-open-in-tab = 在标签页中打开
 astrelle-peek-close = 关闭（Esc）
 

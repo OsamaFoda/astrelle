@@ -4,15 +4,15 @@
 
 astrelle-frosted-glass = Verre dépoli
 astrelle-compact-mode = Mode compact
-astrelle-compact-mode-tooltip = Mode compact : masquer la barre latérale jusqu’à ce que la souris atteigne le bord (Ctrl+Alt+C)
+astrelle-compact-mode-tooltip = Mode compact : masquer la barre latérale jusqu’à ce que la souris atteigne le bord ({ $keys })
 astrelle-compact-mode-item = Mode compact
-astrelle-compact-mode-description = Masquer la barre latérale jusqu’à ce que la souris atteigne le bord de la fenêtre (Ctrl+Alt+C)
+astrelle-compact-mode-description = Masquer la barre latérale jusqu’à ce que la souris atteigne le bord de la fenêtre ({ $keys })
 astrelle-manage-settings = Gérer les paramètres d’Astrelle
-astrelle-new-private-window-tooltip = Nouvelle fenêtre privée (Ctrl+Maj+P)
+astrelle-new-private-window-tooltip = Nouvelle fenêtre privée ({ $keys })
 astrelle-settings-menu = Paramètres d’Astrelle…
 astrelle-settings = Paramètres d’Astrelle
 astrelle-split-view = Vue partagée
-astrelle-split-view-tooltip = Vue partagée : afficher deux onglets côte à côte (Ctrl+Alt+S)
+astrelle-split-view-tooltip = Vue partagée : afficher deux onglets côte à côte ({ $keys })
 astrelle-peek-open-in-tab = Ouvrir dans un onglet
 astrelle-peek-close = Fermer (Échap)
 
