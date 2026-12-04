@@ -14,7 +14,7 @@ const { AddonManager } = ChromeUtils.importESModule("resource://gre/modules/Addo
 const { ExtensionStorageIDB } = ChromeUtils.importESModule("resource://gre/modules/ExtensionStorageIDB.sys.mjs");
 const { setTimeout } = ChromeUtils.importESModule("resource://gre/modules/Timer.sys.mjs");
 const { CustomizableUI } = ChromeUtils.importESModule("moz-src:///browser/components/customizableui/CustomizableUI.sys.mjs");
-import { SIP_ID, sipGet, sipSet } from "./sip.mjs";
+import { SIP_ID, sipGet, sipSet, sipStarted } from "./sip.mjs";
 
 export const UBLOCK = "uBlock0@raymondhill.net";
 // uBlock's button (the count of what it blocked on the page, and its switch for the site), on the
@@ -126,11 +126,16 @@ let started = false;
 export function init() {
   if (started) return;
   started = true;
-  const ours = addon => addon?.id === UBLOCK || addon?.id === SIP_ID;
+  // A Sip just installed or turned on is told once it has started: opening its storage before
+  // it has made it can hang (scripts/sip.mjs), and holds up its setting up.
+  const changed = addon => {
+    if (addon?.id === UBLOCK) tellLater();
+    else if (addon?.id === SIP_ID) sipStarted().then(tellLater);
+  };
   AddonManager.addAddonListener({
-    onEnabled: addon => ours(addon) && tellLater(),
+    onEnabled: changed,
     onDisabled: addon => addon?.id === UBLOCK && tellLater(),
-    onInstalled: addon => ours(addon) && tellLater(),
+    onInstalled: changed,
     onUninstalled: addon => addon?.id === UBLOCK && tellLater(),
   });
   setTimeout(() => tellSip().catch(e => console.error("Astrelle: Veil and Sip", e)), 5000);
