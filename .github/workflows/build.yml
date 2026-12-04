@@ -65,7 +65,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           # From the API, which lists drafts too (new releases start as drafts, with no tag yet).
-          ASSET=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=10" \
+          ASSET=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
             --jq '[.[] | .assets[] | select(.name | endswith("-linux-x86_64.tar.xz"))][0].url')
           test -n "$ASSET" || { echo "No Astrelle release to test on" >&2; exit 1; }
           gh api -H "Accept: application/octet-stream" "$ASSET" > "$RUNNER_TEMP/astrelle.tar.xz"
