@@ -1,0 +1,31 @@
+name: Gather builds into one release
+
+# Copies the files of other releases (drafts too) into one release, on GitHub's side: the Windows,
+# macOS and Linux builds each land in a release of their own, and a download page wants them
+# together. Nothing passes through anyone's own connection.
+on:
+  workflow_dispatch:
+    inputs:
+      into:
+        description: The release (tag) to gather into
+        required: true
+      from:
+        description: The releases (tags) to copy from, separated by spaces
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  gather:
+    runs-on: ubuntu-24.04
+    env:
+      GH_TOKEN: ${{ github.token }}
+      INTO: ${{ inputs.into }}
+      FROM: ${{ inputs.from }}
+    steps:
+      - run: |
+          mkdir files
+          for tag in $FROM; do gh release download "$tag" -R "$GITHUB_REPOSITORY" -D files; done
+          ls -l files
+          gh release upload "$INTO" files/* --clobber -R "$GITHUB_REPOSITORY"
