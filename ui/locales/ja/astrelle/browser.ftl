@@ -191,3 +191,8 @@ astrelle-show-hidden = このサイトで非表示にしたものを表示
 astrelle-no-closed-tabs = 最近閉じたタブはありません
 astrelle-command-search-results = 検索結果に戻る
     .keywords = 検索 結果 戻る google
+# $keys: the shortcut
+astrelle-clean-page = 邪魔なものを消す（{ $keys }）
+astrelle-clean-page-undo = 消したものを戻す（{ $keys }）
+astrelle-command-clean-page = このページの邪魔なものを消す
+    .keywords = 掃除 邪魔 バナー ポップアップ

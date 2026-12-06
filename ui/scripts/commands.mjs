@@ -18,6 +18,7 @@ const { ShortcutUtils } = ChromeUtils.importESModule("resource://gre/modules/Sho
 const { AppConstants } = ChromeUtils.importESModule("resource://gre/modules/AppConstants.sys.mjs");
 const MAC = AppConstants.platform === "macosx";
 import { PALETTES } from "./palette.mjs";
+import { cleanPage } from "./hide-items.mjs";
 
 const BASE = "chrome://aether/content/";
 const WELCOME = "about:astrelle-welcome"; // scripts/about-aether.mjs
@@ -90,6 +91,7 @@ export const COMMANDS = [
   { id: "data-saver", own: true, run: win => openSettings(win, "sip") },
   { id: "welcome", own: true, run: win => win.openTrustedLinkIn(WELCOME, "tab") },
   { id: "search-results", own: true, keys: [ctrlAlt("L")], run: win => backToSearch(win) },
+  { id: "clean-page", own: true, keys: [ctrlAlt("D")], run: win => cleanPage(win) },
 
   { id: "new-tab", key: "key_newNavigatorTab" },
   { id: "new-window", key: "key_newNavigator" },

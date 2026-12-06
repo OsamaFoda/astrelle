@@ -191,3 +191,8 @@ astrelle-show-hidden = Bu sitede gizlediklerini göster
 astrelle-no-closed-tabs = Yakın zamanda kapatılan sekme yok
 astrelle-command-search-results = Arama sonuçlarına dön
     .keywords = arama sonuçlar geri google
+# $keys: the shortcut
+astrelle-clean-page = Dikkat dağıtanları kaldır ({ $keys })
+astrelle-clean-page-undo = Kaldırılanları geri getir ({ $keys })
+astrelle-command-clean-page = Bu sayfadan dikkat dağıtanları kaldır
+    .keywords = temizle dikkat afiş açılır

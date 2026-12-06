@@ -197,3 +197,8 @@ astrelle-show-hidden = إظهار ما أخفيته في هذا الموقع
 astrelle-no-closed-tabs = لا توجد علامات تبويب مغلقة مؤخرًا
 astrelle-command-search-results = العودة إلى نتائج البحث
     .keywords = بحث نتائج رجوع جوجل
+# $keys: the shortcut
+astrelle-clean-page = إزالة المشتتات ({ $keys })
+astrelle-clean-page-undo = إعادة ما أُزيل ({ $keys })
+astrelle-command-clean-page = إزالة المشتتات من هذه الصفحة
+    .keywords = تنظيف مشتتات لافتات نوافذ منبثقة

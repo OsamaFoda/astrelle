@@ -195,3 +195,8 @@ astrelle-show-hidden = Afficher ce que vous avez masqué sur ce site
 astrelle-no-closed-tabs = Aucun onglet fermé récemment
 astrelle-command-search-results = Revenir aux résultats de recherche
     .keywords = recherche résultats retour google
+# $keys: the shortcut
+astrelle-clean-page = Retirer les distractions ({ $keys })
+astrelle-clean-page-undo = Rétablir ce qui a été retiré ({ $keys })
+astrelle-command-clean-page = Retirer les distractions de cette page
+    .keywords = nettoyer distractions bannières pop-ups

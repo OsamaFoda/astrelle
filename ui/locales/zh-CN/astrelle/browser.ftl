@@ -191,3 +191,8 @@ astrelle-show-hidden = 显示你在此网站隐藏的内容
 astrelle-no-closed-tabs = 没有最近关闭的标签页
 astrelle-command-search-results = 返回搜索结果
     .keywords = 搜索 结果 返回 google
+# $keys: the shortcut
+astrelle-clean-page = 清除干扰（{ $keys }）
+astrelle-clean-page-undo = 恢复已清除的内容（{ $keys }）
+astrelle-command-clean-page = 清除此页面的干扰
+    .keywords = 清理 干扰 横幅 弹窗
