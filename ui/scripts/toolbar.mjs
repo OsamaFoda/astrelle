@@ -46,10 +46,13 @@ function addonsArriveInMenu() {
   if (watchingInstalls) return;
   watchingInstalls = true;
   const arriving = new Set();
+  // Once, as it arrives, wherever it lands: a button that arrived in the menu and is then put on
+  // the toolbar (Show Sip in the toolbar) was put there, and stays.
   const place = id => {
-    if (!arriving.has(id) || CustomizableUI.getPlacementOfWidget(id)?.area !== CustomizableUI.AREA_NAVBAR) return;
+    const area = arriving.has(id) && CustomizableUI.getPlacementOfWidget(id)?.area;
+    if (!area) return;
     arriving.delete(id);
-    CustomizableUI.addWidgetToArea(id, CustomizableUI.AREA_ADDONS);
+    if (area === CustomizableUI.AREA_NAVBAR) CustomizableUI.addWidgetToArea(id, CustomizableUI.AREA_ADDONS);
   };
   AddonManager.addAddonListener({
     onInstalling(addon) {
