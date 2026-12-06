@@ -21,6 +21,7 @@ const want = {
   "workspace-move-next": "Ctrl Shift Alt E",
   "workspace-move-previous": "Ctrl Shift Alt Q",
   "workspace-new": "Ctrl Alt N",
+  "search-results": "Ctrl Alt L",
 };
 const keysRight = Object.entries(want).every(([id, keys]) => row(id)?.keys === keys);
 const named = rows.filter(r => r.command).every(r => r.text.length > r.keys.length + 6 && !/astrelle-/.test(r.text));

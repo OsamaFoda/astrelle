@@ -182,3 +182,12 @@ astrelle-veil-site = このサイトの Veil
 astrelle-veil-off = Veil はオフです
 astrelle-veil-off-description = オンにすると、すべてのサイトで広告とトラッカーをブロックします。
 astrelle-veil-turn-on = Veil をオンにする
+
+## Hiding items on a page (scripts/hide-items.mjs), recently closed tabs from the new-tab button
+## (scripts/closed-tabs-menu.mjs), back to search results (scripts/commands.mjs)
+
+astrelle-hide-item = これを非表示
+astrelle-show-hidden = このサイトで非表示にしたものを表示
+astrelle-no-closed-tabs = 最近閉じたタブはありません
+astrelle-command-search-results = 検索結果に戻る
+    .keywords = 検索 結果 戻る google

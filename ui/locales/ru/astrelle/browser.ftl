@@ -185,3 +185,12 @@ astrelle-veil-site = Veil на этом сайте
 astrelle-veil-off = Veil выключен
 astrelle-veil-off-description = Включите его, чтобы блокировать рекламу и трекеры на всех сайтах.
 astrelle-veil-turn-on = Включить Veil
+
+## Hiding items on a page (scripts/hide-items.mjs), recently closed tabs from the new-tab button
+## (scripts/closed-tabs-menu.mjs), back to search results (scripts/commands.mjs)
+
+astrelle-hide-item = Скрыть это
+astrelle-show-hidden = Показать скрытое на этом сайте
+astrelle-no-closed-tabs = Нет недавно закрытых вкладок
+astrelle-command-search-results = Назад к результатам поиска
+    .keywords = поиск результаты назад google

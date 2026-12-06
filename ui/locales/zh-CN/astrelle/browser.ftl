@@ -182,3 +182,12 @@ astrelle-veil-site = 此网站上的 Veil
 astrelle-veil-off = Veil 已关闭
 astrelle-veil-off-description = 开启后可在所有网站拦截广告和跟踪器。
 astrelle-veil-turn-on = 开启 Veil
+
+## Hiding items on a page (scripts/hide-items.mjs), recently closed tabs from the new-tab button
+## (scripts/closed-tabs-menu.mjs), back to search results (scripts/commands.mjs)
+
+astrelle-hide-item = 隐藏此项
+astrelle-show-hidden = 显示你在此网站隐藏的内容
+astrelle-no-closed-tabs = 没有最近关闭的标签页
+astrelle-command-search-results = 返回搜索结果
+    .keywords = 搜索 结果 返回 google

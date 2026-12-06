@@ -184,3 +184,12 @@ astrelle-veil-site = Veil on this site
 astrelle-veil-off = Veil is off
 astrelle-veil-off-description = Turn it on to block ads and trackers on every site.
 astrelle-veil-turn-on = Turn on Veil
+
+## Hiding items on a page (scripts/hide-items.mjs), recently closed tabs from the new-tab button
+## (scripts/closed-tabs-menu.mjs), back to search results (scripts/commands.mjs)
+
+astrelle-hide-item = Hide this
+astrelle-show-hidden = Show what you hid on this site
+astrelle-no-closed-tabs = No recently closed tabs
+astrelle-command-search-results = Back to search results
+    .keywords = search results previous google

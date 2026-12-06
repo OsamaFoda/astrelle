@@ -46,6 +46,28 @@ const ctrlAltBracket = (way, shift = false) => ({ modifiers: shift ? "accel,alt,
 // own: Astrelle's (listed in Settings). keys: its shortcuts, which the command list listens for
 // (scripts/command-palette.mjs). key: the id of Firefox's <key> it runs.
 // available(win): false hides it for now.
+// The search results this tab came from: the latest page of them in its history before this one
+// (Safari's "back to search results"), whichever search engine it was.
+export function searchResultsIndex(urls, index, isSearch) {
+  for (let i = index - 1; i >= 0; i--) if (isSearch(urls[i])) return i;
+  return -1;
+}
+function backToSearch(win) {
+  const browser = win.gBrowser.selectedBrowser;
+  const history = browser.browsingContext?.sessionHistory;
+  if (!history) return;
+  const urls = Array.from({ length: history.count }, (_, i) => history.getEntryAtIndex(i).URI.spec);
+  const isSearch = url => {
+    try {
+      return !!Services.search.parseSubmissionURL(url).engine;
+    } catch {
+      return false;
+    }
+  };
+  const i = searchResultsIndex(urls, history.index, isSearch);
+  if (i >= 0) browser.gotoIndex(i);
+}
+
 export const COMMANDS = [
   // Shown in Settings, not in the list itself.
   { id: "palette", own: true, keys: [ctrlAlt(MAC ? "P" : "K"), { keycode: "VK_F2" }], inList: false },
@@ -67,6 +89,7 @@ export const COMMANDS = [
   { id: "veil", own: true, run: win => openSettings(win, "protection") },
   { id: "data-saver", own: true, run: win => openSettings(win, "sip") },
   { id: "welcome", own: true, run: win => win.openTrustedLinkIn(WELCOME, "tab") },
+  { id: "search-results", own: true, keys: [ctrlAlt("L")], run: win => backToSearch(win) },
 
   { id: "new-tab", key: "key_newNavigatorTab" },
   { id: "new-window", key: "key_newNavigator" },

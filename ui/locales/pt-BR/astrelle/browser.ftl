@@ -183,3 +183,12 @@ astrelle-veil-site = Veil neste site
 astrelle-veil-off = O Veil está desativado
 astrelle-veil-off-description = Ative-o para bloquear anúncios e rastreadores em todos os sites.
 astrelle-veil-turn-on = Ativar o Veil
+
+## Hiding items on a page (scripts/hide-items.mjs), recently closed tabs from the new-tab button
+## (scripts/closed-tabs-menu.mjs), back to search results (scripts/commands.mjs)
+
+astrelle-hide-item = Ocultar isto
+astrelle-show-hidden = Mostrar o que você ocultou neste site
+astrelle-no-closed-tabs = Nenhuma aba fechada recentemente
+astrelle-command-search-results = Voltar aos resultados da pesquisa
+    .keywords = pesquisa resultados voltar google

@@ -182,3 +182,12 @@ astrelle-veil-site = Bu sitede Veil
 astrelle-veil-off = Veil kapalı
 astrelle-veil-off-description = Tüm sitelerde reklamları ve izleyicileri engellemek için açın.
 astrelle-veil-turn-on = Veil’i aç
+
+## Hiding items on a page (scripts/hide-items.mjs), recently closed tabs from the new-tab button
+## (scripts/closed-tabs-menu.mjs), back to search results (scripts/commands.mjs)
+
+astrelle-hide-item = Bunu gizle
+astrelle-show-hidden = Bu sitede gizlediklerini göster
+astrelle-no-closed-tabs = Yakın zamanda kapatılan sekme yok
+astrelle-command-search-results = Arama sonuçlarına dön
+    .keywords = arama sonuçlar geri google

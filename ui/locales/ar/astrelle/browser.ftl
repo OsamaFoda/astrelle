@@ -188,3 +188,12 @@ astrelle-veil-site = ستار في هذا الموقع
 astrelle-veil-off = ستار معطَّل
 astrelle-veil-off-description = فعّله لحجب الإعلانات والمتتبِّعات في كل المواقع.
 astrelle-veil-turn-on = تفعيل ستار
+
+## Hiding items on a page (scripts/hide-items.mjs), recently closed tabs from the new-tab button
+## (scripts/closed-tabs-menu.mjs), back to search results (scripts/commands.mjs)
+
+astrelle-hide-item = إخفاء هذا
+astrelle-show-hidden = إظهار ما أخفيته في هذا الموقع
+astrelle-no-closed-tabs = لا توجد علامات تبويب مغلقة مؤخرًا
+astrelle-command-search-results = العودة إلى نتائج البحث
+    .keywords = بحث نتائج رجوع جوجل
