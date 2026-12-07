@@ -106,7 +106,7 @@ throwaway profiles: `python3 tools/test.py`.
 | `.github/workflows/build.yml` | The daily check, the checks and the build |
 
 Once a year Mozilla starts a new ESR line: change `ESR_MAJOR` in `release.env` and re-check every
-patch. The road to 1.0 is in [ROADMAP.md](ROADMAP.md).
+patch.
 
 ## Code signing
 
