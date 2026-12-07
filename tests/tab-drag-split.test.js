@@ -1,0 +1,33 @@
+// timeout: 60
+// Dropping a tab onto a split view's row adds it as one more pane; a tab of a split view dropped
+// elsewhere leaves it, the others staying together. (The drop itself, as the tab strip gets it:
+// a real drag needs the desktop's drag and drop.)
+const wait = ms => new Promise(r => setTimeout(r, ms));
+Services.prefs.setBoolPref("sidebar.verticalTabs", true);
+await wait(800);
+const out = {};
+const TYPE = "application/x-moz-tabbrowser-tab";
+const [a, b, lone] = ["about:robots", "about:mozilla", "about:license"].map(u => gBrowser.addTrustedTab(u));
+const other = gBrowser.addTrustedTab("about:logo");
+const sv = gBrowser.addTabSplitView([a, b]);
+gBrowser.selectedTab = lone;
+await wait(800);
+const drop = (tab, onto, yFraction) => {
+  const box = onto.getBoundingClientRect();
+  const x = box.left + box.width / 2, y = box.top + box.height * yFraction;
+  const target = document.elementFromPoint(x, y);
+  const dt = new DataTransfer();
+  dt.mozSetDataAt(TYPE, tab, 0);
+  for (const type of ["dragover", "drop"]) {
+    target.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y, dataTransfer: dt }));
+  }
+};
+// Onto the middle of the split view's row: a third pane.
+drop(lone, sv, 0.5);
+await wait(800);
+out.joined = lone.splitview === sv && sv.tabs.length === 3;
+// Out again: dropped on another tab, it leaves; the other two stay a split view.
+drop(lone, other, 0.5);
+await wait(800);
+out.left = !lone.splitview && a.splitview && a.splitview === b.splitview && a.splitview.tabs.length === 2;
+return { ok: Object.values(out).every(Boolean), ...out };

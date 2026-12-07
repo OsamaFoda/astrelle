@@ -18,6 +18,7 @@
 const { SessionStore } = ChromeUtils.importESModule("resource:///modules/sessionstore/SessionStore.sys.mjs");
 const { CustomizableUI } = ChromeUtils.importESModule("moz-src:///browser/components/customizableui/CustomizableUI.sys.mjs");
 import { tr } from "./l10n.mjs";
+import { SPRING } from "./tab-lens.mjs";
 import { commandById, shortcutsOf } from "./commands.mjs";
 
 const WIDGET = "aether-split-view";
@@ -123,20 +124,22 @@ export function init(win) {
     return tileMenu;
   };
   const drawTile = (tile, sv) => {
-    const layout = layoutOf(sv);
-    const map = tile.firstChild;
-    map.style.gridTemplateAreas = layout?.areas ?? "";
-    map.replaceChildren(...ordered(sv).map((tab, i) => {
-      const pane = doc.createElement("span");
-      pane.className = "aether-pinned-split-pane";
-      pane.style.gridArea = PANES[i];
+    const tabsNow = ordered(sv);
+    const icons = [...tile.querySelectorAll(".aether-pinned-split-pane")];
+    if (icons.length !== tabsNow.length) {
+      tile.replaceChildren(...tabsNow.map(() => {
+        const pane = doc.createElement("span");
+        pane.className = "aether-pinned-split-pane";
+        pane.append(doc.createElement("img"));
+        return pane;
+      }));
+    }
+    tabsNow.forEach((tab, i) => {
+      const pane = tile.children[i];
+      const src = tab.getAttribute("image") || "chrome://global/skin/icons/defaultFavicon.svg";
+      if (pane.firstChild.getAttribute("src") !== src) pane.firstChild.setAttribute("src", src);
       pane.toggleAttribute("selected", tab.selected);
-      const icon = doc.createElement("img");
-      icon.src = tab.getAttribute("image") || "chrome://global/skin/icons/defaultFavicon.svg";
-      icon.alt = "";
-      pane.append(icon);
-      return pane;
-    }));
+    });
     tile.toggleAttribute("selected", sv.tabs.some(t => t.selected));
     tile.title = sv.tabs.map(t => t.label).join("  |  ");
     tile.setAttribute("aria-label", tile.title);
@@ -153,8 +156,11 @@ export function init(win) {
     const want = [...doc.querySelectorAll("tab-split-view-wrapper[aether-pinned]")];
     for (const [sv, tile] of tiles) {
       if (!want.includes(sv)) {
-        tile.remove();
         tiles.delete(sv);
+        // Unpinned: it shrinks away (its split view is back in the list).
+        if (reducedMotion.matches) tile.remove();
+        else tile.animate([{ opacity: 1, scale: "1" }, { opacity: 0, scale: "0.6" }], { duration: 200, easing: "ease-in" })
+          .finished.finally(() => tile.remove());
       }
     }
     if (!pinnedBox) return;
@@ -163,8 +169,6 @@ export function init(win) {
       if (!tile) {
         tile = doc.createElement("button");
         tile.className = "aether-pinned-split";
-        tile.append(doc.createElement("span"));
-        tile.firstChild.className = "aether-pinned-split-map";
         tile.addEventListener("click", () => {
           const back = lastIn.get(sv);
           gBrowser.selectedTab = back?.splitview === sv ? back : ordered(sv)[0];
@@ -175,8 +179,15 @@ export function init(win) {
         });
         tiles.set(sv, tile);
       }
-      if (tile.parentNode !== pinnedBox) pinnedBox.append(tile);
+      const isNew = tile.parentNode !== pinnedBox;
+      if (isNew) pinnedBox.append(tile);
       drawTile(tile, sv);
+      // Pinned: it springs in, its icons a moment after one another.
+      if (isNew && !reducedMotion.matches && !restoring) {
+        tile.animate([{ opacity: 0, scale: "0.6" }, { opacity: 1, scale: "1" }], { duration: 420, easing: SPRING });
+        [...tile.children].forEach((pane, i) => pane.animate([{ opacity: 0, translate: "0 6px" }, { opacity: 1, translate: "0 0" }],
+          { duration: 300, delay: 80 + i * 50, easing: SPRING, fill: "backwards" }));
+      }
     }
     if (pinnedBox) pinnedBox.hidden = !want.length;
   };
@@ -193,6 +204,11 @@ export function init(win) {
     const target = [...gBrowser.tabs].find(t => !t.pinned && !isPinnedSplit(t) && !t.hidden);
     const element = target?.splitview ?? target;
     if (element && element !== sv) gBrowser.moveTabsBefore([sv], element);
+  };
+  // A pinned split view changed (a pane added, or fewer kept): still pinned, its new tabs too.
+  const keepPinned = sv => {
+    for (const tab of sv.tabs) SessionStore.setCustomTabValue(tab, PINNED, "1");
+    markPinned(sv);
   };
   const pinSplit = sv => {
     if (sv.tabs.every(isPinnedSplit)) return;
@@ -289,6 +305,17 @@ export function init(win) {
     tilesNow();
     const active = gBrowser.selectedTab?.splitview;
     const layout = active && layoutOf(active);
+    // Only the panes of the split view you're on show: one left showing from another (or from a
+    // split view since rebuilt) goes, and one of this split view's missing comes (with Firefox's
+    // own handling of a click in it).
+    const showing = new Set(active?.tabs ?? []);
+    for (const panel of tabpanels.querySelectorAll(":scope > .split-view-panel-active")) {
+      const tab = gBrowser.getTabForBrowser(panel.querySelector("browser"));
+      if (!showing.has(tab)) panel.classList.remove("split-view-panel-active");
+    }
+    if (active && active.tabs.some(tab => !doc.getElementById(tab.linkedPanel)?.classList.contains("split-view-panel-active"))) {
+      gBrowser.showSplitViewPanels(active.tabs);
+    }
     // Two side by side is Firefox's own, with its divider to drag.
     if (layout && layout.id !== "side") {
       tabpanels.setAttribute("aether-layout", layout.id);
@@ -337,7 +364,9 @@ export function init(win) {
   const addPane = sv => {
     if (sv.tabs.length >= 4) return;
     const fresh = gBrowser.addTrustedTab(win.BROWSER_NEW_TAB_URL);
+    const wasPinned = isPinnedSplit(sv.tabs[0]);
     sv.addTabs([fresh]);
+    if (wasPinned) keepPinned(sv);
     sv.removeAttribute("aether-layout"); // the usual layout for that many
     for (const tab of sv.tabs) SessionStore.deleteCustomTabValue(tab, KEY);
     arrange();
@@ -420,6 +449,7 @@ export function init(win) {
     const layout = LAYOUTS.find(l => l.id === id);
     const tab = gBrowser.selectedTab;
     if (!layout || !tab || tab.hidden || tab.pinned) return;
+    const wasPinned = isPinnedSplit(tab);
     let sv = tab.splitview;
     const have = sv ? sv.tabs.length : 1;
     const fresh = [];
@@ -435,6 +465,7 @@ export function init(win) {
       sv = gBrowser.addTabSplitView(keep, { insertBefore: keep[0], trigger: "keyboard_shortcut" });
     }
     if (!sv) return;
+    if (wasPinned) keepPinned(sv);
     setLayout(sv, id);
     if (fresh.length) typeIn(fresh[0]);
   };

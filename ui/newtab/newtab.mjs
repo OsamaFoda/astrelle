@@ -52,8 +52,18 @@ const siteOf = url => hostOf(url) || url;
 
 // Where any link would open for this click: a middle-click or Ctrl in a new tab, Shift in a new
 // window.
+// This page's own tab: where it opens what you pick (in a split view, the tab selected can be
+// another pane's), and selected when you click or type in it.
+const ownBrowser = () => window.docShell?.chromeEventHandler;
 function open(url, event) {
-  chromeWindow().openTrustedLinkIn(url, BrowserUtils.whereToOpenLink(event));
+  const where = BrowserUtils.whereToOpenLink(event);
+  chromeWindow().openTrustedLinkIn(url, where, where === "current" && ownBrowser() ? { targetBrowser: ownBrowser() } : {});
+}
+for (const type of ["pointerdown", "focusin"]) {
+  window.addEventListener(type, () => {
+    const gBrowser = chromeWindow().gBrowser, tab = ownBrowser() && gBrowser.getTabForBrowser(ownBrowser());
+    if (tab?.splitview && !tab.selected) gBrowser.selectedTab = tab;
+  }, true);
 }
 
 // ---- Search ----
