@@ -135,6 +135,7 @@ export function init(win) {
     });
   }
 
+  const lastIn = new Map(); // workspace id -> the tab you were last on there
   function switchTo(id) {
     if (id === active()) return;
     const from = active();
@@ -145,8 +146,11 @@ export function init(win) {
     SessionStore.setCustomWindowValue(win, KEY, id);
     const tabs = tabsIn(id);
     tabs.forEach(t => gBrowser.showTab(t));
-    // Land on the tab last used there, or a fresh new tab if the workspace is empty.
-    const last = tabs.sort((a, b) => b.lastAccessed - a.lastAccessed)[0];
+    // Land on the tab last used there (a pinned one too: they're in every workspace, so it's
+    // remembered which one you were on in each), or a fresh new tab if the workspace is empty.
+    const remembered = lastIn.get(id)?.deref();
+    const last = remembered?.isConnected && !remembered.closing && (remembered.pinned || tabs.includes(remembered))
+      ? remembered : tabs.sort((a, b) => b.lastAccessed - a.lastAccessed)[0];
     if (last) gBrowser.selectedTab = last;
     else win.BrowserCommands.openTab();
     win.aetherLensFrom = null;
@@ -399,6 +403,7 @@ export function init(win) {
   container.addEventListener("TabUngrouped", () => apply());
   // Selecting a tab from another workspace (e.g. "Switch to tab" in the address bar) goes there.
   container.addEventListener("TabSelect", event => {
+    win.setTimeout(() => event.target.selected && lastIn.set(active(), new WeakRef(event.target)));
     const ws = workspaceOf(event.target);
     if (!event.target.pinned && ws && ws !== active() && workspaces().some(w => w.id === ws)) {
       const from = active();
