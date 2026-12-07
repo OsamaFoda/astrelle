@@ -116,21 +116,36 @@ function pageSide() {
     const hideNow = () => el.style.setProperty("display", "none", "important");
     const { x, y, w, h } = box(el);
     if (w < 4 || h < 4) return hideNow();
-    if (reduced()) {
-      el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 250 }).finished.then(hideNow, hideNow);
+    // A backdrop (a tint over the whole page) fades; dust is for things. Reduced motion: a fade.
+    if (reduced() || w * h > win.innerWidth * win.innerHeight * 0.85) {
+      el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: reduced() ? 250 : 450, delay: wait }).finished.then(hideNow, hideNow);
       return;
     }
     const scale = Math.min(1, Math.sqrt(60000 / (w * h)));
     const cw = Math.max(1, Math.round(w * scale)), ch = Math.max(1, Math.round(h * scale));
-    const shot = doc.createElement("canvas");
-    shot.width = cw;
-    shot.height = ch;
-    const g = shot.getContext("2d");
-    g.scale(scale, scale);
-    g.drawWindow(win, x + win.scrollX, y + win.scrollY, w, h, "rgba(0,0,0,0)");
-    const picture = { pixels: new Uint8ClampedArray(Components.utils.waiveXrays(g.getImageData(0, 0, cw, ch).data)), cw, ch };
-    pictures.set(el, picture);
+    const capture = () => {
+      const shot = doc.createElement("canvas");
+      shot.width = cw;
+      shot.height = ch;
+      const g = shot.getContext("2d");
+      g.scale(scale, scale);
+      g.drawWindow(win, x + win.scrollX, y + win.scrollY, w, h, "rgba(0,0,0,0)");
+      return new Uint8ClampedArray(Components.utils.waiveXrays(g.getImageData(0, 0, cw, ch).data));
+    };
+    // Only what goes: the area before and after, and of it only the pixels that changed (not the
+    // page behind it, which stays). Nothing visible went (an invisible layer): no dust.
+    const pixels = capture();
     hideNow();
+    const after = capture();
+    let changed = 0;
+    for (let i = 0; i < pixels.length; i += 4) {
+      const same = Math.abs(pixels[i] - after[i]) + Math.abs(pixels[i + 1] - after[i + 1]) + Math.abs(pixels[i + 2] - after[i + 2]) < 18;
+      if (same) pixels[i + 3] = 0;
+      else changed++;
+    }
+    if (changed < (cw * ch) / 50) return;
+    const picture = { pixels, cw, ch };
+    pictures.set(el, picture);
     dust(doc, picture, { x, y, w, h }, false, wait);
   };
   // Back: shown (by `show`), kept invisible while its dust gathers where it now is, then there.
@@ -194,6 +209,7 @@ function pageSide() {
       if (!floating && !overlay) continue;
       const r = e.getBoundingClientRect();
       if (r.width < 2 || r.height < 2 || r.bottom < 0 || r.top > vh) continue;
+      if (style.pointerEvents === "none" && !dialog) continue;   // a decorative layer: nothing to click, nothing in the way
       if (typing && typing !== doc.body && within(e, typing)) continue;
       const area = (r.width * r.height) / (vw * vh);
       const text = () => (e.innerText || "");

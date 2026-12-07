@@ -20,6 +20,8 @@ const PAGES = {
     + 'setTimeout(() => document.body.insertAdjacentHTML("beforeend", `<div id="late" class="newsletter-popup" style="position:fixed;top:200px;left:200px;width:300px;height:200px;background:#93c">Subscribe!</div>`), 2500);</script>',
   "/app": '<!doctype html><meta charset=utf-8><title>app</title><body style="margin:0">'
     + '<div id="app" style="position:fixed;inset:0;background:#eee">The whole app, all of its text is here, a lot of it.</div>',
+  "/deco": '<!doctype html><meta charset=utf-8><title>deco</title><body style="margin:0"><p style="height:2000px">An ordinary page.'
+    + '<div id="glow" style="position:fixed;inset:0;pointer-events:none;background:radial-gradient(transparent,rgba(0,0,0,.02))"></div>',
 };
 const server = Cc["@mozilla.org/network/server-socket;1"].createInstance(Ci.nsIServerSocket);
 server.init(-1, true, -1);
@@ -64,6 +66,7 @@ out.before = await count(DISTRACTIONS);
 out.on = await cleanPage(window);
 await wait(150);
 out.dust = await count(['div[style*="2147483647"]']);
+await wait(500);
 out.after = await count(DISTRACTIONS);
 out.textStays = await count(["#text"]);
 out.menuStays = await count(["#head"]);
@@ -81,9 +84,14 @@ await open("/app");
 await cleanPage(window);
 await wait(300);
 out.appStays = await count(["#app"]);
+await open("/deco");
+await cleanPage(window);
+await wait(150);
+out.decoNoDust = (await count(['div[style*="2147483647"]'])) === 0;
+out.decoStays = await count(["#glow"]);
 server.close();
 return {
   ok: out.button && out.before === 4 && out.on === true && out.dust >= 1 && out.after === 0 && out.textStays === 1 && out.menuStays === 1 && out.lateGone && out.lit
-    && out.dustGone === 0 && out.off === false && out.backDust >= 1 && out.back === 4 && out.appStays === 1,
+    && out.dustGone === 0 && out.off === false && out.backDust >= 1 && out.back === 4 && out.appStays === 1 && out.decoNoDust && out.decoStays === 1,
   ...out,
 };
