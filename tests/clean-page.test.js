@@ -14,7 +14,10 @@ const PAGES = {
     + '<p id="text" style="height:2000px">The article.</p>'
     + '<div id="cookies" style="position:fixed;bottom:0;left:0;right:0;height:80px;background:#fc3">We use cookies</div>'
     + '<div id="backdrop" style="position:fixed;inset:0;background:rgba(0,0,0,.5)"></div>'
-    + '<div id="chat" style="position:fixed;right:10px;bottom:100px;width:60px;height:60px;background:#3c6">Chat</div>',
+    + '<div id="chat" style="position:fixed;right:10px;bottom:100px;width:60px;height:60px;background:#3c6">Chat</div>'
+    + '<div id="shadow-host"></div><script>const r = document.getElementById("shadow-host").attachShadow({ mode: "closed" });'
+    + 'r.innerHTML = `<div id="sp-consent" style="position:fixed;top:120px;left:20px;width:300px;height:90px;background:#c36">Accept all cookies?</div>`;'
+    + 'setTimeout(() => document.body.insertAdjacentHTML("beforeend", `<div id="late" class="newsletter-popup" style="position:fixed;top:200px;left:200px;width:300px;height:200px;background:#93c">Subscribe!</div>`), 2500);</script>',
   "/app": '<!doctype html><meta charset=utf-8><title>app</title><body style="margin:0">'
     + '<div id="app" style="position:fixed;inset:0;background:#eee">The whole app, all of its text is here, a lot of it.</div>',
 };
@@ -53,7 +56,7 @@ async function open(path) {
   await until(() => gBrowser.selectedBrowser.currentURI.spec === base + path && !gBrowser.selectedBrowser.webProgress.isLoadingDocument);
   await wait(500);
 }
-const DISTRACTIONS = ["#head", "#cookies", "#backdrop", "#chat"];
+const DISTRACTIONS = ["#cookies", "#backdrop", "#chat", "#sp-consent"];
 const out = {};
 await open("/");
 out.button = !document.getElementById("aether-clean-button").hidden;
@@ -63,8 +66,11 @@ await wait(150);
 out.dust = await count(['div[style*="2147483647"]']);
 out.after = await count(DISTRACTIONS);
 out.textStays = await count(["#text"]);
+out.menuStays = await count(["#head"]);
 out.lit = document.getElementById("aether-clean-button").hasAttribute("cleaned");
-await wait(2300);
+await wait(2600);
+out.lateGone = (await count(["#late"])) === 0;
+await wait(3000);
 out.dustGone = await count(['div[style*="2147483647"]']);
 out.off = await cleanPage(window);
 await wait(150);
@@ -77,7 +83,7 @@ await wait(300);
 out.appStays = await count(["#app"]);
 server.close();
 return {
-  ok: out.button && out.before === 4 && out.on === true && out.dust >= 1 && out.after === 0 && out.textStays === 1 && out.lit
+  ok: out.button && out.before === 4 && out.on === true && out.dust >= 1 && out.after === 0 && out.textStays === 1 && out.menuStays === 1 && out.lateGone && out.lit
     && out.dustGone === 0 && out.off === false && out.backDust >= 1 && out.back === 4 && out.appStays === 1,
   ...out,
 };

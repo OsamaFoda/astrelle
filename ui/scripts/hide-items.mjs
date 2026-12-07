@@ -75,18 +75,20 @@ function pageSide() {
     const x = Math.max(0, r.left), y = Math.max(0, r.top);
     return { x, y, w: Math.min(r.right, win.innerWidth) - x, h: Math.min(r.bottom, win.innerHeight) - y };
   };
-  const dust = (doc, { pixels, cw, ch }, { x, y, w, h }, back) => {
-    const win = doc.defaultView, LAYERS = 14;
+  const dust = (doc, { pixels, cw, ch }, { x, y, w, h }, back, wait = 0) => {
+    const win = doc.defaultView, LAYERS = 20;
     const layers = Array.from({ length: LAYERS }, () => new Uint8ClampedArray(cw * ch * 4));
     for (let py = 0; py < ch; py++) {
       for (let px = 0; px < cw; px++) {
         const i = (py * cw + px) * 4;
         if (!pixels[i + 3]) continue;
-        const n = Math.min(LAYERS - 1, Math.floor(LAYERS * (0.65 * px / cw + 0.35 * Math.random())));
+        // The left side's pixels in the first layers: it sweeps away from the left.
+        const n = Math.min(LAYERS - 1, Math.floor(LAYERS * (0.75 * px / cw + 0.25 * Math.random())));
         layers[n].set(pixels.subarray(i, i + 4), i);
       }
     }
     const holder = doc.createElement("div");
+    holder.setAttribute("data-astrelle-dust", "");
     holder.style.cssText = `position:fixed;left:${x}px;top:${y}px;width:${w}px;height:${h}px;pointer-events:none;z-index:2147483647;contain:layout`;
     const moves = layers.map((layer, n) => {
       const c = doc.createElement("canvas");
@@ -95,18 +97,21 @@ function pageSide() {
       c.getContext("2d").putImageData(new win.ImageData(Components.utils.cloneInto(layer, win), cw, ch), 0, 0);
       c.style.cssText = "position:absolute;inset:0;width:100%;height:100%";
       holder.append(c);
-      const dx = 40 + Math.random() * 90, dy = -30 - Math.random() * 70, turn = (Math.random() - 0.5) * 0.5;
-      const away = { transform: `translate(${dx}px, ${dy}px) rotate(${turn}rad)`, opacity: 0 }, here = { transform: "none", opacity: 1 };
-      return c.animate(back ? [away, here] : [here, away], back
-        ? { duration: 650 + Math.random() * 250, delay: (LAYERS - 1 - n) * 30, easing: "cubic-bezier(0.2, 0.7, 0.3, 1)", fill: "both" }
-        : { duration: 900 + Math.random() * 400, delay: n * 45, easing: "cubic-bezier(0.3, 0.1, 0.6, 1)", fill: "forwards" });
+      // Off and up, in a curve, a little larger as it scatters.
+      const dx = 50 + Math.random() * 110, dy = -40 - Math.random() * 80, turn = (Math.random() - 0.5) * 0.6;
+      const here = { transform: "none", opacity: 1, offset: 0 };
+      const midway = { transform: `translate(${dx * 0.3}px, ${dy * 0.15}px) rotate(${turn * 0.3}rad)`, opacity: 0.85, offset: 0.35 };
+      const away = { transform: `translate(${dx}px, ${dy}px) rotate(${turn}rad) scale(1.08)`, opacity: 0, offset: 1 };
+      return c.animate(back ? [{ ...away, offset: 0 }, { ...midway, offset: 0.65 }, { ...here, offset: 1 }] : [here, midway, away], back
+        ? { duration: 750 + Math.random() * 300, delay: wait + (LAYERS - 1 - n) * 25, easing: "cubic-bezier(0.25, 0.8, 0.35, 1)", fill: "both" }
+        : { duration: 1100 + Math.random() * 500, delay: wait + n * 35, easing: "cubic-bezier(0.55, 0, 0.8, 0.6)", fill: "both" });
     });
     doc.documentElement.append(holder);
     const done = Promise.all(moves.map(m => m.finished)).catch(() => {});
     done.then(() => holder.remove());
     return done;
   };
-  const snap = el => {
+  const snap = (el, wait = 0) => {
     const doc = el.ownerDocument, win = doc.defaultView;
     const hideNow = () => el.style.setProperty("display", "none", "important");
     const { x, y, w, h } = box(el);
@@ -115,7 +120,7 @@ function pageSide() {
       el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 250 }).finished.then(hideNow, hideNow);
       return;
     }
-    const scale = Math.min(1, Math.sqrt(40000 / (w * h)));
+    const scale = Math.min(1, Math.sqrt(60000 / (w * h)));
     const cw = Math.max(1, Math.round(w * scale)), ch = Math.max(1, Math.round(h * scale));
     const shot = doc.createElement("canvas");
     shot.width = cw;
@@ -126,10 +131,10 @@ function pageSide() {
     const picture = { pixels: new Uint8ClampedArray(Components.utils.waiveXrays(g.getImageData(0, 0, cw, ch).data)), cw, ch };
     pictures.set(el, picture);
     hideNow();
-    dust(doc, picture, { x, y, w, h }, false);
+    dust(doc, picture, { x, y, w, h }, false, wait);
   };
   // Back: shown (by `show`), kept invisible while its dust gathers where it now is, then there.
-  const unsnap = (el, show) => {
+  const unsnap = (el, show, wait = 0) => {
     show();
     const picture = pictures.get(el);
     const place = box(el);
@@ -137,48 +142,106 @@ function pageSide() {
       el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 250 });
       return;
     }
-    el.animate([{ opacity: 0 }, { opacity: 0 }], { duration: 900, fill: "forwards" }).id = "astrelle-unsnap";
-    dust(el.ownerDocument, picture, place, true).then(() => {
+    el.animate([{ opacity: 0 }, { opacity: 0 }], { duration: 1500, fill: "forwards" }).id = "astrelle-unsnap";
+    dust(el.ownerDocument, picture, place, true, wait).then(() => {
       for (const a of el.getAnimations()) if (a.id === "astrelle-unsnap") a.cancel();
     });
   };
 
-  // Clear distractions: everything floating over the page or stuck to it (banners, pop-ups and
-  // their backdrops, sticky headers and footers, chat bubbles), and scrolling a pop-up had locked
-  // unlocked. Not the page itself when it's laid out fixed, as a web app's whole window is.
-  let cleared = [], unlocked = [];
+  // Clear distractions. Removed: cookie and consent banners; pop-ups and their backdrops
+  // (dialogs, newsletter and sign-up boxes, "get the app" and notification prompts, overlays);
+  // chat bubbles and widgets; floating mini video players; banner bars stuck to the top or bottom
+  // edge; and while the page stays cleared, any of these that turn up later. Kept: the site's
+  // own slim menu bar, sticky headers and sidebars within the page, what you're typing in, and a
+  // web app laid out fixed (its whole window). Looked for inside page components too (shadow DOM,
+  // closed ones included), where consent banners often are.
+  const CONSENT = /cookie|consent|gdpr|ccpa|onetrust|optanon|cookiebot|didomi|usercentrics|quantcast|truste|cookielaw|\\bcmp\\b|sp_message|fc-consent|iubenda|termly|osano/i;
+  const CONSENT_TEXT = /cookie|consent|كوكيز|ملفات تعريف الارتباط|اتفاقية|Datenschutz|cookies/i;
+  const CHAT = /intercom|drift|zendesk|zopim|crisp|tawk|tidio|freshchat|freshdesk|livechat|olark|hubspot-messages|chat-widget|chatwidget|messenger|helpscout|beacon/i;
+  const PROMPT = /newsletter|subscribe|sign-?up|signup|register|get-?the-?app|open-?in-?app|download-?app|smart-?banner|app-?banner|notification|push-?prompt|paywall|modal|popup|pop-up|overlay|backdrop|interstitial|promo|lightbox/i;
+  let cleared = [], unlocked = [], watching = null;
+  const nameOf = e => `${e.id} ${typeof e.className === "string" ? e.className : ""} ${e.getAttribute("aria-label") ?? ""} ${e.getAttribute("role") ?? ""} ${e.localName}`;
+  const within = (outer, e) => {
+    for (let n = e; n; n = n.parentNode ?? n.host) if (n === outer) return true;
+    return false;
+  };
+  const everything = root => {
+    const all = [];
+    for (const e of root.querySelectorAll("*")) {
+      all.push(e);
+      const shadow = e.openOrClosedShadowRoot;
+      if (shadow) all.push(...everything(shadow));
+    }
+    return all;
+  };
   const distractions = () => {
     const doc = content.document, win = content;
+    if (!doc.body) return [];
+    const vw = win.innerWidth, vh = win.innerHeight;
+    const typing = doc.activeElement;
     const found = [];
     let pageText = null;
-    for (const e of doc.body?.querySelectorAll("*") ?? []) {
-      if (found.some(f => f.contains(e))) continue;
+    for (const e of everything(doc.body)) {
+      if (e.hasAttribute("data-astrelle-dust") || e.parentElement?.hasAttribute("data-astrelle-dust")) continue;
+      if (found.some(f => within(f, e)) || cleared.some(([c]) => within(c, e))) continue;
       const style = win.getComputedStyle(e);
-      if ((style.position !== "fixed" && style.position !== "sticky") || style.display === "none" || style.visibility === "hidden") continue;
+      const position = style.position;
+      if (style.display === "none" || style.visibility === "hidden") continue;
+      const name = nameOf(e);
+      const dialog = e.localName === "dialog" || /\b(alertdialog|dialog)\b/.test(e.getAttribute("role") ?? "") || e.getAttribute("aria-modal") === "true";
+      const floating = position === "fixed" || position === "sticky";
+      const overlay = position === "absolute" && (Number(style.zIndex) || 0) >= 100 && (dialog || PROMPT.test(name) || CONSENT.test(name));
+      if (!floating && !overlay) continue;
       const r = e.getBoundingClientRect();
-      if (r.width < 2 || r.height < 2) continue;
-      if (r.width * r.height > win.innerWidth * win.innerHeight * 0.85) {
+      if (r.width < 2 || r.height < 2 || r.bottom < 0 || r.top > vh) continue;
+      if (typing && typing !== doc.body && within(e, typing)) continue;
+      const area = (r.width * r.height) / (vw * vh);
+      const text = () => (e.innerText || "");
+      if (area > 0.85) {
         pageText ??= (doc.body.innerText || "").length || 1;
-        if ((e.innerText || "").length > pageText * 0.5) continue;
+        if (text().length > pageText * 0.5) continue;                  // the page itself, laid out fixed
+        found.push(e);                                                 // a backdrop, or a pop-up covering it all
+        continue;
       }
-      found.push(e);
+      const atTop = r.top <= 8, atBottom = r.bottom >= vh - 8;
+      const menu = /\b(header|nav)\b/.test(e.localName) || /\b(banner|navigation)\b/.test(e.getAttribute("role") ?? "") || !!e.querySelector?.("nav");
+      if (menu && atTop && r.height < vh * 0.2 && !CONSENT.test(name) && !PROMPT.test(name)) continue;   // the site's menu
+      const corner = r.width < vw * 0.45 && r.height < vh * 0.6 && r.bottom > vh * 0.55;
+      const video = !!e.querySelector?.("video") && area < 0.4;
+      if (CONSENT.test(name) || CHAT.test(name) || PROMPT.test(name) || dialog || video
+          || ((atTop || atBottom) && r.width > vw * 0.5 && r.height < vh * 0.35 && CONSENT_TEXT.test(text().slice(0, 600)))
+          || (atBottom && r.width > vw * 0.5 && r.height < vh * 0.35 && !menu)
+          || (corner && position === "fixed" && (e.querySelector?.("iframe") || r.width < 140))) found.push(e);
     }
     return found;
   };
+  const clear = list => {
+    list.sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top);
+    list.forEach((el, i) => {
+      cleared.push([el, el.style.getPropertyValue("display"), el.style.getPropertyPriority("display")]);
+      snap(el, Math.min(i, 6) * 90);
+    });
+  };
   const clean = () => {
     const doc = content.document;
-    for (const el of distractions()) {
-      cleared.push([el, el.style.getPropertyValue("display"), el.style.getPropertyPriority("display")]);
-      snap(el);
-    }
+    clear(distractions());
     for (const el of [doc.documentElement, doc.body]) {
       if (!el || content.getComputedStyle(el).overflowY !== "hidden") continue;
       unlocked.push([el, el.style.getPropertyValue("overflow"), el.style.getPropertyPriority("overflow")]);
       el.style.setProperty("overflow", "auto", "important");
     }
+    // While it stays cleared, what turns up later goes too (a pop-up after a few seconds).
+    let pending = 0;
+    watching = new content.MutationObserver(() => {
+      content.clearTimeout(pending);
+      pending = content.setTimeout(() => watching && clear(distractions()), 400);
+    });
+    watching.observe(doc.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ["class", "style"] });
   };
   const restore = () => {
-    for (const [el, value, priority] of cleared) unsnap(el, () => (value ? el.style.setProperty("display", value, priority) : el.style.removeProperty("display")));
+    watching?.disconnect();
+    watching = null;
+    cleared.forEach(([el, value, priority], i) => unsnap(el, () => (value ? el.style.setProperty("display", value, priority) : el.style.removeProperty("display")), Math.min(i, 6) * 70));
     for (const [el, value, priority] of unlocked) value ? el.style.setProperty("overflow", value, priority) : el.style.removeProperty("overflow");
     cleared = [];
     unlocked = [];
@@ -200,6 +263,8 @@ function pageSide() {
     hidden = [];
     cleared = [];
     unlocked = [];
+    watching?.disconnect();
+    watching = null;
     sheet(sendSyncMessage("Astrelle:HideItems:rules", { host: content.location.hostname })[0] ?? []);
   });
   addMessageListener("Astrelle:HideItems:hide", () => {
@@ -220,7 +285,8 @@ function pageSide() {
   });
   // (For the tests: how many of these are showing.)
   addMessageListener("Astrelle:HideItems:count", ({ data }) => {
-    sendAsyncMessage("Astrelle:HideItems:counted", { n: data.selectors.filter(s => [...content.document.querySelectorAll(s)].some(e => e.getClientRects().length)).length });
+    const all = everything(content.document);
+    sendAsyncMessage("Astrelle:HideItems:counted", { n: data.selectors.filter(s => all.some(e => e.matches(s) && e.getClientRects().length)).length });
   });
 }
 
