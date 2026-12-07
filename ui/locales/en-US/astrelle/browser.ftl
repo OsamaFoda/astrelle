@@ -20,6 +20,7 @@ astrelle-split-layout-main-side = One large, two beside it
 astrelle-split-layout-main-top = One large, two below it
 astrelle-split-layout-grid = Four in a grid
 astrelle-split-separate = Separate tabs
+astrelle-split-close = Close tabs
 astrelle-split-pane-move = Drag onto another pane to swap them
 astrelle-split-pane-add = Add a pane
 astrelle-split-pane-close = Close this pane

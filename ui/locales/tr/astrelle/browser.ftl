@@ -20,6 +20,7 @@ astrelle-split-layout-main-side = Bir büyük, yanında iki
 astrelle-split-layout-main-top = Bir büyük, altında iki
 astrelle-split-layout-grid = Dördü ızgarada
 astrelle-split-separate = Sekmeleri ayır
+astrelle-split-close = Sekmeleri kapat
 astrelle-split-pane-move = Yer değiştirmek için başka bir bölmenin üzerine sürükleyin
 astrelle-split-pane-add = Bölme ekle
 astrelle-split-pane-close = Bu bölmeyi kapat

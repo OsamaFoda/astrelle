@@ -21,6 +21,7 @@ astrelle-split-layout-main-side = واحدة كبيرة وبجانبها اثن�
 astrelle-split-layout-main-top = واحدة كبيرة وتحتها اثنتان
 astrelle-split-layout-grid = أربع في شبكة
 astrelle-split-separate = فصل علامات التبويب
+astrelle-split-close = إغلاق علامات التبويب
 astrelle-split-pane-move = اسحبها إلى جزء آخر لتبديلهما
 astrelle-split-pane-add = إضافة جزء
 astrelle-split-pane-close = إغلاق هذا الجزء

@@ -95,6 +95,99 @@ export function init(win) {
     sv.toggleAttribute("aether-pinned", pinned);
     for (const tab of sv.tabs) tab.toggleAttribute("aether-pinned", pinned);
   };
+
+  // Its tile, right after the pinned tabs: the split view's tabs as a small map of its
+  // panes, each with its icon; lit while you're on it. A click goes to it (the pane you were last
+  // on); its menu unpins it, separates its tabs or closes them. The split view itself leaves the
+  // tab list (styles/aether.css).
+  const lastIn = new WeakMap(); // split view -> the tab you were last on in it
+  const tiles = new Map(); // split view -> its tile
+  let tileMenu = null;
+  const menuFor = sv => {
+    if (!tileMenu) {
+      tileMenu = doc.createXULElement("menupopup");
+      tileMenu.id = "aether-pinned-split-menu";
+      const item = (l10n, text, action) => {
+        const mi = doc.createXULElement("menuitem");
+        if (l10n) doc.l10n.setAttributes(mi, l10n);
+        else mi.setAttribute("label", text);
+        mi.addEventListener("command", () => tileMenu.aetherSplit?.isConnected && action(tileMenu.aetherSplit));
+        tileMenu.append(mi);
+      };
+      item("unpin-tab", null, unpinSplit);
+      item(null, tr("astrelle-split-separate"), sv => sv.unsplitTabs("menu_separate"));
+      item(null, tr("astrelle-split-close"), sv => gBrowser.removeTabs(sv.tabs));
+      doc.getElementById("mainPopupSet").append(tileMenu);
+    }
+    tileMenu.aetherSplit = sv;
+    return tileMenu;
+  };
+  const drawTile = (tile, sv) => {
+    const layout = layoutOf(sv);
+    const map = tile.firstChild;
+    map.style.gridTemplateAreas = layout?.areas ?? "";
+    map.replaceChildren(...ordered(sv).map((tab, i) => {
+      const pane = doc.createElement("span");
+      pane.className = "aether-pinned-split-pane";
+      pane.style.gridArea = PANES[i];
+      pane.toggleAttribute("selected", tab.selected);
+      const icon = doc.createElement("img");
+      icon.src = tab.getAttribute("image") || "chrome://global/skin/icons/defaultFavicon.svg";
+      icon.alt = "";
+      pane.append(icon);
+      return pane;
+    }));
+    tile.toggleAttribute("selected", sv.tabs.some(t => t.selected));
+    tile.title = sv.tabs.map(t => t.label).join("  |  ");
+    tile.setAttribute("aria-label", tile.title);
+  };
+  const tilesNow = () => {
+    // A row of their own, right after the pinned tabs (in it, Firefox would count them as tabs).
+    const pinned = doc.getElementById("pinned-tabs-container");
+    let pinnedBox = doc.getElementById("aether-pinned-splits");
+    if (!pinnedBox && pinned) {
+      pinnedBox = doc.createElement("div");
+      pinnedBox.id = "aether-pinned-splits";
+    }
+    if (pinnedBox && pinned && pinnedBox.previousElementSibling !== pinned) pinned.after(pinnedBox);
+    const want = [...doc.querySelectorAll("tab-split-view-wrapper[aether-pinned]")];
+    for (const [sv, tile] of tiles) {
+      if (!want.includes(sv)) {
+        tile.remove();
+        tiles.delete(sv);
+      }
+    }
+    if (!pinnedBox) return;
+    for (const sv of want) {
+      let tile = tiles.get(sv);
+      if (!tile) {
+        tile = doc.createElement("button");
+        tile.className = "aether-pinned-split";
+        tile.append(doc.createElement("span"));
+        tile.firstChild.className = "aether-pinned-split-map";
+        tile.addEventListener("click", () => {
+          const back = lastIn.get(sv);
+          gBrowser.selectedTab = back?.splitview === sv ? back : ordered(sv)[0];
+        });
+        tile.addEventListener("contextmenu", event => {
+          event.preventDefault();
+          menuFor(sv).openPopupAtScreen(event.screenX, event.screenY, true, event);
+        });
+        tiles.set(sv, tile);
+      }
+      if (tile.parentNode !== pinnedBox) pinnedBox.append(tile);
+      drawTile(tile, sv);
+    }
+    if (pinnedBox) pinnedBox.hidden = !want.length;
+  };
+  win.addEventListener("TabSelect", event => {
+    if (event.target.splitview) lastIn.set(event.target.splitview, event.target);
+  }, true);
+  gBrowser.tabContainer.addEventListener("TabAttrModified", event => {
+    const sv = event.target.splitview;
+    if (sv && tiles.has(sv)) drawTile(tiles.get(sv), sv);
+  });
+  gBrowser.tabContainer.addEventListener("TabPinned", () => win.setTimeout(tilesNow, 0));
   // First in the list of tabs that aren't pinned, after any other pinned split views.
   const toTop = sv => {
     const target = [...gBrowser.tabs].find(t => !t.pinned && !isPinnedSplit(t) && !t.hidden);
@@ -107,6 +200,7 @@ export function init(win) {
     markPinned(sv);
     toTop(sv);
     win.aetherWorkspaces?.apply();
+    arrange();
   };
   const unpinSplit = sv => {
     for (const tab of sv.tabs) {
@@ -115,6 +209,7 @@ export function init(win) {
     }
     markPinned(sv);
     win.aetherWorkspaces?.apply();
+    arrange();
   };
   const firefoxPin = gBrowser.pinTab;
   gBrowser.pinTab = function (tab, ...rest) {
@@ -191,6 +286,7 @@ export function init(win) {
       });
     }
     bars();
+    tilesNow();
     const active = gBrowser.selectedTab?.splitview;
     const layout = active && layoutOf(active);
     // Two side by side is Firefox's own, with its divider to drag.

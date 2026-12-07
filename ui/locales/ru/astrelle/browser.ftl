@@ -20,6 +20,7 @@ astrelle-split-layout-main-side = Одна большая, две рядом
 astrelle-split-layout-main-top = Одна большая, две снизу
 astrelle-split-layout-grid = Четыре сеткой
 astrelle-split-separate = Разделить вкладки
+astrelle-split-close = Закрыть вкладки
 astrelle-split-pane-move = Перетащите на другую панель, чтобы поменять их местами
 astrelle-split-pane-add = Добавить панель
 astrelle-split-pane-close = Закрыть эту панель

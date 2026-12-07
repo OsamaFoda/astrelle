@@ -20,6 +20,7 @@ astrelle-split-layout-main-side = Una grande, due accanto
 astrelle-split-layout-main-top = Una grande, due sotto
 astrelle-split-layout-grid = Quattro in griglia
 astrelle-split-separate = Separa le schede
+astrelle-split-close = Chiudi schede
 astrelle-split-pane-move = Trascina su un altro riquadro per scambiarli
 astrelle-split-pane-add = Aggiungi un riquadro
 astrelle-split-pane-close = Chiudi questo riquadro

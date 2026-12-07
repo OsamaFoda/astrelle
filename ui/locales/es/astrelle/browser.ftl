@@ -20,6 +20,7 @@ astrelle-split-layout-main-side = Una grande, dos al lado
 astrelle-split-layout-main-top = Una grande, dos debajo
 astrelle-split-layout-grid = Cuatro en cuadrícula
 astrelle-split-separate = Separar pestañas
+astrelle-split-close = Cerrar pestañas
 astrelle-split-pane-move = Arrastra sobre otro panel para intercambiarlos
 astrelle-split-pane-add = Añadir un panel
 astrelle-split-pane-close = Cerrar este panel

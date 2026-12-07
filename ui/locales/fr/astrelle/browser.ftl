@@ -20,6 +20,7 @@ astrelle-split-layout-main-side = Un grand, deux à côté
 astrelle-split-layout-main-top = Un grand, deux en dessous
 astrelle-split-layout-grid = Quatre en grille
 astrelle-split-separate = Séparer les onglets
+astrelle-split-close = Fermer les onglets
 astrelle-split-pane-move = Faire glisser sur un autre volet pour les échanger
 astrelle-split-pane-add = Ajouter un volet
 astrelle-split-pane-close = Fermer ce volet
