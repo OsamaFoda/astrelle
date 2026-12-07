@@ -196,6 +196,7 @@ export function init(win) {
       frame = doc.createXULElement("browser");
       frame.setAttribute("disableglobalhistory", "true");
       holder.replaceChildren(frame);
+      told();
       frame.loadURI(Services.io.newURI(PLAYER), { triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal() });
       holder.hidden = false;
       place();
@@ -243,11 +244,16 @@ export function init(win) {
         from = null;
         holder.hidden = true;
         room(0);
+        told();
         for (const a of holder.getAnimations()) a.cancel();
       }
       going.remove(); // its page unloads: Firefox puts the video back in its page
     },
   };
+  // The browser whose video it's playing, if any; the media cards leave it to the dock
+  // (scripts/media-controls.mjs), told as it comes and goes.
+  Object.defineProperty(dock, "browser", { get: () => (frame ? from : null) });
+  const told = () => win.dispatchEvent(new win.CustomEvent("AetherVideoDock"));
   win.aetherVideoDock = dock;
   // Back to its tab (unless popped out by hand), or its tab closed: back in its page (the dock
   // goes, and with it the player).

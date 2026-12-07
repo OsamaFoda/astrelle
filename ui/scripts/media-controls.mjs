@@ -71,11 +71,15 @@ export function init(win) {
     if (tab.soundPlaying) playedNow(tab);
   }
 
-  // Which tabs: ones with media that aren't the tab you're on, the last heard first.
+  // Which tabs: ones with media that aren't the tab you're on, nor the one whose video is playing
+  // in the video dock (scripts/video-dock.mjs: it has its controls), the last heard first.
   function choose() {
     if (!Services.prefs.getBoolPref(VERTICAL_TABS, false)) return [];
-    return recent.filter(tab => tab.isConnected && !tab.selected && !dismissed.has(tab) && controllerOf(tab)?.isActive).slice(0, MOST);
+    const docked = win.aetherVideoDock?.browser;
+    return recent.filter(tab => tab.isConnected && !tab.selected && !dismissed.has(tab) && tab.linkedBrowser !== docked
+      && controllerOf(tab)?.isActive).slice(0, MOST);
   }
+  win.addEventListener("AetherVideoDock", () => update());
 
   const cards = new Map(); // tab -> its card
 

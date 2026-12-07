@@ -46,6 +46,9 @@ await wait(3000);
 const dock = document.getElementById("aether-video-dock");
 gBrowser.selectedTab = gBrowser.addTrustedTab("about:robots");
 out.docked = await until(() => !dock.hidden && dock.querySelector("browser")?.contentDocument?.getElementById("browser"), 8000);
+// Its media card leaves it to the dock (scripts/media-controls.mjs asks which browser it's playing).
+out.knowsWhose = window.aetherVideoDock.browser === videoTab.linkedBrowser
+  && ![...document.querySelectorAll("sidebar-main > .aether-media")].some(card => !card.hidden && card.getAttribute("aria-label")?.includes("video"));
 const playerDoc = dock.querySelector("browser").contentDocument;
 out.trackButtons = !!playerDoc.getElementById("aether-previous") && !!playerDoc.getElementById("aether-next");
 // The tabs make room for it: they end above it, not under it.
@@ -99,4 +102,4 @@ server.close();
 Services.prefs.clearUserPref("media.autoplay.default");
 Services.prefs.clearUserPref("media.videocontrols.picture-in-picture.video-toggle.min-video-secs");
 Services.prefs.clearUserPref("media.videocontrols.picture-in-picture.video-toggle.always-show");
-return { ok: out.docked && out.trackButtons && out.roomKept && out.inSidebar && out.noWindow && out.backInPage && out.byHand && out.windowKept && out.reshaped && out.byHandStays && out.byHandCloses && out.noWindowEver && out.compactCorner, ...out, box: [box.left, box.width, box.height], sidebar: [sidebar.left, sidebar.width] };
+return { ok: out.docked && out.knowsWhose && out.trackButtons && out.roomKept && out.inSidebar && out.noWindow && out.backInPage && out.byHand && out.windowKept && out.reshaped && out.byHandStays && out.byHandCloses && out.noWindowEver && out.compactCorner, ...out, box: [box.left, box.width, box.height], sidebar: [sidebar.left, sidebar.width] };
