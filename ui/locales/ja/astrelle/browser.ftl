@@ -20,6 +20,9 @@ astrelle-split-layout-main-side = 大 1 つ、横に 2 つ
 astrelle-split-layout-main-top = 大 1 つ、下に 2 つ
 astrelle-split-layout-grid = 4 つをグリッドに
 astrelle-split-separate = タブを分ける
+astrelle-split-pane-move = 別のペインにドラッグして入れ替え
+astrelle-split-pane-add = ペインを追加
+astrelle-split-pane-close = このペインを閉じる
 astrelle-peek-open-in-tab = タブで開く
 astrelle-peek-close = 閉じる (Esc)
 

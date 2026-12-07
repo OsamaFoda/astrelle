@@ -20,6 +20,9 @@ astrelle-split-layout-main-side = Uma grande, duas ao lado
 astrelle-split-layout-main-top = Uma grande, duas abaixo
 astrelle-split-layout-grid = Quatro em grade
 astrelle-split-separate = Separar abas
+astrelle-split-pane-move = Arraste para outro painel para trocá-los
+astrelle-split-pane-add = Adicionar um painel
+astrelle-split-pane-close = Fechar este painel
 astrelle-peek-open-in-tab = Abrir em uma aba
 astrelle-peek-close = Fechar (Esc)
 

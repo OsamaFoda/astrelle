@@ -20,6 +20,9 @@ astrelle-split-layout-main-side = 一大，旁边两个
 astrelle-split-layout-main-top = 一大，下面两个
 astrelle-split-layout-grid = 四宫格
 astrelle-split-separate = 分开标签页
+astrelle-split-pane-move = 拖到另一个窗格上以交换
+astrelle-split-pane-add = 添加窗格
+astrelle-split-pane-close = 关闭此窗格
 astrelle-peek-open-in-tab = 在标签页中打开
 astrelle-peek-close = 关闭（Esc）
 

@@ -172,7 +172,9 @@ export function init(win) {
   // Each split view's tabs, and the panes of the one showing, take their place in its layout.
   const arrange = () => {
     for (const el of doc.querySelectorAll("[aether-pane]")) {
-      if (!el.closest?.("tab-split-view-wrapper") && !el.classList.contains("split-view-panel")) el.removeAttribute("aether-pane");
+      if (el.closest?.("tab-split-view-wrapper") || el.classList.contains("split-view-panel")) continue;
+      el.removeAttribute("aether-pane");
+      if (gBrowser.isTab(el)) SessionStore.deleteCustomTabValue(el, SLOT);
     }
     for (const sv of doc.querySelectorAll("tab-split-view-wrapper")) {
       if (!sv.hasAttribute("aether-layout")) {
@@ -183,11 +185,12 @@ export function init(win) {
       sv.setAttribute("aether-shape", layout?.id ?? "side");
       sv.style.setProperty("--aether-split-areas", layout?.areas ?? "");
       sv.style.setProperty("--aether-split-count", sv.tabs.length);
-      sv.tabs.forEach((tab, i) => {
+      ordered(sv).forEach((tab, i) => {
         tab.setAttribute("aether-pane", PANES[i]);
         doc.getElementById(tab.linkedPanel)?.setAttribute("aether-pane", PANES[i]);
       });
     }
+    bars();
     const active = gBrowser.selectedTab?.splitview;
     const layout = active && layoutOf(active);
     // Two side by side is Firefox's own, with its divider to drag.
@@ -199,6 +202,116 @@ export function init(win) {
       tabpanels.style.removeProperty("--aether-split-areas");
     }
   };
+  // The panes' order: as the tabs are, unless panes were swapped (a pane's place kept with its tab,
+  // as Firefox's own order only reverses two).
+  const SLOT = "aether-split-slot";
+  const ordered = sv => {
+    const tabs = sv.tabs;
+    if (tabs.length < 3) return tabs;
+    const place = (tab, i) => {
+      const slot = parseInt(SessionStore.getCustomTabValue(tab, SLOT));
+      return Number.isFinite(slot) ? slot : 100 + i;
+    };
+    return tabs.map((tab, i) => [tab, place(tab, i)]).sort((x, y) => x[1] - y[1]).map(([tab]) => tab);
+  };
+  // Two panes trade places: their pages glide to each other's place.
+  const swap = (from, to) => {
+    const sv = from.splitview;
+    if (!sv || to.splitview !== sv || from === to) return;
+    const panelOf = tab => doc.getElementById(tab.linkedPanel);
+    const before = new Map(sv.tabs.map(tab => [tab, panelOf(tab)?.getBoundingClientRect()]));
+    if (sv.tabs.length === 2) {
+      sv.reverseTabs();
+    } else {
+      const order = ordered(sv);
+      const i = order.indexOf(from), j = order.indexOf(to);
+      [order[i], order[j]] = [order[j], order[i]];
+      order.forEach((tab, k) => SessionStore.setCustomTabValue(tab, SLOT, String(k)));
+    }
+    arrange();
+    if (reducedMotion.matches) return;
+    for (const [tab, was] of before) {
+      const panel = panelOf(tab), now = panel?.getBoundingClientRect();
+      if (!was || !now || (Math.abs(was.left - now.left) < 1 && Math.abs(was.top - now.top) < 1)) continue;
+      panel.animate([{ translate: `${was.left - now.left}px ${was.top - now.top}px`, opacity: 0.6 }, { translate: "0 0", opacity: 1 }],
+        { duration: 380, easing: "cubic-bezier(0.2, 0.8, 0.3, 1)" });
+    }
+  };
+  // One more pane (a New Tab page, ready to type in), up to four.
+  const addPane = sv => {
+    if (sv.tabs.length >= 4) return;
+    const fresh = gBrowser.addTrustedTab(win.BROWSER_NEW_TAB_URL);
+    sv.addTabs([fresh]);
+    sv.removeAttribute("aether-layout"); // the usual layout for that many
+    for (const tab of sv.tabs) SessionStore.deleteCustomTabValue(tab, KEY);
+    arrange();
+    typeIn(fresh);
+  };
+
+  // Each pane's bar, at its top edge: drag its grip onto another pane to swap them, + for one more
+  // pane, ✕ to close this one. A sliver until the mouse comes to it.
+  const reducedMotion = win.matchMedia("(prefers-reduced-motion: reduce)");
+  const bars = () => {
+    const active = gBrowser.selectedTab?.splitview;
+    for (const bar of doc.querySelectorAll(".aether-pane-bar")) {
+      if (!active || !active.tabs.includes(bar.aetherTab)) bar.remove();
+    }
+    if (!active) return;
+    for (const tab of active.tabs) {
+      const stack = doc.getElementById(tab.linkedPanel)?.querySelector(".browserStack");
+      if (!stack) continue;
+      let bar = stack.querySelector(":scope > .aether-pane-bar");
+      if (!bar) {
+        bar = makeBar(tab);
+        stack.append(bar);
+      }
+      bar.querySelector(".aether-pane-add").hidden = active.tabs.length >= 4;
+    }
+  };
+  const makeBar = tab => {
+    const bar = doc.createElement("div");
+    bar.className = "aether-pane-bar";
+    bar.aetherTab = tab;
+    const button = (className, label) => {
+      const b = doc.createElement("button");
+      b.className = className;
+      b.title = tr(label);
+      b.setAttribute("aria-label", b.title);
+      bar.append(b);
+      return b;
+    };
+    const grip = button("aether-pane-grip", "astrelle-split-pane-move");
+    button("aether-pane-add", "astrelle-split-pane-add").addEventListener("click", () => tab.splitview && addPane(tab.splitview));
+    button("aether-pane-close", "astrelle-split-pane-close").addEventListener("click", () => gBrowser.removeTab(tab, { animate: true }));
+    // Dragging the grip: the pane under the mouse lights up; let go over it, and they swap.
+    grip.addEventListener("pointerdown", event => {
+      if (event.button !== 0) return;
+      event.preventDefault();
+      grip.setPointerCapture(event.pointerId);
+      const panel = doc.getElementById(tab.linkedPanel);
+      panel.setAttribute("aether-pane-moving", "");
+      let target = null;
+      const over = e => {
+        const el = doc.elementsFromPoint(e.clientX, e.clientY).find(x => x.classList?.contains("split-view-panel-active"));
+        const next = el && el !== panel ? gBrowser.getTabForBrowser(el.querySelector("browser")) : null;
+        if (next === target) return;
+        target && doc.getElementById(target.linkedPanel)?.removeAttribute("aether-pane-target");
+        target = next;
+        target && doc.getElementById(target.linkedPanel)?.setAttribute("aether-pane-target", "");
+      };
+      const done = e => {
+        grip.removeEventListener("pointermove", over);
+        panel.removeAttribute("aether-pane-moving");
+        target && doc.getElementById(target.linkedPanel)?.removeAttribute("aether-pane-target");
+        if (e.type === "pointerup" && target) swap(tab, target);
+      };
+      grip.addEventListener("pointermove", over);
+      grip.addEventListener("pointerup", done, { once: true });
+      grip.addEventListener("pointercancel", done, { once: true });
+    });
+    return bar;
+  };
+
   const setLayout = (sv, id) => {
     sv.setAttribute("aether-layout", id);
     for (const tab of sv.tabs) SessionStore.setCustomTabValue(tab, KEY, id);
@@ -305,7 +418,7 @@ export function init(win) {
   }
 
   // For the command list (scripts/commands.mjs), and the toolbar button.
-  win.aetherSplitView = { toggle: () => toggle(win), pick, choose, layoutOf, isPinnedSplit };
+  win.aetherSplitView = { toggle: () => toggle(win), pick, choose, layoutOf, isPinnedSplit, swap, addPane, ordered };
 
   update();
 }

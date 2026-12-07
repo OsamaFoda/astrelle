@@ -1,0 +1,46 @@
+// timeout: 60
+// Each pane of a split view has a bar at its top edge: drag its grip onto another pane and the two
+// swap (in the page area and in the sidebar's map); + adds a pane (up to four); ✕ closes that one.
+const wait = ms => new Promise(r => setTimeout(r, ms));
+Services.prefs.setBoolPref("sidebar.verticalTabs", true);
+await wait(800);
+const S = window.aetherSplitView;
+const out = {};
+gBrowser.selectedTab = gBrowser.addTrustedTab("about:robots");
+const first = gBrowser.selectedTab;
+await wait(500);
+S.choose("three");
+await wait(1500);
+const sv = first.splitview;
+const bars = () => [...document.querySelectorAll(".aether-pane-bar")].filter(b => b.isConnected);
+out.bars = bars().length === 3;
+// Drag the first pane's grip onto the third pane.
+const [a, , c] = S.ordered(sv);
+const panelOf = t => document.getElementById(t.linkedPanel);
+const leftOf = t => Math.round(panelOf(t).getBoundingClientRect().left);
+const aLeft = leftOf(a), cLeft = leftOf(c);
+// (The bar is a sliver until the mouse comes to it.)
+const sliver = panelOf(a).querySelector(".aether-pane-bar").getBoundingClientRect();
+synthesizeMouseEvent("mousemove", sliver.left + sliver.width / 2, sliver.top + 2, {}, {});
+await wait(400);
+const grip = panelOf(a).querySelector(".aether-pane-grip");
+const g = grip.getBoundingClientRect(), target = panelOf(c).getBoundingClientRect();
+synthesizeMouseEvent("mousedown", g.left + g.width / 2, g.top + g.height / 2, { button: 0 }, {});
+synthesizeMouseEvent("mousemove", target.left + 60, target.top + 200, {}, {});
+await wait(100);
+out.lit = panelOf(c).hasAttribute("aether-pane-target");
+synthesizeMouseEvent("mouseup", target.left + 60, target.top + 200, { button: 0 }, {});
+await wait(600);
+out.swapped = Math.abs(leftOf(a) - cLeft) < 3 && Math.abs(leftOf(c) - aLeft) < 3;
+out.mapSwapped = a.getAttribute("aether-pane") === "c" && c.getAttribute("aether-pane") === "a";
+// + : a fourth pane; then there's no more +.
+panelOf(a).querySelector(".aether-pane-add").click();
+await wait(1200);
+out.four = sv.tabs.length === 4 && bars().length === 4 && bars().every(b => b.querySelector(".aether-pane-add").hidden);
+// ✕ on one: three again.
+gBrowser.selectedTab = a;
+await wait(300);
+panelOf(c).querySelector(".aether-pane-close").click();
+await wait(1200);
+out.closed = sv.tabs.length === 3 && !c.isConnected;
+return { ok: Object.values(out).every(Boolean), ...out };
