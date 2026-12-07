@@ -5,8 +5,8 @@ even if there's more we'd like to polish: that's what updates are for.
 
 ## Needed for 1.0
 
-- [ ] **Nothing broken in everyday use.** A week of daily use (30 Nov – 7 Dec); every glitch found is
-      fixed, with a check so it stays fixed.
+- [x] **Nothing broken in everyday use.** A week of daily use (30 Nov – 7 Dec); every glitch found is
+      fixed, with a check so it stays fixed. *Done 7 Dec: daily use since 30 Nov.*
 - [ ] **Installs cleanly for someone else.** One person installs it on their own computer, with
       `install.sh` or the Flatpak, and gets to the welcome page without help.
 - [ ] **Updates work.** Tested once, from one release to the next: the notice appears and the update
