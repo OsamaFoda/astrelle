@@ -77,7 +77,7 @@ export function init(win) {
     if (!Services.prefs.getBoolPref(VERTICAL_TABS, false)) return [];
     const docked = win.aetherVideoDock?.browser;
     return recent.filter(tab => tab.isConnected && !tab.selected && !dismissed.has(tab) && tab.linkedBrowser !== docked
-      && controllerOf(tab)?.isActive).slice(0, MOST);
+      && tab !== justLeft && controllerOf(tab)?.isActive).slice(0, MOST);
   }
   win.addEventListener("AetherVideoDock", () => update());
 
@@ -372,7 +372,21 @@ export function init(win) {
     if (changed.includes("soundplaying") && event.target.soundPlaying) playedNow(event.target);
     if (changed.some(name => ["soundplaying", "muted", "label", "image", "activemedia-blocked"].includes(name))) update();
   });
-  tabs.addEventListener("TabSelect", update);
+  // The tab you've just left waits a moment for its card: its video may be about to go to the
+  // video dock, which then has its controls (a card coming and going at once would flash).
+  let justLeft = null;
+  tabs.addEventListener("TabSelect", event => {
+    justLeft = event.detail?.previousTab ?? null;
+    win.clearTimeout(justLeft?.aetherCardWait);
+    if (justLeft) {
+      const left = justLeft;
+      left.aetherCardWait = win.setTimeout(() => {
+        if (justLeft === left) justLeft = null;
+        update();
+      }, 700);
+    }
+    update();
+  });
   tabs.addEventListener("TabOpen", event => watch(event.target));
   tabs.addEventListener("TabClose", event => {
     recent = recent.filter(t => t !== event.target);

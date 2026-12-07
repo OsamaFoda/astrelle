@@ -72,7 +72,10 @@ await IOUtils.writeUTF8(PathUtils.join(dir, "plain.html"), `<!doctype html><titl
 const plain = gBrowser.selectedTab = gBrowser.addTrustedTab(PathUtils.toFileURI(PathUtils.join(dir, "plain.html")));
 await wait(3000);
 gBrowser.selectedTab = other;
-await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+// (The tab just left waits a moment for its card, in case its video goes to the video dock.)
+for (const end = Date.now() + 2000; Date.now() < end && !document.querySelector(".aether-media:not([hidden])")?.getAnimations().length;) {
+  await new Promise(r => requestAnimationFrame(r));
+}
 card = document.querySelector(".aether-media") ?? card;
 out.animatesIn = card.getAnimations().length > 0;
 // Coming, it slides in from the sidebar's edge (the left here): partway, it's left of where it lands.
