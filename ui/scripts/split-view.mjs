@@ -469,19 +469,11 @@ export function init(win) {
     setLayout(sv, id);
     if (fresh.length) typeIn(fresh[0]);
   };
-  // A new pane: selected, and ready to type in, in its own search box (scripts/newtab.mjs).
+  // A new pane: selected, and ready to type in: the address bar, floating over it
+  // (scripts/floating-urlbar.mjs), goes where you type in it.
   const typeIn = tab => {
     gBrowser.selectedTab = tab;
-    const ready = () => {
-      const query = tab.linkedBrowser.contentDocument?.getElementById("query");
-      if (!query) return false;
-      tab.linkedBrowser.focus();
-      query.focus();
-      return true;
-    };
-    let tries = 0;
-    const wait = () => !ready() && ++tries < 40 && win.setTimeout(wait, 50);
-    wait();
+    win.setTimeout(() => tab.selected && win.gURLBar.select(), 0);
   };
 
   // The picker: the layouts as small maps of the page, the current one lit; and Separate.

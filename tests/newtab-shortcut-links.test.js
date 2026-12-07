@@ -14,8 +14,8 @@ const doc = page.document;
 const link = doc.querySelector(".link");
 const href = link.getAttribute("href");
 
-doc.getElementById("query").focus();
-Services.focus.moveFocus(page, null, Services.focus.MOVEFOCUS_FORWARD, 0);
+gBrowser.selectedBrowser.focus();
+Services.focus.moveFocus(page, null, Services.focus.MOVEFOCUS_FIRST, 0);
 const tabReachesLink = Services.focus.focusedElement === link;
 
 const at = element => {

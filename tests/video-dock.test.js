@@ -50,7 +50,8 @@ out.docked = await until(() => !dock.hidden && dock.querySelector("browser")?.co
 out.knowsWhose = window.aetherVideoDock.browser === videoTab.linkedBrowser
   && ![...document.querySelectorAll("sidebar-main > .aether-media")].some(card => !card.hidden && card.getAttribute("aria-label")?.includes("video"));
 const playerDoc = dock.querySelector("browser").contentDocument;
-out.trackButtons = !!playerDoc.getElementById("aether-previous") && !!playerDoc.getElementById("aether-next");
+// (Added as the player's page loads: a moment after it's there.)
+out.trackButtons = await until(() => !!playerDoc.getElementById("aether-previous") && !!playerDoc.getElementById("aether-next"), 3000);
 // The tabs make room for it: they end above it, not under it.
 out.roomKept = parseFloat(document.documentElement.style.getPropertyValue("--aether-dock-room")) > 40;
 const box = dock.getBoundingClientRect(), sidebar = document.querySelector("sidebar-main").getBoundingClientRect();

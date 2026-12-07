@@ -1,7 +1,7 @@
 // timeout: 90
-// Split views of four: going to another tab, none of their panes stay showing; a pane's New Tab
-// search opens in that pane (not the selected one); a pinned split view changed to another layout
-// stays pinned.
+// Split views of four: going to another tab, none of their panes stay showing; a click in a pane's
+// New Tab page selects that pane; four to two shows just the two kept; a pinned split view changed
+// to another layout stays pinned.
 const wait = ms => new Promise(r => setTimeout(r, ms));
 Services.prefs.setBoolPref("sidebar.verticalTabs", true);
 await wait(800);
@@ -29,15 +29,9 @@ const doc = last.linkedBrowser.contentDocument;
 out.allShowing = panes.every(t => document.getElementById(t.linkedPanel).classList.contains("split-view-panel-active"));
 gBrowser.selectedTab = first;
 await wait(300);
-doc.getElementById("query").focus();
+doc.defaultView.dispatchEvent(new doc.defaultView.PointerEvent("pointerdown", { bubbles: true }));
 await wait(300);
-out.focusSelects = gBrowser.selectedTab === last;
-gBrowser.selectedTab = first;
-await wait(300);
-doc.getElementById("query").value = "about:mozilla";
-doc.getElementById("search").requestSubmit();
-await wait(1500);
-out.ownPane = last.linkedBrowser.currentURI.spec === "about:mozilla" && first.linkedBrowser.currentURI.spec === "about:robots";
+out.clickSelects = gBrowser.selectedTab === last;
 // Four to two: only the two kept show, the other two are tabs of their own again.
 gBrowser.selectedTab = first;
 await wait(300);

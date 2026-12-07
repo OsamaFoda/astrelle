@@ -1,4 +1,5 @@
-// Dragging tabs, smoother and into and out of split views (scripts/split-view.mjs).
+// Dragging tabs: where they're let go of, smoother, and into and out of split views
+// (scripts/split-view.mjs).
 //
 // Smoother: on Linux Firefox drags a small window with a picture of the page under the pointer,
 // which trails behind it on Wayland; here the tab itself is the picture, drawn once, which the
@@ -19,6 +20,28 @@ export function init(win) {
   const { gBrowser } = win;
   const tabs = gBrowser.tabContainer;
   const doc = win.document;
+
+  // Firefox keeps a dragged tab between the top of the list and its "+ New Tab" (the list's end);
+  // Astrelle can have that at the top (scripts/new-tab-position.mjs), and a dragged tab was then
+  // held up at the top, over the pinned tabs, and pinned when let go. While it works out where a
+  // dragged tab goes, it's given an end of the list at the end: a marker of no size after it.
+  const end = doc.createXULElement("box");
+  end.id = "aether-tabs-end";
+  tabs.arrowScrollbox.after(end);
+  const dnd = tabs.tabDragAndDrop;
+  const firefoxMove = dnd._animateTabMove;
+  dnd._animateTabMove = function (...args) {
+    if (!doc.documentElement.hasAttribute("aether-newtabs-top")) return firefoxMove.apply(this, args);
+    const real = doc.getElementById;
+    doc.getElementById = function (id) {
+      return id === "tabbrowser-arrowscrollbox-periphery" ? end : real.call(this, id);
+    };
+    try {
+      return firefoxMove.apply(this, args);
+    } finally {
+      doc.getElementById = real;
+    }
+  };
 
   const dragged = event => {
     const dt = event.dataTransfer;
@@ -101,8 +124,27 @@ export function init(win) {
       gBrowser.selectedTab = tab;
       return;
     }
-    // Out of its split view: dropped anywhere but on it, it leaves it, then goes where it's dropped.
+    // Out of its split view: dropped anywhere but on it, it leaves it and goes where it's dropped,
+    // before or after what's under the pointer (put there here: Firefox would place it by the
+    // list as it was, with the split view whole).
     const sv = tab.splitview;
-    if (sv && !event.target.closest?.("tab-split-view-wrapper")?.isSameNode(sv)) leave(tab);
+    if (!sv || event.target.closest?.("tab-split-view-wrapper") === sv || !gBrowser.tabs.includes(tab)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const over = event.target.closest?.("tab-split-view-wrapper, tab, .tab-group-label-container");
+    let target = over?.closest?.("tab-split-view-wrapper") ?? over;
+    if (target?.classList?.contains("tab-group-label-container")) target = target.closest("tab-group")?.tabs[0];
+    const box = target?.getBoundingClientRect();
+    const after = !box || (tabs.verticalMode ? event.clientY > box.top + box.height / 2 : event.clientX > box.left + box.width / 2);
+    leave(tab);
+    if (!target) {
+      const last = gBrowser.visibleTabs.at(-1);
+      if (last && last !== tab) gBrowser.moveTabsAfter([tab], last.splitview ?? last);
+    } else if (after) {
+      gBrowser.moveTabsAfter([tab], target);
+    } else {
+      gBrowser.moveTabsBefore([tab], target);
+    }
+    gBrowser.selectedTab = tab;
   }, true);
 }

@@ -582,7 +582,7 @@ toolbarbutton:hover:active .toolbarbutton-badge-stack {
     /* Not while a sidebar panel is open: that has the bars out already, and the page beside it
      * (below), so sliding the page too would open a gap. (A menu open from them keeps them out,
      * but not a tab marked open: Firefox's tab preview leaves that on the tab it moves on from.) */
-    &:not([aether-dismissed]):not(:has(#sidebar-box:not([hidden]))):is([aether-hold], [aether-kept], :has(#aether-edge:hover, #sidebar-container:hover, #navigator-toolbox:hover, #urlbar[focused]:is([usertyping], [open], [aether-just-focused]),
+    &:not([aether-dismissed]):not(:has(#sidebar-box:not([hidden]))):is([aether-hold], [aether-kept], :has(#aether-edge:hover, #sidebar-container:hover, #navigator-toolbox:hover, #urlbar[focused]:not([aether-floating]):is([usertyping], [open], [aether-just-focused]),
           #navigator-toolbox [open="true"]:not(tab), :is(#notification-popup, #identity-popup, #permission-popup, #protections-popup, #appMenu-popup, #downloadsPanel,
           #unified-extensions-panel, #widget-overflow, #customizationui-widget-panel, #editBookmarkPanel)[panelopen])) {
       #sidebar-container,
@@ -683,7 +683,7 @@ toolbarbutton:hover:active .toolbarbutton-badge-stack {
       transition: var(--aether-conceal);
     }
 
-    &:not([aether-dismissed]):is([aether-hold], [aether-kept], :has(#aether-edge:hover, #navigator-toolbox:hover, #urlbar[focused]:is([usertyping], [open], [aether-just-focused]),
+    &:not([aether-dismissed]):is([aether-hold], [aether-kept], :has(#aether-edge:hover, #navigator-toolbox:hover, #urlbar[focused]:not([aether-floating]):is([usertyping], [open], [aether-just-focused]),
           #navigator-toolbox [open="true"]:not(tab), :is(#notification-popup, #identity-popup, #permission-popup, #protections-popup, #appMenu-popup, #downloadsPanel,
           #unified-extensions-panel, #widget-overflow, #customizationui-widget-panel, #editBookmarkPanel)[panelopen])) {
       :is(#navigator-toolbox, #urlbar) {
@@ -1252,6 +1252,15 @@ notification-message::before {
   }
 }
 
+/* The list's end, for a dragged tab (scripts/tab-drag.mjs): no size, nothing to see. */
+#aether-tabs-end {
+  order: 99; /* after the list, however it's arranged */
+  flex: none;
+  width: 0;
+  height: 0;
+  visibility: hidden;
+}
+
 /* A tab dragged over a split view's row (scripts/tab-drag.mjs): the split view lights up, ready to
  * take it as one more pane. */
 #tabbrowser-tabs tab-split-view-wrapper[aether-drop-into] {
@@ -1434,6 +1443,15 @@ notification-message::before {
     outline: 3px solid var(--aether-accent) !important;
     outline-offset: -2px;
   }
+}
+
+/* The list's end, for a dragged tab (scripts/tab-drag.mjs): no size, nothing to see. */
+#aether-tabs-end {
+  order: 99; /* after the list, however it's arranged */
+  flex: none;
+  width: 0;
+  height: 0;
+  visibility: hidden;
 }
 
 /* A tab dragged over a split view's row (scripts/tab-drag.mjs): the split view lights up, ready to
@@ -1628,6 +1646,10 @@ notification-message::before {
 :root[aether-newtabs-top] {
   #tabbrowser-arrowscrollbox-periphery {
     order: -1;
+    /* (Firefox moves it down by a dragged tab's height, out of its way at the list's end; at the
+     * top, that would push it onto the first tab.) */
+    margin-block-start: 0 !important;
+    top: 0 !important;
   }
 
   #vertical-tabs-newtab-button {
@@ -2533,7 +2555,7 @@ split-view-footer[aether-own-page] {
     }
   }
 
-  &[aether-liquid][aether-hover-backdrop]:not([aether-dismissed]):not(:has(#sidebar-box:not([hidden]))):is([aether-hold], [aether-kept], :has(#aether-edge:hover, #sidebar-container:hover, #navigator-toolbox:hover, #urlbar[focused]:is([usertyping], [open], [aether-just-focused]),
+  &[aether-liquid][aether-hover-backdrop]:not([aether-dismissed]):not(:has(#sidebar-box:not([hidden]))):is([aether-hold], [aether-kept], :has(#aether-edge:hover, #sidebar-container:hover, #navigator-toolbox:hover, #urlbar[focused]:not([aether-floating]):is([usertyping], [open], [aether-just-focused]),
         #navigator-toolbox [open="true"]:not(tab), :is(#notification-popup, #identity-popup, #permission-popup, #protections-popup, #appMenu-popup, #downloadsPanel,
         #unified-extensions-panel, #widget-overflow, #customizationui-widget-panel, #editBookmarkPanel)[panelopen])),
   &[aether-liquid][aether-hover-backdrop]:has(#sidebar-box:not([hidden])) {
@@ -2575,7 +2597,7 @@ split-view-footer[aether-own-page] {
     pointer-events: none;
   }
 
-  &:not([aether-dismissed]):is([aether-hold], [aether-kept], :has(#aether-edge:hover, #navigator-toolbox:hover, #urlbar[focused]:is([usertyping], [open], [aether-just-focused]),
+  &:not([aether-dismissed]):is([aether-hold], [aether-kept], :has(#aether-edge:hover, #navigator-toolbox:hover, #urlbar[focused]:not([aether-floating]):is([usertyping], [open], [aether-just-focused]),
         #navigator-toolbox [open="true"]:not(tab), :is(#notification-popup, #identity-popup, #permission-popup, #protections-popup, #appMenu-popup, #downloadsPanel,
         #unified-extensions-panel, #widget-overflow, #customizationui-widget-panel, #editBookmarkPanel)[panelopen])) #navigator-toolbox::after {
     transform: none;
@@ -2891,4 +2913,53 @@ split-view-footer[aether-own-page] {
   width: 100%;
   height: 100%;
   border: 0;
+}
+
+/* ---- One search, floating (scripts/floating-urlbar.mjs) ----
+ * Typing in the address bar, it's in the middle of the window, wider, over the page, which dims;
+ * solid, with its suggestions under it. (:root twice: over the sidebar's own width for it.) */
+:root:root #urlbar[aether-floating] {
+  --urlbar-height: 52px;
+  --urlbar-min-height: 52px;
+  --urlbar-container-height: 52px;
+  position: fixed !important;
+  inset: auto !important;
+  top: 16vh !important;
+  left: calc(50% - min(360px, 43vw)) !important;
+  width: min(720px, 86vw) !important;
+  margin: 0 !important;
+  z-index: 10;
+
+  > .urlbar-background {
+    border-radius: 22px !important;
+    background: var(--aether-panel) !important;
+    box-shadow: var(--aether-rim), 0 24px 60px rgba(20, 22, 50, 0.28), 0 4px 14px rgba(20, 22, 50, 0.14) !important;
+  }
+
+  #urlbar-input {
+    font-size: 1.15em;
+  }
+}
+
+:root[aether-wallpaper]:root #urlbar[aether-floating] > .urlbar-background {
+  background: linear-gradient(var(--aether-frost), var(--aether-frost)),
+              var(--aether-wallpaper-frosted, none) center / cover no-repeat fixed,
+              var(--aether-panel) !important;
+}
+
+/* The page under it, dimmed. */
+#aether-urlbar-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 9;
+  pointer-events: none;
+  background: rgba(16, 18, 40, 0.22);
+
+  &[hidden] {
+    display: none;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    background: rgba(0, 0, 0, 0.38);
+  }
 }

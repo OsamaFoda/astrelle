@@ -29,5 +29,6 @@ out.joined = lone.splitview === sv && sv.tabs.length === 3;
 // Out again: dropped on another tab, it leaves; the other two stay a split view.
 drop(lone, other, 0.5);
 await wait(800);
+
 out.left = !lone.splitview && a.splitview && a.splitview === b.splitview && a.splitview.tabs.length === 2;
 return { ok: Object.values(out).every(Boolean), ...out };
