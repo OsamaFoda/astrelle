@@ -79,6 +79,70 @@ main {
   transition: box-shadow 200ms ease;
 }
 
+#search {
+  position: relative;
+}
+
+/* Suggestions under the search box, on the same glass. */
+#suggestions {
+  position: absolute;
+  inset-inline: 0;
+  top: calc(100% + 6px);
+  z-index: 5;
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+  border-radius: 16px;
+  border: 1px solid var(--edge);
+  background: var(--glass-strong);
+  backdrop-filter: blur(30px) saturate(170%);
+  box-shadow: var(--shadow);
+  animation: suggestions-in 160ms ease-out;
+
+  &[hidden] {
+    display: none;
+  }
+
+  > li {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    padding: 9px 14px;
+    border-radius: 10px;
+    cursor: default;
+    overflow: hidden;
+
+    &:hover {
+      background: color-mix(in srgb, var(--text) 6%, transparent);
+    }
+
+    &[aria-selected="true"] {
+      background: color-mix(in srgb, var(--accent) 22%, transparent);
+    }
+
+    &[data-kind="search"] .suggestion-text::before {
+      content: "⌕ ";
+      color: var(--muted);
+    }
+  }
+
+  .suggestion-text {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .suggestion-detail {
+    flex: none;
+    color: var(--muted);
+    font-size: 0.85em;
+  }
+}
+
+@keyframes suggestions-in {
+  from { opacity: 0; translate: 0 -4px; }
+}
+
 #query:focus {
   box-shadow: inset 0 1px 0 var(--edge), var(--shadow), 0 0 0 3px color-mix(in srgb, var(--accent) 45%, transparent);
 }

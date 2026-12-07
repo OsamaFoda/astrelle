@@ -67,9 +67,114 @@ function destination(text) {
 
 $("search").addEventListener("submit", event => {
   event.preventDefault();
+  const chosen = $("suggestions").querySelector("[aria-selected=true]");
+  if (chosen) return go(chosen);
   const text = $("query").value.trim();
   if (text) open(destination(text));
 });
+
+// Suggestions as you type, as the address bar has them: pages from your history and bookmarks
+// that match, then your search engine's (when search suggestions are on, Firefox's setting).
+// ↑ ↓ to pick, Enter to go, Esc to close.
+const { SearchSuggestionController } = ChromeUtils.importESModule("moz-src:///toolkit/components/search/SearchSuggestionController.sys.mjs");
+const suggester = new SearchSuggestionController();
+let asked = 0;
+
+async function pagesMatching(text) {
+  const db = await PlacesUtils.promiseDBConnection();
+  const pattern = `%${text.replace(/[\\%_]/g, c => "\\" + c)}%`;
+  const rows = await db.executeCached(
+    `SELECT url, title FROM moz_places
+     WHERE hidden = 0 AND frecency <> 0 AND (url LIKE :pattern ESCAPE '\\' OR title LIKE :pattern ESCAPE '\\')
+     ORDER BY frecency DESC LIMIT 3`, { pattern });
+  return rows.map(row => ({ url: row.getResultByName("url"), title: row.getResultByName("title") }));
+}
+
+async function searchesFor(text) {
+  if (!Services.prefs.getBoolPref("browser.search.suggest.enabled", true) || isPrivate
+      && !Services.prefs.getBoolPref("browser.search.suggest.enabled.private", false)) return [];
+  try {
+    const engine = await Services.search.getDefault();
+    const results = await suggester.fetch({ searchString: text, inPrivateBrowsing: isPrivate, engine, maxLocalResults: 2, maxRemoteResults: 6 });
+    return [...new Set([...(results?.local ?? []), ...(results?.remote ?? [])].map(entry => entry.value))]
+      .filter(value => value && value !== text).slice(0, 6);
+  } catch {
+    return [];
+  }
+}
+
+function go(item) {
+  if (item.dataset.url) open(item.dataset.url);
+  else open(destination(item.dataset.search));
+}
+
+function showSuggestions(pages, searches) {
+  const list = $("suggestions");
+  list.replaceChildren();
+  const add = (label, detail, data) => {
+    const item = document.createElement("li");
+    item.setAttribute("role", "option");
+    item.id = `suggestion-${list.children.length}`;
+    Object.assign(item.dataset, data);
+    const main = document.createElement("span");
+    main.className = "suggestion-text";
+    main.textContent = label;
+    item.append(main);
+    if (detail) {
+      const small = document.createElement("span");
+      small.className = "suggestion-detail";
+      small.textContent = detail;
+      item.append(small);
+    }
+    item.addEventListener("mousedown", event => event.preventDefault()); // the box keeps focus
+    item.addEventListener("click", () => go(item));
+    list.append(item);
+  };
+  for (const page of pages) add(page.title || hostOf(page.url), hostOf(page.url), { url: page.url, kind: "page" });
+  for (const search of searches) add(search, "", { search, kind: "search" });
+  list.hidden = !list.children.length;
+  $("query").setAttribute("aria-expanded", String(!list.hidden));
+  $("query").removeAttribute("aria-activedescendant");
+}
+
+function hideSuggestions() {
+  $("suggestions").hidden = true;
+  $("query").setAttribute("aria-expanded", "false");
+  $("query").removeAttribute("aria-activedescendant");
+}
+
+let typing = 0;
+$("query").addEventListener("input", () => {
+  clearTimeout(typing);
+  const text = $("query").value.trim();
+  if (!text) {
+    asked++;
+    return hideSuggestions();
+  }
+  typing = setTimeout(async () => {
+    const mine = ++asked;
+    const [pages, searches] = await Promise.all([pagesMatching(text).catch(() => []), searchesFor(text)]);
+    if (mine === asked && $("query").value.trim() === text) showSuggestions(pages, searches);
+  }, 100);
+});
+
+$("query").addEventListener("keydown", event => {
+  const list = $("suggestions");
+  if (event.key === "Escape" && !list.hidden) {
+    event.preventDefault();
+    return hideSuggestions();
+  }
+  if ((event.key !== "ArrowDown" && event.key !== "ArrowUp") || list.hidden) return;
+  event.preventDefault();
+  const items = [...list.children];
+  const at = items.findIndex(item => item.getAttribute("aria-selected") === "true");
+  const next = event.key === "ArrowDown" ? (at + 1) % (items.length + 1) : (at < 0 ? items.length : at) - 1;
+  items.forEach((item, i) => item.setAttribute("aria-selected", String(i === next)));
+  if (next >= 0 && next < items.length) $("query").setAttribute("aria-activedescendant", items[next].id);
+  else $("query").removeAttribute("aria-activedescendant");
+});
+
+$("query").addEventListener("blur", () => setTimeout(hideSuggestions, 100));
 
 // ---- Shortcuts ----
 

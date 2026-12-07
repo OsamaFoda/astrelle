@@ -68,7 +68,7 @@ export function init(win) {
     if (!tab || tab.hidden || tab.pinned || tab.splitview) return;
     const newTab = gBrowser.addTrustedTab(win.BROWSER_NEW_TAB_URL);
     gBrowser.addTabSplitView([tab, newTab], { insertBefore: tab, trigger: "keyboard_shortcut" });
-    gBrowser.selectedTab = newTab;
+    typeIn(newTab);
   };
 
   // Light the button up while the current tab is in a split view.
@@ -227,7 +227,21 @@ export function init(win) {
     }
     if (!sv) return;
     setLayout(sv, id);
-    if (fresh.length) gBrowser.selectedTab = fresh[0];
+    if (fresh.length) typeIn(fresh[0]);
+  };
+  // A new pane: selected, and ready to type in, in its own search box (scripts/newtab.mjs).
+  const typeIn = tab => {
+    gBrowser.selectedTab = tab;
+    const ready = () => {
+      const query = tab.linkedBrowser.contentDocument?.getElementById("query");
+      if (!query) return false;
+      tab.linkedBrowser.focus();
+      query.focus();
+      return true;
+    };
+    let tries = 0;
+    const wait = () => !ready() && ++tries < 40 && win.setTimeout(wait, 50);
+    wait();
   };
 
   // The picker: the layouts as small maps of the page, the current one lit; and Separate.
