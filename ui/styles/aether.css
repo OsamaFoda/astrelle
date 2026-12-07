@@ -184,6 +184,19 @@ body,
   --urlbarview-text-color-selected: var(--aether-text);
 }
 
+/* Its buttons (site information, Veil, the star, reader view, the broom, the search engine) are
+ * round, as the bar itself is, and lit as glass when hovered or open, as the tabs are. */
+#urlbar :is(#identity-icon-box, #identity-permission-box, #trust-icon-container, #tracking-protection-icon-container,
+            .urlbar-page-action, .searchmode-switcher) {
+  border-radius: 999px !important;
+  transition: background-color var(--aether-quick) ease;
+}
+#urlbar :is(#identity-icon-box, #identity-permission-box, #trust-icon-container, #tracking-protection-icon-container,
+            .urlbar-page-action, .searchmode-switcher):is(:hover, [open], [open="true"]) {
+  background-image: var(--aether-sheen) !important;
+  box-shadow: var(--aether-rim) !important;
+}
+
 .searchmode-switcher {
   --button-background-color: transparent !important;
   --button-background-color-hover: var(--aether-glass-hover) !important;
