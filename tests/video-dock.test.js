@@ -74,8 +74,25 @@ out.byHandStays = !dock.hidden;
 await PictureInPicture.closePipWindow(dock.querySelector("browser").contentWindow); // (its close button)
 out.byHandCloses = dock.hidden;
 out.noWindowEver = ![...Services.wm.getEnumerator(null)].some(w => w.location.href.includes("pictureinpicture/player"));
+// Compact mode, the sidebar out (pushing the page aside) as the video goes: still in the corner,
+// in the window.
+Services.prefs.setBoolPref("aether.compactMode", true);
+await wait(500);
+gBrowser.selectedTab = gBrowser.addTrustedTab(`http://astrelle-video.test:${server.port}/`);
+await wait(3000);
+const tabbox = document.getElementById("tabbrowser-tabbox");
+tabbox.style.setProperty("transition", "none", "important");
+tabbox.style.setProperty("transform", "translateX(258px)", "important");
+gBrowser.selectedTab = gBrowser.tabs[0];
+out.opened = await until(() => !dock.hidden, 8000);
+await wait(600);
+tabbox.style.removeProperty("transform");
+tabbox.style.removeProperty("transition");
+const corner = dock.getBoundingClientRect();
+out.compactCorner = !dock.hasAttribute("in-sidebar") && corner.right <= window.innerWidth - 8 && corner.width > 100;
+Services.prefs.clearUserPref("aether.compactMode");
 server.close();
 Services.prefs.clearUserPref("media.autoplay.default");
 Services.prefs.clearUserPref("media.videocontrols.picture-in-picture.video-toggle.min-video-secs");
 Services.prefs.clearUserPref("media.videocontrols.picture-in-picture.video-toggle.always-show");
-return { ok: out.docked && out.inSidebar && out.noWindow && out.backInPage && out.byHand && out.windowKept && out.reshaped && out.byHandStays && out.byHandCloses && out.noWindowEver, ...out, box: [box.left, box.width, box.height], sidebar: [sidebar.left, sidebar.width] };
+return { ok: out.docked && out.inSidebar && out.noWindow && out.backInPage && out.byHand && out.windowKept && out.reshaped && out.byHandStays && out.byHandCloses && out.noWindowEver && out.compactCorner, ...out, box: [box.left, box.width, box.height], sidebar: [sidebar.left, sidebar.width] };

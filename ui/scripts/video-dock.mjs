@@ -80,9 +80,12 @@ export function init(win) {
       left = box.left + 8;
       bottom = win.innerHeight - (tools?.top ? tools.top - 8 : box.bottom - 8);
     } else {
-      const page = doc.getElementById("tabbrowser-tabbox")?.getBoundingClientRect() ?? { left: 0, right: win.innerWidth, bottom: win.innerHeight };
-      width = Math.min(340, (page.right - page.left) / 3);
-      left = rtl ? page.left + 16 : page.right - 16 - width;
+      const page = doc.getElementById("tabbrowser-tabbox")?.getBoundingClientRect() ?? { left: 0, right: win.innerWidth, width: win.innerWidth, bottom: win.innerHeight };
+      // (The page's own edges, not where it is right now: compact mode's sidebar coming out pushes
+      // it aside for a moment, partly out of the window.)
+      const start = Math.max(page.left, 8), end = Math.min(page.right, win.innerWidth - 8);
+      width = Math.min(340, page.width / 3);
+      left = rtl ? start + 16 : end - 16 - width;
       bottom = win.innerHeight - page.bottom + 16;
     }
     holder.toggleAttribute("in-sidebar", inSidebar);
