@@ -443,7 +443,8 @@ toolbarbutton:hover:active .toolbarbutton-badge-stack {
      list), the cards do instead, over room of the same height after them (scripts/media-controls.mjs):
      room that stays while a card comes or goes, so the others don't jump as it does. */
   #vertical-tabs {
-    padding-bottom: var(--aether-ws-height, 0px) !important;
+    padding-bottom: calc(var(--aether-ws-height, 0px) + var(--aether-dock-room, 0px)) !important;
+    transition: padding-bottom 420ms cubic-bezier(0.2, 0.8, 0.3, 1);
   }
 
   sidebar-main:has(> .aether-media) > #vertical-tabs {
@@ -452,7 +453,8 @@ toolbarbutton:hover:active .toolbarbutton-badge-stack {
 
   sidebar-main > .aether-media-room {
     flex: none;
-    height: var(--aether-ws-height, 0px);
+    height: calc(var(--aether-ws-height, 0px) + var(--aether-dock-room, 0px));
+    transition: height 420ms cubic-bezier(0.2, 0.8, 0.3, 1);
   }
 
   sidebar-main:not(:has(> .aether-media)) > .aether-media-room {

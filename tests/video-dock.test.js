@@ -46,6 +46,10 @@ await wait(3000);
 const dock = document.getElementById("aether-video-dock");
 gBrowser.selectedTab = gBrowser.addTrustedTab("about:robots");
 out.docked = await until(() => !dock.hidden && dock.querySelector("browser")?.contentDocument?.getElementById("browser"), 8000);
+const playerDoc = dock.querySelector("browser").contentDocument;
+out.trackButtons = !!playerDoc.getElementById("aether-previous") && !!playerDoc.getElementById("aether-next");
+// The tabs make room for it: they end above it, not under it.
+out.roomKept = parseFloat(document.documentElement.style.getPropertyValue("--aether-dock-room")) > 40;
 const box = dock.getBoundingClientRect(), sidebar = document.querySelector("sidebar-main").getBoundingClientRect();
 out.inSidebar = dock.hasAttribute("in-sidebar") && box.left >= sidebar.left && box.right <= sidebar.right + 1 && box.height > 40;
 out.noWindow = ![...Services.wm.getEnumerator(null)].some(w => w.location.href.includes("pictureinpicture/player"));
@@ -95,4 +99,4 @@ server.close();
 Services.prefs.clearUserPref("media.autoplay.default");
 Services.prefs.clearUserPref("media.videocontrols.picture-in-picture.video-toggle.min-video-secs");
 Services.prefs.clearUserPref("media.videocontrols.picture-in-picture.video-toggle.always-show");
-return { ok: out.docked && out.inSidebar && out.noWindow && out.backInPage && out.byHand && out.windowKept && out.reshaped && out.byHandStays && out.byHandCloses && out.noWindowEver && out.compactCorner, ...out, box: [box.left, box.width, box.height], sidebar: [sidebar.left, sidebar.width] };
+return { ok: out.docked && out.trackButtons && out.roomKept && out.inSidebar && out.noWindow && out.backInPage && out.byHand && out.windowKept && out.reshaped && out.byHandStays && out.byHandCloses && out.noWindowEver && out.compactCorner, ...out, box: [box.left, box.width, box.height], sidebar: [sidebar.left, sidebar.width] };

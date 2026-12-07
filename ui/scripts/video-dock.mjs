@@ -7,9 +7,13 @@
 //
 // It's Firefox's Picture-in-Picture player, hosted in the window instead of a window of its own:
 // the player page mirrors the video (the page's own video keeps playing, its sound and place
-// intact). A video popped out by hand (its Picture-in-Picture button) goes there too, and stays
+// intact). Astrelle adds previous and next (the site's own, as in the sidebar's media card, or
+// else back to the start and on to the end), there and in Firefox's own pop-out window, and in the
+// sidebar keeps the seek bar and the 5-seconds back and on, which Firefox drops when it's narrow.
+// A video popped out by hand (its Picture-in-Picture button) goes there too, and stays
 // when you go back to its tab, until its close button.
 
+import { tr } from "./l10n.mjs";
 import { SPRING } from "./tab-lens.mjs";
 
 const { PictureInPicture } = ChromeUtils.importESModule("resource://gre/modules/PictureInPicture.sys.mjs");
@@ -17,6 +21,71 @@ const { PictureInPicture } = ChromeUtils.importESModule("resource://gre/modules/
 const PLAYER = "chrome://global/content/pictureinpicture/player.xhtml";
 const docked = new WeakMap(); // a player page's window -> its window's dock
 let requesting = null; // the browser whose video is being asked for right now
+
+const PLAYER_STYLE = `
+  .center-controls {
+    grid-template-columns: repeat(5, 1fr) !important;
+    grid-template-areas: "aether-previous seekbackward playpause seekforward aether-next" !important;
+  }
+  #aether-previous { grid-area: aether-previous; background-image: url("chrome://aether/content/icons/track-previous.svg"); }
+  #aether-next { grid-area: aether-next; background-image: url("chrome://aether/content/icons/track-next.svg"); }
+  #aether-previous, #aether-next { background-size: 16px; }
+  /* Docked, narrow: the seek bar and 5 seconds back and on stay; the time and the corner buttons
+     past the play controls go. */
+  :root[aether-docked] {
+    .scrubber-no-drag { display: block !important; }
+    #seekForward, #seekBackward { display: revert !important; }
+    .start-controls, #fullscreen, #closed-caption, #audio-scrubber { display: none !important; }
+    .controls-bottom-lower { grid-template-columns: 1fr auto !important; margin: 0 6px !important; }
+    .center-controls { justify-self: start !important; }
+  }
+`;
+
+// Previous and next in a player page (docked or a window of its own), for the video of `browser`.
+function addTrackButtons(player, browser) {
+  const doc = player.document;
+  if (!browser || doc.getElementById("aether-previous")) return;
+  // (As a sheet of the page's own: its policy turns away a <style> added to it.)
+  player.windowUtils.loadSheetUsingURIString(`data:text/css;charset=utf-8,${encodeURIComponent(PLAYER_STYLE)}`, player.windowUtils.AUTHOR_SHEET);
+  const center = doc.querySelector(".center-controls");
+  const make = (id, before) => {
+    const button = doc.createElement("button");
+    button.id = id;
+    button.className = "control-item control-button tooltip-over-controls center-tooltip";
+    before ? center.prepend(button) : center.append(button);
+    return button;
+  };
+  const previous = make("aether-previous", true), next = make("aether-next", false);
+  const controller = () => browser.browsingContext?.mediaController;
+  const label = () => {
+    const keys = controller()?.supportedKeys ?? [];
+    previous.title = tr(keys.includes("previoustrack") ? "astrelle-media-previous" : "astrelle-media-restart");
+    next.title = tr(keys.includes("nexttrack") ? "astrelle-media-next" : "astrelle-media-skip-to-end");
+    previous.setAttribute("aria-label", previous.title);
+    next.setAttribute("aria-label", next.title);
+  };
+  label();
+  let duration = 0;
+  const position = event => (duration = event.duration);
+  const media = controller();
+  media?.addEventListener("supportedkeyschange", label);
+  media?.addEventListener("positionstatechange", position);
+  player.addEventListener("unload", () => {
+    media?.removeEventListener("supportedkeyschange", label);
+    media?.removeEventListener("positionstatechange", position);
+  }, { once: true });
+  previous.addEventListener("click", () => {
+    const c = controller();
+    if (c?.supportedKeys.includes("previoustrack")) c.prevTrack();
+    else c?.seekTo(0);
+  });
+  next.addEventListener("click", () => {
+    const c = controller();
+    if (c?.supportedKeys.includes("nexttrack")) return c.nextTrack();
+    // Just short of the end (a seek to the very end is ignored): the site then plays the next one.
+    if (duration && Number.isFinite(duration)) c.seekTo(Math.max(0, duration - 0.25));
+  });
+}
 
 function routeToDock() {
   if (PictureInPicture.aetherDock) return;
@@ -36,7 +105,16 @@ function routeToDock() {
   PictureInPicture.openPipWindow = function (parentWin, videoData) {
     const dock = requesting && parentWin.aetherVideoDock;
     // (Its tab still showing: popped out by hand, not switched away from.)
-    return dock ? dock.open(videoData, requesting, requesting.docShellIsActive) : open.call(this, parentWin, videoData);
+    if (dock) return dock.open(videoData, requesting, requesting.docShellIsActive);
+    const browser = requesting;
+    return open.call(this, parentWin, videoData).then(player => {
+      try {
+        addTrackButtons(player, browser);
+      } catch (e) {
+        console.error(e);
+      }
+      return player;
+    });
   };
   // The video changing size (an ad, then the video): the dock takes its new shape. (The player
   // would move and resize its window: here, that's Astrelle's whole window.)
@@ -75,10 +153,15 @@ export function init(win) {
       && sidebar.checkVisibility() && !doc.documentElement.hasAttribute("aether-compact");
     let width, left, bottom;
     if (inSidebar) {
-      const tools = sidebar.shadowRoot?.querySelector(".tools-and-extensions")?.getBoundingClientRect();
       width = box.width - 16;
       left = box.left + 8;
-      bottom = win.innerHeight - (tools?.top ? tools.top - 8 : box.bottom - 8);
+      // At the foot of the tab list's part of the sidebar, above the workspaces' row if it's
+      // there: in room kept for it there (styles/aether.css), the tabs and media cards ending 8px
+      // above it.
+      const area = [...sidebar.querySelectorAll(":scope > #vertical-tabs, :scope > .aether-media-room")]
+        .filter(el => el.checkVisibility()).at(-1)?.getBoundingClientRect() ?? box;
+      const ws = parseFloat(win.getComputedStyle(doc.documentElement).getPropertyValue("--aether-ws-height")) || 0;
+      bottom = win.innerHeight - area.bottom + ws;
     } else {
       const page = doc.getElementById("tabbrowser-tabbox")?.getBoundingClientRect() ?? { left: 0, right: win.innerWidth, width: win.innerWidth, bottom: win.innerHeight };
       // (The page's own edges, not where it is right now: compact mode's sidebar coming out pushes
@@ -89,11 +172,14 @@ export function init(win) {
       bottom = win.innerHeight - page.bottom + 16;
     }
     holder.toggleAttribute("in-sidebar", inSidebar);
+    room(inSidebar ? Math.round(width / ratio) + 8 : 0);
     holder.style.width = `${Math.round(width)}px`;
     holder.style.height = `${Math.round(width / ratio)}px`;
     holder.style.left = `${Math.round(left)}px`;
     holder.style.bottom = `${Math.round(bottom)}px`;
   };
+  const room = px => px ? doc.documentElement.style.setProperty("--aether-dock-room", `${px}px`)
+    : doc.documentElement.style.removeProperty("--aether-dock-room");
   win.addEventListener("resize", () => !holder.hidden && place());
   const shape = videoData => {
     ratio = videoData.videoWidth > 0 && videoData.videoHeight > 0 ? videoData.videoWidth / videoData.videoHeight : 16 / 9;
@@ -127,6 +213,8 @@ export function init(win) {
           } catch {}
           // Its window is Astrelle's: never moved or resized from in here.
           player.resizeTo = player.moveTo = player.resizeBy = player.moveBy = () => {};
+          player.document.documentElement.setAttribute("aether-docked", "");
+          addTrackButtons(player, from);
           docked.set(player, dock);
           resolve(player);
         };
@@ -154,6 +242,7 @@ export function init(win) {
         frame = null;
         from = null;
         holder.hidden = true;
+        room(0);
         for (const a of holder.getAnimations()) a.cancel();
       }
       going.remove(); // its page unloads: Firefox puts the video back in its page
