@@ -51,8 +51,22 @@ out.inSidebar = dock.hasAttribute("in-sidebar") && box.left >= sidebar.left && b
 out.noWindow = ![...Services.wm.getEnumerator(null)].some(w => w.location.href.includes("pictureinpicture/player"));
 gBrowser.selectedTab = videoTab;
 out.backInPage = await until(() => dock.hidden, 5000);
+// Popped out by hand (the address bar's button): to the sidebar too, and it stays there when
+// you come back to its tab, until it's closed.
+await wait(1000);
+const { PictureInPicture } = ChromeUtils.importESModule("resource://gre/modules/PictureInPicture.sys.mjs");
+PictureInPicture.toggleUrlbar({ target: { documentGlobal: window } });
+out.byHand = await until(() => !dock.hidden && dock.querySelector("browser")?.contentDocument?.getElementById("browser"), 8000);
+gBrowser.selectedTab = gBrowser.tabs[0];
+await wait(500);
+gBrowser.selectedTab = videoTab;
+await wait(800);
+out.byHandStays = !dock.hidden;
+await PictureInPicture.closePipWindow(dock.querySelector("browser").contentWindow); // (its close button)
+out.byHandCloses = dock.hidden;
+out.noWindowEver = ![...Services.wm.getEnumerator(null)].some(w => w.location.href.includes("pictureinpicture/player"));
 server.close();
 Services.prefs.clearUserPref("media.autoplay.default");
 Services.prefs.clearUserPref("media.videocontrols.picture-in-picture.video-toggle.min-video-secs");
 Services.prefs.clearUserPref("media.videocontrols.picture-in-picture.video-toggle.always-show");
-return { ok: out.docked && out.inSidebar && out.noWindow && out.backInPage, ...out, box: [box.left, box.width, box.height], sidebar: [sidebar.left, sidebar.width] };
+return { ok: out.docked && out.inSidebar && out.noWindow && out.backInPage && out.byHand && out.byHandStays && out.byHandCloses && out.noWindowEver, ...out, box: [box.left, box.width, box.height], sidebar: [sidebar.left, sidebar.width] };

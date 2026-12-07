@@ -7,7 +7,8 @@
 //
 // It's Firefox's Picture-in-Picture player, hosted in the window instead of a window of its own:
 // the player page mirrors the video (the page's own video keeps playing, its sound and place
-// intact). A video popped out by hand (its Picture-in-Picture button) still gets a window.
+// intact). A video popped out by hand (its Picture-in-Picture button) goes there too, and stays
+// when you go back to its tab, until its close button.
 
 import { SPRING } from "./tab-lens.mjs";
 
@@ -15,7 +16,7 @@ const { PictureInPicture } = ChromeUtils.importESModule("resource://gre/modules/
 
 const PLAYER = "chrome://global/content/pictureinpicture/player.xhtml";
 const docked = new WeakMap(); // a player page's window -> its window's dock
-let requesting = null; // the browser whose video is being asked for right now, if it was switched away from
+let requesting = null; // the browser whose video is being asked for right now
 
 function routeToDock() {
   if (PictureInPicture.aetherDock) return;
@@ -23,8 +24,7 @@ function routeToDock() {
   const handle = PictureInPicture.handlePictureInPictureRequest;
   PictureInPicture.handlePictureInPictureRequest = async function (wgp, videoData) {
     const browser = wgp.browsingContext.top.embedderElement;
-    // Switched away from (its tab in the background), not popped out by hand: to the dock.
-    const docking = requesting = browser && !browser.docShellIsActive ? browser : null;
+    const docking = requesting = browser ?? null;
     try {
       return await handle.call(this, wgp, videoData);
     } finally {
@@ -35,7 +35,8 @@ function routeToDock() {
   const open = PictureInPicture.openPipWindow;
   PictureInPicture.openPipWindow = function (parentWin, videoData) {
     const dock = requesting && parentWin.aetherVideoDock;
-    return dock ? dock.open(videoData, requesting) : open.call(this, parentWin, videoData);
+    // (Its tab still showing: popped out by hand, not switched away from.)
+    return dock ? dock.open(videoData, requesting, requesting.docShellIsActive) : open.call(this, parentWin, videoData);
   };
   const close = PictureInPicture.closePipWindow;
   PictureInPicture.closePipWindow = async function (pipWin) {
@@ -55,6 +56,7 @@ export function init(win) {
   let frame = null;
   let ratio = 16 / 9;
   let from = null; // the browser whose video it is
+  let byHand = false; // popped out by hand: going back to its tab leaves it be
 
   // Where it goes: in the sidebar, above its tools, as wide as it; else the page's bottom corner.
   const place = () => {
@@ -84,8 +86,9 @@ export function init(win) {
   win.addEventListener("resize", () => !holder.hidden && place());
 
   const dock = {
-    open(videoData, browser) {
+    open(videoData, browser, poppedOut) {
       from = browser;
+      byHand = poppedOut;
       ratio = videoData.videoWidth > 0 && videoData.videoHeight > 0 ? videoData.videoWidth / videoData.videoHeight : 16 / 9;
       ratio = Math.min(Math.max(ratio, 1), 2.4);
       frame?.remove();
@@ -137,9 +140,10 @@ export function init(win) {
     },
   };
   win.aetherVideoDock = dock;
-  // Back to its tab, or its tab closed: back in its page (the dock goes, and with it the player).
+  // Back to its tab (unless popped out by hand), or its tab closed: back in its page (the dock
+  // goes, and with it the player).
   const tabs = win.gBrowser.tabContainer;
-  const home = event => from && event.target.linkedBrowser === from && dock.close();
+  const home = event => from && event.target.linkedBrowser === from && (event.type === "TabClose" || !byHand) && dock.close();
   tabs.addEventListener("TabSelect", home);
   tabs.addEventListener("TabClose", home);
 }
