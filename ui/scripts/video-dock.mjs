@@ -38,6 +38,14 @@ function routeToDock() {
     // (Its tab still showing: popped out by hand, not switched away from.)
     return dock ? dock.open(videoData, requesting, requesting.docShellIsActive) : open.call(this, parentWin, videoData);
   };
+  // The video changing size (an ad, then the video): the dock takes its new shape. (The player
+  // would move and resize its window: here, that's Astrelle's whole window.)
+  const resize = PictureInPicture.resizePictureInPictureWindow;
+  PictureInPicture.resizePictureInPictureWindow = function (videoData, actorRef) {
+    const win = this.getWeakPipPlayer(actorRef);
+    const dock = win && docked.get(win);
+    return dock ? dock.fit(videoData) : resize.call(this, videoData, actorRef);
+  };
   const close = PictureInPicture.closePipWindow;
   PictureInPicture.closePipWindow = async function (pipWin) {
     const dock = docked.get(pipWin);
@@ -84,13 +92,16 @@ export function init(win) {
     holder.style.bottom = `${Math.round(bottom)}px`;
   };
   win.addEventListener("resize", () => !holder.hidden && place());
+  const shape = videoData => {
+    ratio = videoData.videoWidth > 0 && videoData.videoHeight > 0 ? videoData.videoWidth / videoData.videoHeight : 16 / 9;
+    ratio = Math.min(Math.max(ratio, 1), 2.4);
+  };
 
   const dock = {
     open(videoData, browser, poppedOut) {
       from = browser;
       byHand = poppedOut;
-      ratio = videoData.videoWidth > 0 && videoData.videoHeight > 0 ? videoData.videoWidth / videoData.videoHeight : 16 / 9;
-      ratio = Math.min(Math.max(ratio, 1), 2.4);
+      shape(videoData);
       frame?.remove();
       // (A <browser>, as Firefox's own sidebar hosts its pages: the page's video inside it is drawn.)
       frame = doc.createXULElement("browser");
@@ -111,11 +122,17 @@ export function init(win) {
           try {
             player._openDurationTimerId = player.Glean?.pictureinpicture.windowOpenDuration.start();
           } catch {}
+          // Its window is Astrelle's: never moved or resized from in here.
+          player.resizeTo = player.moveTo = player.resizeBy = player.moveBy = () => {};
           docked.set(player, dock);
           resolve(player);
         };
         frame.addEventListener("load", loaded, true);
       });
+    },
+    fit(videoData) {
+      shape(videoData);
+      if (!holder.hidden) place();
     },
     // The player set up (its page swaps in a new browser for the video): in a window of its own
     // it's drawn as the window shows; here, it's told to be.
