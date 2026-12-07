@@ -1,0 +1,145 @@
+// Video in the sidebar: a video playing when you switch away from its tab keeps playing in the
+// sidebar, above its tools, the sidebar's width, with Firefox's own player controls (play, mute,
+// the seek bar, captions, back to its tab); going back to the tab puts it back in the page. With
+// tabs on top, or the sidebar tucked away (compact mode), it floats in the page's bottom corner.
+// Astrelle places it itself, so it never depends on where the desktop puts a new window (on Linux
+// with Wayland, the middle of the screen).
+//
+// It's Firefox's Picture-in-Picture player, hosted in the window instead of a window of its own:
+// the player page mirrors the video (the page's own video keeps playing, its sound and place
+// intact). A video popped out by hand (its Picture-in-Picture button) still gets a window.
+
+import { SPRING } from "./tab-lens.mjs";
+
+const { PictureInPicture } = ChromeUtils.importESModule("resource://gre/modules/PictureInPicture.sys.mjs");
+
+const PLAYER = "chrome://global/content/pictureinpicture/player.xhtml";
+const docked = new WeakMap(); // a player page's window -> its window's dock
+let requesting = null; // the browser whose video is being asked for right now, if it was switched away from
+
+function routeToDock() {
+  if (PictureInPicture.aetherDock) return;
+  PictureInPicture.aetherDock = true;
+  const handle = PictureInPicture.handlePictureInPictureRequest;
+  PictureInPicture.handlePictureInPictureRequest = async function (wgp, videoData) {
+    const browser = wgp.browsingContext.top.embedderElement;
+    // Switched away from (its tab in the background), not popped out by hand: to the dock.
+    const docking = requesting = browser && !browser.docShellIsActive ? browser : null;
+    try {
+      return await handle.call(this, wgp, videoData);
+    } finally {
+      requesting = null;
+      docking?.ownerGlobal.aetherVideoDock?.shown();
+    }
+  };
+  const open = PictureInPicture.openPipWindow;
+  PictureInPicture.openPipWindow = function (parentWin, videoData) {
+    const dock = requesting && parentWin.aetherVideoDock;
+    return dock ? dock.open(videoData, requesting) : open.call(this, parentWin, videoData);
+  };
+  const close = PictureInPicture.closePipWindow;
+  PictureInPicture.closePipWindow = async function (pipWin) {
+    const dock = docked.get(pipWin);
+    return dock ? dock.close() : close.call(this, pipWin);
+  };
+}
+
+export function init(win) {
+  routeToDock();
+  const doc = win.document;
+  const reducedMotion = win.matchMedia("(prefers-reduced-motion: reduce)");
+  const holder = doc.createElementNS("http://www.w3.org/1999/xhtml", "div");
+  holder.id = "aether-video-dock";
+  holder.hidden = true;
+  doc.documentElement.append(holder);
+  let frame = null;
+  let ratio = 16 / 9;
+  let from = null; // the browser whose video it is
+
+  // Where it goes: in the sidebar, above its tools, as wide as it; else the page's bottom corner.
+  const place = () => {
+    const sidebar = doc.querySelector("sidebar-main");
+    const rtl = win.getComputedStyle(doc.documentElement).direction === "rtl";
+    const box = sidebar?.getBoundingClientRect();
+    const inSidebar = Services.prefs.getBoolPref("sidebar.verticalTabs", false) && box?.width > 120
+      && sidebar.checkVisibility() && !doc.documentElement.hasAttribute("aether-compact");
+    let width, left, bottom;
+    if (inSidebar) {
+      const tools = sidebar.shadowRoot?.querySelector(".tools-and-extensions")?.getBoundingClientRect();
+      width = box.width - 16;
+      left = box.left + 8;
+      bottom = win.innerHeight - (tools?.top ? tools.top - 8 : box.bottom - 8);
+    } else {
+      const page = doc.getElementById("tabbrowser-tabbox")?.getBoundingClientRect() ?? { left: 0, right: win.innerWidth, bottom: win.innerHeight };
+      width = Math.min(340, (page.right - page.left) / 3);
+      left = rtl ? page.left + 16 : page.right - 16 - width;
+      bottom = win.innerHeight - page.bottom + 16;
+    }
+    holder.toggleAttribute("in-sidebar", inSidebar);
+    holder.style.width = `${Math.round(width)}px`;
+    holder.style.height = `${Math.round(width / ratio)}px`;
+    holder.style.left = `${Math.round(left)}px`;
+    holder.style.bottom = `${Math.round(bottom)}px`;
+  };
+  win.addEventListener("resize", () => !holder.hidden && place());
+
+  const dock = {
+    open(videoData, browser) {
+      from = browser;
+      ratio = videoData.videoWidth > 0 && videoData.videoHeight > 0 ? videoData.videoWidth / videoData.videoHeight : 16 / 9;
+      ratio = Math.min(Math.max(ratio, 1), 2.4);
+      frame?.remove();
+      // (A <browser>, as Firefox's own sidebar hosts its pages: the page's video inside it is drawn.)
+      frame = doc.createXULElement("browser");
+      frame.setAttribute("disableglobalhistory", "true");
+      holder.replaceChildren(frame);
+      frame.loadURI(Services.io.newURI(PLAYER), { triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal() });
+      holder.hidden = false;
+      place();
+      if (!reducedMotion.matches) {
+        holder.animate([{ opacity: 0, translate: "0 16px", scale: "0.94" }, { opacity: 1, translate: "0 0", scale: "1" }],
+          { duration: 420, easing: SPRING });
+      }
+      return new Promise(resolve => {
+        const loaded = event => {
+          if (event.target !== frame.contentDocument) return;
+          frame.removeEventListener("load", loaded, true);
+          const player = frame.contentWindow;
+          try {
+            player._openDurationTimerId = player.Glean?.pictureinpicture.windowOpenDuration.start();
+          } catch {}
+          docked.set(player, dock);
+          resolve(player);
+        };
+        frame.addEventListener("load", loaded, true);
+      });
+    },
+    // The player set up (its page swaps in a new browser for the video): in a window of its own
+    // it's drawn as the window shows; here, it's told to be.
+    shown() {
+      const inner = frame?.contentDocument?.getElementById("browser");
+      if (inner) inner.docShellIsActive = true;
+    },
+    async close() {
+      const going = frame;
+      if (!going) return;
+      if (!reducedMotion.matches) {
+        await holder.animate([{ opacity: 1, translate: "0 0", scale: "1" }, { opacity: 0, translate: "0 16px", scale: "0.94" }],
+          { duration: 220, easing: "ease-in", fill: "forwards" }).finished.catch(() => {});
+      }
+      if (frame === going) {
+        frame = null;
+        from = null;
+        holder.hidden = true;
+        for (const a of holder.getAnimations()) a.cancel();
+      }
+      going.remove(); // its page unloads: Firefox puts the video back in its page
+    },
+  };
+  win.aetherVideoDock = dock;
+  // Back to its tab, or its tab closed: back in its page (the dock goes, and with it the player).
+  const tabs = win.gBrowser.tabContainer;
+  const home = event => from && event.target.linkedBrowser === from && dock.close();
+  tabs.addEventListener("TabSelect", home);
+  tabs.addEventListener("TabClose", home);
+}

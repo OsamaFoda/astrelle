@@ -1,0 +1,58 @@
+// timeout: 90
+// A video playing when you switch away from its tab keeps playing in the sidebar (Firefox's
+// player, hosted above the sidebar's tools, as wide as it), not in a window of its own; going back
+// to its tab puts it back. No real website, no media file: a server on this computer, and a video
+// drawn by the page itself.
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const until = async (test, ms = 10000) => {
+  for (const end = Date.now() + ms; Date.now() < end; await wait(100)) if (await test()) return true;
+  return false;
+};
+const page = '<!doctype html><meta charset=utf-8><title>video</title><body style="margin:0">'
+  + '<video id="v" width="640" height="360" muted></video><canvas id="c" width="640" height="360" hidden></canvas><script>'
+  + 'const c = document.getElementById("c"), g = c.getContext("2d"); let n = 0;'
+  + 'setInterval(() => { g.fillStyle = `hsl(${n++ % 360} 60% 50%)`; g.fillRect(0, 0, 640, 360); }, 50);'
+  + 'const v = document.getElementById("v"); v.srcObject = c.captureStream(20); v.play();</script>';
+const server = Cc["@mozilla.org/network/server-socket;1"].createInstance(Ci.nsIServerSocket);
+server.init(-1, true, -1);
+server.asyncListen({
+  QueryInterface: ChromeUtils.generateQI(["nsIServerSocketListener"]),
+  onSocketAccepted(socket, transport) {
+    const input = transport.openInputStream(0, 0, 0).QueryInterface(Ci.nsIAsyncInputStream);
+    const output = transport.openOutputStream(Ci.nsITransport.OPEN_BLOCKING, 0, 0);
+    input.asyncWait({
+      QueryInterface: ChromeUtils.generateQI(["nsIInputStreamCallback"]),
+      onInputStreamReady() {
+        const reply = `HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: ${page.length}\r\nConnection: close\r\n\r\n${page}`;
+        try { output.write(reply, reply.length); } catch {}
+        output.close();
+        input.close();
+      },
+    }, 0, 0, Services.tm.mainThread);
+  },
+  onStopListening() {},
+});
+Services.prefs.setStringPref("network.dns.localDomains", "astrelle-video.test");
+Services.prefs.setIntPref("media.autoplay.default", 0);
+Services.prefs.setIntPref("media.videocontrols.picture-in-picture.video-toggle.min-video-secs", 0);
+// (Firefox pops out only videos with sound; this one is drawn, and silent.)
+Services.prefs.setBoolPref("media.videocontrols.picture-in-picture.video-toggle.always-show", true);
+Services.prefs.setBoolPref("sidebar.verticalTabs", true);
+await wait(1000);
+const out = {};
+const videoTab = gBrowser.addTrustedTab(`http://astrelle-video.test:${server.port}/`);
+gBrowser.selectedTab = videoTab;
+await wait(3000);
+const dock = document.getElementById("aether-video-dock");
+gBrowser.selectedTab = gBrowser.addTrustedTab("about:robots");
+out.docked = await until(() => !dock.hidden && dock.querySelector("browser")?.contentDocument?.getElementById("browser"), 8000);
+const box = dock.getBoundingClientRect(), sidebar = document.querySelector("sidebar-main").getBoundingClientRect();
+out.inSidebar = dock.hasAttribute("in-sidebar") && box.left >= sidebar.left && box.right <= sidebar.right + 1 && box.height > 40;
+out.noWindow = ![...Services.wm.getEnumerator(null)].some(w => w.location.href.includes("pictureinpicture/player"));
+gBrowser.selectedTab = videoTab;
+out.backInPage = await until(() => dock.hidden, 5000);
+server.close();
+Services.prefs.clearUserPref("media.autoplay.default");
+Services.prefs.clearUserPref("media.videocontrols.picture-in-picture.video-toggle.min-video-secs");
+Services.prefs.clearUserPref("media.videocontrols.picture-in-picture.video-toggle.always-show");
+return { ok: out.docked && out.inSidebar && out.noWindow && out.backInPage, ...out, box: [box.left, box.width, box.height], sidebar: [sidebar.left, sidebar.width] };
