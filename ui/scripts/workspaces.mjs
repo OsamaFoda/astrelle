@@ -89,7 +89,9 @@ export function init(win) {
   const active = () => resolve(SessionStore.getCustomWindowValue(win, KEY)) || workspaces()[0].id;
   const workspaceOf = tab => SessionStore.getCustomTabValue(tab, KEY) || null;
   const assign = (tab, id) => SessionStore.setCustomTabValue(tab, KEY, id);
-  const tabsIn = id => gBrowser.tabs.filter(t => !t.pinned && workspaceOf(t) === id);
+  // Pinned tabs, and pinned split views (scripts/split-view.mjs), are in every workspace.
+  const everywhere = t => t.pinned || !!SessionStore.getCustomTabValue(t, "aether-split-pinned");
+  const tabsIn = id => gBrowser.tabs.filter(t => !everywhere(t) && workspaceOf(t) === id);
 
   // Show the active workspace's tabs and hide the rest. Tabs of a deleted workspace join its heir,
   // and tabs with no workspace join the active one.
@@ -97,7 +99,7 @@ export function init(win) {
     const current = active();
     const known = new Set(workspaces().map(w => w.id));
     for (const tab of gBrowser.tabs) {
-      if (tab.pinned) continue;
+      if (everywhere(tab)) continue;
       if (!known.has(workspaceOf(tab))) assign(tab, resolve(workspaceOf(tab)) || current);
       if (workspaceOf(tab) === current) gBrowser.showTab(tab);
       else if (!tab.selected) gBrowser.hideTab(tab);
@@ -149,7 +151,7 @@ export function init(win) {
     // Land on the tab last used there (a pinned one too: they're in every workspace, so it's
     // remembered which one you were on in each), or a fresh new tab if the workspace is empty.
     const remembered = lastIn.get(id)?.deref();
-    const last = remembered?.isConnected && !remembered.closing && (remembered.pinned || tabs.includes(remembered))
+    const last = remembered?.isConnected && !remembered.closing && (everywhere(remembered) || tabs.includes(remembered))
       ? remembered : tabs.sort((a, b) => b.lastAccessed - a.lastAccessed)[0];
     if (last) gBrowser.selectedTab = last;
     else win.BrowserCommands.openTab();
@@ -162,7 +164,7 @@ export function init(win) {
     // A split view's tabs move together: half of one left behind would be hidden in its workspace.
     tabs = [...new Set(tabs.flatMap(tab => tab.splitview?.tabs ?? [tab]))];
     for (const tab of tabs) {
-      if (tab.pinned) continue;
+      if (everywhere(tab)) continue;
       if (tab.selected && id !== active()) {
         const next = gBrowser._findTabToBlurTo(tab, tabs);
         if (next) gBrowser.selectedTab = next;
@@ -188,7 +190,7 @@ export function init(win) {
   // previous workspace, and you go with it, as Ctrl+Shift+Page Down takes a tab along the tab strip.
   function moveBy(step) {
     const tab = gBrowser.selectedTab;
-    if (!tab || tab.pinned || workspaces().length < 2) return;
+    if (!tab || everywhere(tab) || workspaces().length < 2) return;
     const id = neighbour(step);
     moveTabs(tab.multiselected ? gBrowser.selectedTabs : [tab], id);
     switchTo(id);
@@ -224,7 +226,7 @@ export function init(win) {
     const heir = list.find(w => w.id !== id);
     // Its tabs move in every window, so count them all (a window still opening has none yet).
     const windows = [...Services.wm.getEnumerator("navigator:browser")];
-    const count = windows.flatMap(w => w.gBrowser?.tabs ?? []).filter(t => !t.pinned && workspaceOf(t) === id).length;
+    const count = windows.flatMap(w => w.gBrowser?.tabs ?? []).filter(t => !everywhere(t) && workspaceOf(t) === id).length;
     const ok = Services.prompt.confirm(win, tr("astrelle-workspace-delete-title"),
       tr("astrelle-workspace-delete-prompt", { name: list.find(w => w.id === id).name, tabs: count, heir: heir.name }));
     if (ok) deleteWorkspace(id);
@@ -361,7 +363,7 @@ export function init(win) {
     if (event.target !== tabMenu) return;
     const tab = win.TabContextMenu.contextTab;
     const tabs = tab?.multiselected ? gBrowser.selectedTabs : [tab];
-    moveMenu.hidden = !tab || tab.pinned || workspaces().length < 2;
+    moveMenu.hidden = !tab || everywhere(tab) || workspaces().length < 2;
     // For the tab you're on, the next and previous workspaces show the keys that move it there.
     const keyFor = id => shortcutsOf(commandById(id))[0];
     const keys = tab?.selected && !moveMenu.hidden ?
@@ -380,8 +382,8 @@ export function init(win) {
   // the window and every other workspace's tabs with it.
   const firefoxRemoveTab = gBrowser.removeTab;
   gBrowser.removeTab = function (tab, ...rest) {
-    const elsewhere = () => this.tabs.some(t => t !== tab && !t.pinned && !t.closing && workspaceOf(t) !== active());
-    if (tab && !tab.pinned && !tab.closing && tab.visible && this.visibleTabs.length === 1 && elsewhere()) {
+    const elsewhere = () => this.tabs.some(t => t !== tab && !everywhere(t) && !t.closing && workspaceOf(t) !== active());
+    if (tab && !everywhere(tab) && !tab.closing && tab.visible && this.visibleTabs.length === 1 && elsewhere()) {
       win.BrowserCommands.openTab();
     }
     return firefoxRemoveTab.call(this, tab, ...rest);
@@ -405,7 +407,7 @@ export function init(win) {
   container.addEventListener("TabSelect", event => {
     win.setTimeout(() => event.target.selected && lastIn.set(active(), new WeakRef(event.target)));
     const ws = workspaceOf(event.target);
-    if (!event.target.pinned && ws && ws !== active() && workspaces().some(w => w.id === ws)) {
+    if (!everywhere(event.target) && ws && ws !== active() && workspaces().some(w => w.id === ws)) {
       const from = active();
       SessionStore.setCustomWindowValue(win, KEY, ws);
       apply();
@@ -424,7 +426,7 @@ export function init(win) {
   Services.prefs.addObserver(LIST, onListChange);
   win.addEventListener("unload", () => Services.prefs.removeObserver(LIST, onListChange), { once: true });
 
-  win.aetherWorkspaces = { render, apply, switchTo, switchBy, moveTabs, moveBy, active, workspaceOf, create, rename, remove, deleteWorkspace };
+  win.aetherWorkspaces = { adopt: tab => assign(tab, active()), render, apply, switchTo, switchBy, moveTabs, moveBy, active, workspaceOf, create, rename, remove, deleteWorkspace };
   // A window made from a moved tab ("Move to New Window", or dragged out) opens on its workspace.
   if (!SessionStore.getCustomWindowValue(win, KEY)) {
     const moved = resolve(workspaceOf(gBrowser.selectedTab));

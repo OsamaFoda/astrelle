@@ -13,6 +13,13 @@ astrelle-settings-menu = Настройки Astrelle…
 astrelle-settings = Настройки Astrelle
 astrelle-split-view = Разделённый вид
 astrelle-split-view-tooltip = Разделённый вид: показать две вкладки рядом ({ $keys })
+astrelle-split-layout-side = Две рядом
+astrelle-split-layout-stacked = Одна над другой
+astrelle-split-layout-three = Три рядом
+astrelle-split-layout-main-side = Одна большая, две рядом
+astrelle-split-layout-main-top = Одна большая, две снизу
+astrelle-split-layout-grid = Четыре сеткой
+astrelle-split-separate = Разделить вкладки
 astrelle-peek-open-in-tab = Открыть во вкладке
 astrelle-peek-close = Закрыть (Esc)
 

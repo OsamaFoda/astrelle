@@ -13,6 +13,13 @@ astrelle-settings-menu = Paramètres d’Astrelle…
 astrelle-settings = Paramètres d’Astrelle
 astrelle-split-view = Vue partagée
 astrelle-split-view-tooltip = Vue partagée : afficher deux onglets côte à côte ({ $keys })
+astrelle-split-layout-side = Deux côte à côte
+astrelle-split-layout-stacked = L’un au-dessus de l’autre
+astrelle-split-layout-three = Trois côte à côte
+astrelle-split-layout-main-side = Un grand, deux à côté
+astrelle-split-layout-main-top = Un grand, deux en dessous
+astrelle-split-layout-grid = Quatre en grille
+astrelle-split-separate = Séparer les onglets
 astrelle-peek-open-in-tab = Ouvrir dans un onglet
 astrelle-peek-close = Fermer (Échap)
 

@@ -1,0 +1,59 @@
+// timeout: 60
+// Split View's layouts: picked from the toolbar button's picker, the current tab is split that way
+// (new tabs for the panes it needs), its pages laid out on the page area as picked and its tabs in
+// the sidebar the same way; picking fewer panes lets the last tabs go; two side by side is
+// Firefox's own, with its divider. The layout is kept with the tabs.
+const wait = ms => new Promise(r => setTimeout(r, ms));
+Services.prefs.setBoolPref("sidebar.verticalTabs", true);
+await wait(800);
+const S = window.aetherSplitView;
+const out = {};
+const r = el => el.getBoundingClientRect();
+const panel = tab => document.getElementById(tab.linkedPanel);
+const near = (x, y) => Math.abs(x - y) <= 2;
+gBrowser.selectedTab = gBrowser.addTrustedTab("about:robots");
+const first = gBrowser.selectedTab;
+await wait(500);
+// The picker: six layouts, and no "Separate" while not split.
+S.pick(document.getElementById("aether-split-view"));
+const picker = document.getElementById("aether-split-picker");
+await new Promise(res => picker.state === "open" ? res() : picker.addEventListener("popupshown", res, { once: true }));
+out.picker = picker.querySelectorAll(".aether-split-layout").length === 6 && picker.querySelector(".aether-split-separate").hidden;
+picker.hidePopup();
+await wait(300);
+// One large, two beside it.
+S.choose("main-side");
+await wait(1200);
+let sv = first.splitview;
+const tp = document.getElementById("tabbrowser-tabpanels");
+out.three = sv?.tabs.length === 3 && tp.getAttribute("aether-layout") === "main-side";
+if (sv) {
+  const [a, b, c] = sv.tabs.map(t => r(panel(t)));
+  out.mainSide = a.height > b.height * 1.8 && near(a.top, b.top) && near(b.left, c.left) && c.top > b.bottom && a.right < b.left;
+  // In the sidebar, its tabs make the same shape: the first spans both rows.
+  const [ta, tb, tc] = sv.tabs.map(t => r(t));
+  out.sidebarMap = ta.height > tb.height * 1.5 && near(tb.left, tc.left) && tc.top > tb.top;
+  out.kept = SessionStore.getCustomTabValue(sv.tabs[0], "aether-split-layout") === "main-side";
+}
+// Four in a grid: one more tab.
+gBrowser.selectedTab = first;
+S.choose("grid");
+await wait(1200);
+sv = first.splitview;
+if (sv) {
+  const p = sv.tabs.map(t => r(panel(t)));
+  out.grid = sv.tabs.length === 4 && near(p[0].top, p[1].top) && near(p[2].top, p[3].top) && near(p[0].left, p[2].left) && p[2].top > p[0].bottom;
+}
+// Back to two side by side: the last two let go, Firefox's own layout and divider.
+gBrowser.selectedTab = first;
+S.choose("side");
+await wait(1200);
+sv = first.splitview;
+out.side = sv?.tabs.length === 2 && !tp.hasAttribute("aether-layout")
+  && [...tp.querySelectorAll(".split-view-splitter")].some(el => el.checkVisibility());
+// Separate.
+gBrowser.selectedTab = first;
+window.BrowserCommands.separateTabSplitView();
+await wait(800);
+out.separated = !first.splitview && !tp.hasAttribute("aether-layout");
+return { ok: Object.values(out).every(Boolean) && Object.keys(out).length === 8, ...out };

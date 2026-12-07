@@ -1,13 +1,37 @@
-// A "Split View" toolbar button for Firefox's own split view: click it to put a second tab beside
-// the current one, and click it again to separate them. Also Ctrl+Alt+S (⌘⌥S; its shortcut is the command list's, scripts/commands.mjs). Firefox only offers this
-// from the tab right-click menu. The new tab is Astrelle's New Tab page, rather than Firefox's own
-// page for it, which doesn't look like Astrelle (the address bar still finds your open tabs).
+// A "Split View" toolbar button for Firefox's own split view: click it to pick how the page is
+// split (two side by side or one above the other, three side by side, one large with two beside
+// it or below it, four in a grid), or to separate the tabs again. Ctrl+Alt+S (⌘⌥S; its shortcut
+// is the command list's, scripts/commands.mjs) puts a second tab beside the current one, or
+// separates them. Firefox only offers two side by side, from the tab right-click menu. The new
+// tabs are Astrelle's New Tab page, rather than Firefox's own page for it, which doesn't look like
+// Astrelle (the address bar still finds your open tabs).
+//
+// Firefox shows any number of a split view's pages at once, in a row; Astrelle lays them out
+// (a grid on the page area, styles/aether.css), and the split view's tabs in the sidebar are laid
+// out the same way, a small map of the page. The layout is kept with the tabs, across restarts.
+//
+// Pinning a tab of a split view pins the split view: Firefox won't keep pinned tabs together (a
+// pinned tab leaves its split view), so it stays a split view, first in the tab list under the
+// pinned tabs, in every workspace (scripts/workspaces.mjs), its tabs without close buttons, kept so
+// across restarts. Unpinning one of its tabs unpins it.
 
+const { SessionStore } = ChromeUtils.importESModule("resource:///modules/sessionstore/SessionStore.sys.mjs");
 const { CustomizableUI } = ChromeUtils.importESModule("moz-src:///browser/components/customizableui/CustomizableUI.sys.mjs");
 import { tr } from "./l10n.mjs";
 import { commandById, shortcutsOf } from "./commands.mjs";
 
 const WIDGET = "aether-split-view";
+
+// The layouts, as grid areas: the panes, in the split view's order, are a, b, c, d.
+export const LAYOUTS = [
+  { id: "side", count: 2, areas: '"a b"' },
+  { id: "stacked", count: 2, areas: '"a" "b"' },
+  { id: "three", count: 3, areas: '"a b c"' },
+  { id: "main-side", count: 3, areas: '"a b" "a c"' },
+  { id: "main-top", count: 3, areas: '"a a" "b c"' },
+  { id: "grid", count: 4, areas: '"a b" "c d"' },
+];
+const PANES = ["a", "b", "c", "d"];
 
 function toggle(win) {
   if (win.gBrowser.selectedTab?.splitview) win.BrowserCommands.separateTabSplitView();
@@ -26,7 +50,8 @@ try {
       node.setAttribute("overflows", "false");
     },
     onCommand(event) {
-      toggle(event.target.ownerDocument.defaultView);
+      const win = event.target.ownerDocument.defaultView;
+      win.aetherSplitView.pick(event.target);
     },
   });
 } catch {
@@ -62,12 +87,211 @@ export function init(win) {
   };
   gBrowser.addTabsProgressListener({ onLocationChange: () => win.setTimeout(tidyFooters, 0) });
 
+  // ----- Pinned split views --------------------------------------------------------------------
+  const PINNED = "aether-split-pinned"; // kept with the tabs (SessionStore)
+  const isPinnedSplit = tab => !!tab && !!SessionStore.getCustomTabValue(tab, PINNED);
+  const markPinned = sv => {
+    const pinned = sv.tabs.length > 0 && sv.tabs.every(isPinnedSplit);
+    sv.toggleAttribute("aether-pinned", pinned);
+    for (const tab of sv.tabs) tab.toggleAttribute("aether-pinned", pinned);
+  };
+  // First in the list of tabs that aren't pinned, after any other pinned split views.
+  const toTop = sv => {
+    const target = [...gBrowser.tabs].find(t => !t.pinned && !isPinnedSplit(t) && !t.hidden);
+    const element = target?.splitview ?? target;
+    if (element && element !== sv) gBrowser.moveTabsBefore([sv], element);
+  };
+  const pinSplit = sv => {
+    if (sv.tabs.every(isPinnedSplit)) return;
+    for (const tab of sv.tabs) SessionStore.setCustomTabValue(tab, PINNED, "1");
+    markPinned(sv);
+    toTop(sv);
+    win.aetherWorkspaces?.apply();
+  };
+  const unpinSplit = sv => {
+    for (const tab of sv.tabs) {
+      SessionStore.deleteCustomTabValue(tab, PINNED);
+      win.aetherWorkspaces?.adopt(tab);
+    }
+    markPinned(sv);
+    win.aetherWorkspaces?.apply();
+  };
+  const firefoxPin = gBrowser.pinTab;
+  gBrowser.pinTab = function (tab, ...rest) {
+    if (tab?.splitview && !tab.pinned) return pinSplit(tab.splitview);
+    return firefoxPin.call(this, tab, ...rest);
+  };
+  const firefoxUnpin = gBrowser.unpinTab;
+  gBrowser.unpinTab = function (tab, ...rest) {
+    if (tab?.splitview && isPinnedSplit(tab)) return unpinSplit(tab.splitview);
+    return firefoxUnpin.call(this, tab, ...rest);
+  };
+  // Its tabs' menu offers to unpin it, not to pin it.
+  doc.getElementById("tabContextMenu")?.addEventListener("popupshowing", event => {
+    if (event.target.id !== "tabContextMenu") return;
+    const tab = win.TabContextMenu.contextTab;
+    if (!isPinnedSplit(tab) || !tab.splitview) return;
+    const multi = gBrowser.multiselected;
+    doc.getElementById("context_pinTab").hidden = true;
+    doc.getElementById("context_pinSelectedTabs").hidden = true;
+    doc.getElementById("context_unpinTab").hidden = multi;
+    doc.getElementById("context_unpinSelectedTabs").hidden = !multi;
+  });
+  // A tab leaving a pinned split view (separated, or the split view broken up) is no longer pinned.
+  const tidyPinned = () => {
+    for (const tab of gBrowser.tabs) {
+      if (!tab.splitview && isPinnedSplit(tab)) {
+        SessionStore.deleteCustomTabValue(tab, PINNED);
+        tab.removeAttribute("aether-pinned");
+        win.aetherWorkspaces?.adopt(tab);
+      }
+    }
+    for (const sv of doc.querySelectorAll("tab-split-view-wrapper")) markPinned(sv);
+  };
+  // (Restored after a restart, its tabs are pinned before they're a split view again: not tidied
+  // away until the session is in.)
+  let restoring = true;
+  SessionStore.promiseAllWindowsRestored?.then(() => win.setTimeout(() => (restoring = false, tidyPinned()), 500));
+
+  for (const type of ["TabSelect", "SplitViewCreated", "SplitViewRemoved", "SplitViewTabChange", "SSTabRestored"]) {
+    win.addEventListener(type, () => win.setTimeout(() => (restoring ? doc.querySelectorAll("tab-split-view-wrapper").forEach(markPinned) : tidyPinned()), 0), true);
+  }
+
   for (const type of ["TabSelect", "SplitViewCreated", "SplitViewRemoved", "TabSplitViewActivate", "TabSplitViewDeactivate"]) {
     win.addEventListener(type, () => win.setTimeout(() => (update(), tidyFooters()), 0), true);
   }
 
-  // For the command list (scripts/commands.mjs).
-  win.aetherSplitView = { toggle: () => toggle(win) };
+  // ----- Layouts ------------------------------------------------------------------------------
+  const KEY = "aether-split-layout"; // kept with the tabs (SessionStore)
+  const layoutOf = sv => {
+    const n = sv.tabs.length;
+    const chosen = LAYOUTS.find(l => l.id === sv.getAttribute("aether-layout") && l.count === n);
+    return chosen ?? LAYOUTS.find(l => l.count === n) ?? null;
+  };
+  const tabpanels = doc.getElementById("tabbrowser-tabpanels");
+  // Each split view's tabs, and the panes of the one showing, take their place in its layout.
+  const arrange = () => {
+    for (const el of doc.querySelectorAll("[aether-pane]")) {
+      if (!el.closest?.("tab-split-view-wrapper") && !el.classList.contains("split-view-panel")) el.removeAttribute("aether-pane");
+    }
+    for (const sv of doc.querySelectorAll("tab-split-view-wrapper")) {
+      if (!sv.hasAttribute("aether-layout")) {
+        const saved = sv.tabs[0] && SessionStore.getCustomTabValue(sv.tabs[0], KEY);
+        if (saved) sv.setAttribute("aether-layout", saved);
+      }
+      const layout = layoutOf(sv);
+      sv.setAttribute("aether-shape", layout?.id ?? "side");
+      sv.style.setProperty("--aether-split-areas", layout?.areas ?? "");
+      sv.style.setProperty("--aether-split-count", sv.tabs.length);
+      sv.tabs.forEach((tab, i) => {
+        tab.setAttribute("aether-pane", PANES[i]);
+        doc.getElementById(tab.linkedPanel)?.setAttribute("aether-pane", PANES[i]);
+      });
+    }
+    const active = gBrowser.selectedTab?.splitview;
+    const layout = active && layoutOf(active);
+    // Two side by side is Firefox's own, with its divider to drag.
+    if (layout && layout.id !== "side") {
+      tabpanels.setAttribute("aether-layout", layout.id);
+      tabpanels.style.setProperty("--aether-split-areas", layout.areas);
+    } else {
+      tabpanels.removeAttribute("aether-layout");
+      tabpanels.style.removeProperty("--aether-split-areas");
+    }
+  };
+  const setLayout = (sv, id) => {
+    sv.setAttribute("aether-layout", id);
+    for (const tab of sv.tabs) SessionStore.setCustomTabValue(tab, KEY, id);
+    arrange();
+  };
+
+  // A layout picked: the current tab split that way, with new tabs for the panes it needs (or,
+  // split already, its tabs added to, or the last ones let go of).
+  const choose = id => {
+    const layout = LAYOUTS.find(l => l.id === id);
+    const tab = gBrowser.selectedTab;
+    if (!layout || !tab || tab.hidden || tab.pinned) return;
+    let sv = tab.splitview;
+    const have = sv ? sv.tabs.length : 1;
+    const fresh = [];
+    for (let i = have; i < layout.count; i++) fresh.push(gBrowser.addTrustedTab(win.BROWSER_NEW_TAB_URL));
+    if (!sv) {
+      sv = gBrowser.addTabSplitView([tab, ...fresh], { insertBefore: tab, trigger: "keyboard_shortcut" });
+    } else if (fresh.length) {
+      sv.addTabs(fresh);
+    } else if (have > layout.count) {
+      const keep = sv.tabs.slice(0, layout.count);
+      if (!keep.includes(tab)) keep[keep.length - 1] = tab;
+      sv.unsplitTabs("menu_separate");
+      sv = gBrowser.addTabSplitView(keep, { insertBefore: keep[0], trigger: "keyboard_shortcut" });
+    }
+    if (!sv) return;
+    setLayout(sv, id);
+    if (fresh.length) gBrowser.selectedTab = fresh[0];
+  };
+
+  // The picker: the layouts as small maps of the page, the current one lit; and Separate.
+  let picker = null;
+  const makePicker = () => {
+    picker = doc.createXULElement("panel");
+    picker.id = "aether-split-picker";
+    picker.setAttribute("type", "arrow");
+    picker.setAttribute("role", "dialog");
+    picker.setAttribute("aria-label", tr("astrelle-split-view"));
+    const box = doc.createElement("div");
+    box.className = "aether-split-picker";
+    const grid = doc.createElement("div");
+    grid.className = "aether-split-layouts";
+    for (const layout of LAYOUTS) {
+      const button = doc.createElement("button");
+      button.className = "aether-split-layout";
+      button.dataset.layout = layout.id;
+      button.title = tr(`astrelle-split-layout-${layout.id}`);
+      button.setAttribute("aria-label", button.title);
+      const map = doc.createElement("span");
+      map.className = "aether-split-map";
+      map.style.gridTemplateAreas = layout.areas;
+      for (let i = 0; i < layout.count; i++) {
+        const pane = doc.createElement("span");
+        pane.style.gridArea = PANES[i];
+        map.append(pane);
+      }
+      button.append(map);
+      button.addEventListener("click", () => {
+        picker.hidePopup();
+        choose(layout.id);
+      });
+      grid.append(button);
+    }
+    const separate = doc.createElement("button");
+    separate.className = "aether-split-separate";
+    separate.textContent = tr("astrelle-split-separate");
+    separate.addEventListener("click", () => {
+      picker.hidePopup();
+      if (gBrowser.selectedTab?.splitview) win.BrowserCommands.separateTabSplitView();
+    });
+    box.append(grid, separate);
+    picker.append(box);
+    doc.getElementById("mainPopupSet").append(picker);
+  };
+  const pick = anchor => {
+    if (!picker) makePicker();
+    const sv = gBrowser.selectedTab?.splitview;
+    const current = sv && layoutOf(sv)?.id;
+    for (const button of picker.querySelectorAll(".aether-split-layout")) {
+      button.toggleAttribute("checked", button.dataset.layout === current);
+      button.disabled = !!gBrowser.selectedTab?.pinned;
+    }
+    picker.querySelector(".aether-split-separate").hidden = !sv;
+    picker.openPopup(anchor?.isConnected && anchor.checkVisibility() ? anchor : doc.getElementById(WIDGET), "bottomleft topleft");
+  };
+
+  for (const type of ["TabSelect", "SplitViewCreated", "SplitViewRemoved", "TabSplitViewActivate", "TabSplitViewDeactivate", "SplitViewTabChange", "SSTabRestored"]) {
+    win.addEventListener(type, () => win.setTimeout(arrange, 0), true);
+  }
+
+  // For the command list (scripts/commands.mjs), and the toolbar button.
+  win.aetherSplitView = { toggle: () => toggle(win), pick, choose, layoutOf, isPinnedSplit };
 
   update();
 }

@@ -13,6 +13,13 @@ astrelle-settings-menu = Astrelle Settings…
 astrelle-settings = Astrelle Settings
 astrelle-split-view = Split View
 astrelle-split-view-tooltip = Split View: show two tabs side by side ({ $keys })
+astrelle-split-layout-side = Two side by side
+astrelle-split-layout-stacked = One above the other
+astrelle-split-layout-three = Three side by side
+astrelle-split-layout-main-side = One large, two beside it
+astrelle-split-layout-main-top = One large, two below it
+astrelle-split-layout-grid = Four in a grid
+astrelle-split-separate = Separate tabs
 astrelle-peek-open-in-tab = Open in tab
 astrelle-peek-close = Close (Esc)
 

@@ -13,6 +13,13 @@ astrelle-settings-menu = Astrelle-Einstellungen…
 astrelle-settings = Astrelle-Einstellungen
 astrelle-split-view = Geteilte Ansicht
 astrelle-split-view-tooltip = Geteilte Ansicht: zwei Tabs nebeneinander anzeigen ({ $keys })
+astrelle-split-layout-side = Zwei nebeneinander
+astrelle-split-layout-stacked = Übereinander
+astrelle-split-layout-three = Drei nebeneinander
+astrelle-split-layout-main-side = Einer groß, zwei daneben
+astrelle-split-layout-main-top = Einer groß, zwei darunter
+astrelle-split-layout-grid = Vier im Raster
+astrelle-split-separate = Tabs trennen
 astrelle-peek-open-in-tab = In Tab öffnen
 astrelle-peek-close = Schließen (Esc)
 

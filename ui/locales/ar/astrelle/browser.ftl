@@ -14,6 +14,13 @@ astrelle-settings-menu = إعدادات Astrelle…
 astrelle-settings = إعدادات Astrelle
 astrelle-split-view = العرض المُقسَّم
 astrelle-split-view-tooltip = العرض المُقسَّم: علامتا تبويب متجاورتان ({ $keys })
+astrelle-split-layout-side = اثنتان متجاورتان
+astrelle-split-layout-stacked = واحدة فوق الأخرى
+astrelle-split-layout-three = ثلاث متجاورة
+astrelle-split-layout-main-side = واحدة كبيرة وبجانبها اثنتان
+astrelle-split-layout-main-top = واحدة كبيرة وتحتها اثنتان
+astrelle-split-layout-grid = أربع في شبكة
+astrelle-split-separate = فصل علامات التبويب
 astrelle-peek-open-in-tab = فتح في علامة تبويب
 astrelle-peek-close = إغلاق (Esc)
 

@@ -13,6 +13,13 @@ astrelle-settings-menu = Astrelle 设置…
 astrelle-settings = Astrelle 设置
 astrelle-split-view = 分屏视图
 astrelle-split-view-tooltip = 分屏视图：并排显示两个标签页（{ $keys }）
+astrelle-split-layout-side = 两个并排
+astrelle-split-layout-stacked = 上下排列
+astrelle-split-layout-three = 三个并排
+astrelle-split-layout-main-side = 一大，旁边两个
+astrelle-split-layout-main-top = 一大，下面两个
+astrelle-split-layout-grid = 四宫格
+astrelle-split-separate = 分开标签页
 astrelle-peek-open-in-tab = 在标签页中打开
 astrelle-peek-close = 关闭（Esc）
 

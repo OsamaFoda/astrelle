@@ -13,6 +13,13 @@ astrelle-settings-menu = Configurações do Astrelle…
 astrelle-settings = Configurações do Astrelle
 astrelle-split-view = Visão dividida
 astrelle-split-view-tooltip = Visão dividida: mostrar duas abas lado a lado ({ $keys })
+astrelle-split-layout-side = Duas lado a lado
+astrelle-split-layout-stacked = Uma acima da outra
+astrelle-split-layout-three = Três lado a lado
+astrelle-split-layout-main-side = Uma grande, duas ao lado
+astrelle-split-layout-main-top = Uma grande, duas abaixo
+astrelle-split-layout-grid = Quatro em grade
+astrelle-split-separate = Separar abas
 astrelle-peek-open-in-tab = Abrir em uma aba
 astrelle-peek-close = Fechar (Esc)
 

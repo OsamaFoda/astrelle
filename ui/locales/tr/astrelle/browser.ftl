@@ -13,6 +13,13 @@ astrelle-settings-menu = Astrelle ayarları…
 astrelle-settings = Astrelle ayarları
 astrelle-split-view = Bölünmüş görünüm
 astrelle-split-view-tooltip = Bölünmüş görünüm: iki sekmeyi yan yana göster ({ $keys })
+astrelle-split-layout-side = İkisi yan yana
+astrelle-split-layout-stacked = Biri diğerinin üstünde
+astrelle-split-layout-three = Üçü yan yana
+astrelle-split-layout-main-side = Bir büyük, yanında iki
+astrelle-split-layout-main-top = Bir büyük, altında iki
+astrelle-split-layout-grid = Dördü ızgarada
+astrelle-split-separate = Sekmeleri ayır
 astrelle-peek-open-in-tab = Sekmede aç
 astrelle-peek-close = Kapat (Esc)
 

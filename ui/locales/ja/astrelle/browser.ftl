@@ -13,6 +13,13 @@ astrelle-settings-menu = Astrelle の設定…
 astrelle-settings = Astrelle の設定
 astrelle-split-view = 分割ビュー
 astrelle-split-view-tooltip = 分割ビュー: 2 つのタブを並べて表示します ({ $keys })
+astrelle-split-layout-side = 2 つを横に並べる
+astrelle-split-layout-stacked = 上下に並べる
+astrelle-split-layout-three = 3 つを横に並べる
+astrelle-split-layout-main-side = 大 1 つ、横に 2 つ
+astrelle-split-layout-main-top = 大 1 つ、下に 2 つ
+astrelle-split-layout-grid = 4 つをグリッドに
+astrelle-split-separate = タブを分ける
 astrelle-peek-open-in-tab = タブで開く
 astrelle-peek-close = 閉じる (Esc)
 
