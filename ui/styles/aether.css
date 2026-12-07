@@ -1509,7 +1509,24 @@ notification-message::before {
   to { opacity: 0.8; scale: 0.97; }
 }
 
+/* (Centred on the star, round: Firefox's is a strip as tall as the tab, a fixed way along it, which
+ * in Astrelle's pinned tiles is left of the star, and spreads out sideways.) */
+.tab-loading-burst::before {
+  width: 16px !important;
+  height: 16px !important;
+  top: 50%;
+  margin-top: -8px;
+  margin-inline-start: 8px !important; /* the star's middle is 16px in, in a tab's row */
+}
+
+.tab-loading-burst[pinned]::before {
+  inset-inline-start: 50%;
+  margin-inline-start: -8px !important; /* in a pinned tile, the star is in its middle */
+}
+
 .tab-loading-burst[bursting]::before {
+  border-radius: 50%;
+  clip-path: none !important;
   background: radial-gradient(closest-side, #fff 35%, color-mix(in srgb, #fff 40%, var(--aether-accent)) 60%, var(--aether-accent)) !important;
   animation-name: aether-supernova !important;
   animation-duration: 480ms !important;
@@ -1519,7 +1536,7 @@ notification-message::before {
 @keyframes aether-supernova {
   0% { opacity: 0.85; transform: scale(1); }
   30% { opacity: 0.5; }
-  100% { opacity: 0; transform: scale(40); }
+  100% { opacity: 0; transform: scale(28); }
 }
 
 /* ---- Veil (scripts/veil-panel.mjs) ----

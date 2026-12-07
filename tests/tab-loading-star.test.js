@@ -23,5 +23,17 @@ tab.setAttribute("bursting", "");
 await wait(30);
 const burst = getComputedStyle(tab.querySelector(".tab-loading-burst"), "::before");
 out.supernova = burst.backgroundImage.includes("radial-gradient") && burst.backgroundImage.includes("rgb(255, 255, 255)") && burst.animationName === "aether-supernova";
+// Centred on the star, in a tab's row and in a pinned tile: its middle where the icon's is.
+const centred = t => {
+  const el = t.querySelector(".tab-loading-burst"), b = el.getBoundingClientRect(), st = getComputedStyle(el, "::before");
+  const icon = t.querySelector(".tab-icon-image").getBoundingClientRect();
+  const x = b.left + parseFloat(st.left) + parseFloat(st.marginLeft) + parseFloat(st.width) / 2;
+  const y = b.top + parseFloat(st.top) + parseFloat(st.marginTop) + parseFloat(st.height) / 2;
+  return Math.abs(x - (icon.left + icon.width / 2)) <= 1.5 && Math.abs(y - (icon.top + icon.height / 2)) <= 1.5 && st.width === st.height;
+};
+out.centredInRow = centred(tab);
+gBrowser.pinTab(tab);
+await wait(800);
+out.centredPinned = centred(tab);
 Services.prefs.clearUserPref("aether.palette");
 return { ok: Object.values(out).every(Boolean), ...out };
