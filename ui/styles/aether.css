@@ -211,11 +211,19 @@ body,
   margin-inline-start: 2px !important;
 }
 
+/* (A moz-button: its highlight is drawn inside it, by these.) */
 .searchmode-switcher {
+  --button-border-radius: 999px !important;
   --button-background-color: transparent !important;
-  --button-background-color-hover: var(--aether-glass-hover) !important;
-  --button-background-color-active: var(--aether-glass-hover) !important;
+  --button-background-color-hover: rgba(255, 255, 255, 0.45) !important;
+  --button-background-color-active: rgba(255, 255, 255, 0.45) !important;
   --button-border-color: transparent !important;
+}
+@media (prefers-color-scheme: dark) {
+  .searchmode-switcher {
+    --button-background-color-hover: rgba(255, 255, 255, 0.1) !important;
+    --button-background-color-active: rgba(255, 255, 255, 0.1) !important;
+  }
 }
 
 /* ---- Sidebar and tabs ---- */

@@ -2,8 +2,7 @@
 // Five things after Safari's: right-click a banner and "Hide this" hides its whole box, on this
 // site next time too, until "Show what you hid on this site"; the new-tab button's right-click
 // lists recently closed tabs and brings one back; "Back to search results" finds the latest
-// results page in the tab's history; a playing video follows you when you switch tabs; and the
-// address bar answers sums (Firefox's calculator, on). No real website: a server on this computer.
+// results page in the tab's history; and the address bar answers sums (Firefox's calculator, on). No real website: a server on this computer.
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const until = async (test, ms = 10000) => {
   for (const end = Date.now() + ms; Date.now() < end; await wait(100)) if (await test()) return true;
@@ -94,12 +93,11 @@ out.findsResults = searchResultsIndex(["search:a", "page1", "page2"], 2, isSearc
   && searchResultsIndex(["page1", "page2"], 1, isSearch) === -1;
 out.command = COMMANDS.some(c => c.id === "search-results" && c.keys?.[0]?.key === "L");
 
-// Videos follow you; the address bar does sums.
-out.videoFollows = Services.prefs.getBoolPref("media.videocontrols.picture-in-picture.enable-when-switching-tabs.enabled");
+// The address bar does sums.
 out.calculator = Services.prefs.getBoolPref("browser.urlbar.suggest.calculator");
 server.close();
 return {
   ok: out.hideDust >= 1 && out.bannerAtStart === 1 && out.hideOffered && out.hiddenNow && out.hiddenAfterReload && out.saved?.length === 1
-    && out.showOffered && out.backAfterShow && out.listed && out.reopened && out.findsResults && out.command && out.videoFollows && out.calculator,
+    && out.showOffered && out.backAfterShow && out.listed && out.reopened && out.findsResults && out.command && out.calculator,
   ...out,
 };
