@@ -2325,7 +2325,7 @@ split-view-footer[aether-own-page] {
   opacity: 0 !important;
 }
 
-/* Clear distractions, in the address bar (scripts/hide-items.mjs): sparkles, lit while cleared. */
+/* Clear distractions, in the address bar (scripts/hide-items.mjs): a broom, lit while cleared. */
 #aether-clean-button .urlbar-icon {
   list-style-image: url("chrome://aether/content/icons/clean.svg");
 }

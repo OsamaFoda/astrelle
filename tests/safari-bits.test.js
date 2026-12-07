@@ -58,6 +58,7 @@ async function rightClick(x, y, item) {
 }
 out.bannerAtStart = await visible();
 out.hideOffered = await rightClick(40, 30, "aether-hide-item");
+out.hideDust = (await limit(ask(gBrowser.selectedBrowser, "count", { selectors: ['div[style*="2147483647"]'] }, "counted"))).n;
 out.hiddenNow = (await visible()) === 0;
 gBrowser.reload();
 await wait(2000);
@@ -98,7 +99,7 @@ out.videoFollows = Services.prefs.getBoolPref("media.videocontrols.picture-in-pi
 out.calculator = Services.prefs.getBoolPref("browser.urlbar.suggest.calculator");
 server.close();
 return {
-  ok: out.bannerAtStart === 1 && out.hideOffered && out.hiddenNow && out.hiddenAfterReload && out.saved?.length === 1
+  ok: out.hideDust >= 1 && out.bannerAtStart === 1 && out.hideOffered && out.hiddenNow && out.hiddenAfterReload && out.saved?.length === 1
     && out.showOffered && out.backAfterShow && out.listed && out.reopened && out.findsResults && out.command && out.videoFollows && out.calculator,
   ...out,
 };

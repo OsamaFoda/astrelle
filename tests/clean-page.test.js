@@ -67,7 +67,9 @@ out.lit = document.getElementById("aether-clean-button").hasAttribute("cleaned")
 await wait(2300);
 out.dustGone = await count(['div[style*="2147483647"]']);
 out.off = await cleanPage(window);
-await wait(300);
+await wait(150);
+out.backDust = await count(['div[style*="2147483647"]']);
+await wait(1500);
 out.back = await count(DISTRACTIONS);
 await open("/app");
 await cleanPage(window);
@@ -76,6 +78,6 @@ out.appStays = await count(["#app"]);
 server.close();
 return {
   ok: out.button && out.before === 4 && out.on === true && out.dust >= 1 && out.after === 0 && out.textStays === 1 && out.lit
-    && out.dustGone === 0 && out.off === false && out.back === 4 && out.appStays === 1,
+    && out.dustGone === 0 && out.off === false && out.backDust >= 1 && out.back === 4 && out.appStays === 1,
   ...out,
 };
