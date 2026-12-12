@@ -104,8 +104,9 @@ export function init(win) {
 
   // Its tile, right after the pinned tabs: the split view's tabs' icons in a row, a dot under the
   // pane you're on; lit while you're on it. A click goes to it (the pane you were last on); its
-  // menu unpins it, separates its tabs or closes them; dragged, it goes elsewhere in the row. The
-  // split view itself leaves the tab list (styles/aether.css).
+  // menu unpins it, separates its tabs or closes them; dragged, it goes elsewhere in the row, or,
+  // let go of over the tab list, is unpinned there. The split view itself leaves the tab list
+  // (styles/aether.css).
   const lastIn = new WeakMap(); // split view -> the tab you were last on in it
   const tiles = new Map(); // split view -> its tile
   let tileMenu = null;
@@ -233,6 +234,21 @@ export function init(win) {
       win.setTimeout(() => (tile.aetherDragged = false), 0);
       tile.removeAttribute("dragging");
       tile.style.removeProperty("translate");
+      // Let go of over the tab list: unpinned, there (as a pinned tab dragged into the list is).
+      const list = gBrowser.tabContainer.arrowScrollbox.getBoundingClientRect();
+      if (e.clientX >= list.left && e.clientX <= list.right && e.clientY >= list.top && e.clientY <= list.bottom) {
+        const over = doc.elementFromPoint(e.clientX, e.clientY)?.closest("tab-split-view-wrapper, tab, .tab-group-label-container");
+        let place = over?.closest("tab-split-view-wrapper") ?? over;
+        if (place?.classList.contains("tab-group-label-container")) place = place.closest("tab-group")?.tabs[0];
+        unpinSplit(sv);
+        if (place && place !== sv && !place.pinned) {
+          const r = place.getBoundingClientRect();
+          const after = gBrowser.tabContainer.verticalMode ? e.clientY > r.top + r.height / 2 : e.clientX > r.left + r.width / 2;
+          if (after) gBrowser.moveTabsAfter([sv], place);
+          else gBrowser.moveTabsBefore([sv], place);
+        }
+        return;
+      }
       // The tile it was let go of over (or nearest to): before it if over its first half.
       const target = others().map(el => [el, el.getBoundingClientRect()])
         .sort((a, b) => Math.hypot(a[1].left + a[1].width / 2 - e.clientX, a[1].top + a[1].height / 2 - e.clientY)
