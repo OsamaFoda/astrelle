@@ -481,6 +481,7 @@ export function init(win) {
     // Where a pane is now, as seen (gliding, maybe), and where it rests (its glide set aside).
     const measure = panel => {
       const seen = part(panel.getBoundingClientRect());
+      if (!panel.getAnimations().some(running => running.id === GLIDE)) return { seen, rests: seen };
       panel.style.setProperty("transform", "none", "important");
       panel.style.setProperty("scale", "none", "important");
       const rests = part(panel.getBoundingClientRect());
