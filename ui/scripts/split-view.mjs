@@ -686,6 +686,25 @@ export function init(win) {
     });
     button("aether-pane-add", "astrelle-split-pane-add").addEventListener("click", () => tab.splitview && addPane(tab.splitview));
     button("aether-pane-close", "astrelle-split-pane-close").addEventListener("click", () => gBrowser.removeTab(tab, { animate: true }));
+    // By keyboard (the grip focused): an arrow swaps it with the pane that way.
+    grip.addEventListener("keydown", event => {
+      const dir = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[event.key];
+      const sv = tab.splitview;
+      if (!dir || !sv) return;
+      event.preventDefault();
+      const rect = t => doc.getElementById(t.linkedPanel).getBoundingClientRect();
+      const from = rect(tab), cx = from.left + from.width / 2, cy = from.top + from.height / 2;
+      const flip = win.getComputedStyle(doc.documentElement).direction === "rtl" && dir[0] ? -1 : 1;
+      const [dx, dy] = [dir[0] * flip, dir[1]];
+      const next = sv.tabs.filter(t => t !== tab).map(t => [t, rect(t)])
+        .filter(([, r]) => (dx ? Math.sign(r.left + r.width / 2 - cx) === dx && r.top < from.bottom && r.bottom > from.top
+                              : Math.sign(r.top + r.height / 2 - cy) === dy && r.left < from.right && r.right > from.left))
+        .sort((a, b) => Math.hypot(a[1].left - from.left, a[1].top - from.top) - Math.hypot(b[1].left - from.left, b[1].top - from.top))[0];
+      if (next) {
+        swap(tab, next[0]);
+        win.requestAnimationFrame(() => doc.getElementById(tab.linkedPanel)?.querySelector(".aether-pane-grip")?.focus());
+      }
+    });
     // Dragging the grip: the pane under the mouse lights up; let go over it, and they swap.
     grip.addEventListener("pointerdown", event => {
       if (event.button !== 0) return;

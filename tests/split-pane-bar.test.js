@@ -33,6 +33,13 @@ synthesizeMouseEvent("mouseup", target.left + 60, target.top + 200, { button: 0 
 await wait(600);
 out.swapped = Math.abs(leftOf(a) - cLeft) < 3 && Math.abs(leftOf(c) - aLeft) < 3;
 out.mapSwapped = a.getAttribute("aether-pane") === "c" && c.getAttribute("aether-pane") === "a";
+// By keyboard: the grip focused, an arrow swaps the pane with the one that way (back again here).
+const gripA = panelOf(a).querySelector(".aether-pane-grip");
+const aLeftNow = leftOf(a);
+gripA.focus();
+gripA.dispatchEvent(new KeyboardEvent("keydown", { key: aLeftNow < leftOf(c) ? "ArrowRight" : "ArrowLeft", bubbles: true }));
+await wait(600);
+out.keyboardSwap = leftOf(a) !== aLeftNow;
 // Its layout button: the layouts, from the bar.
 panelOf(a).querySelector(".aether-pane-layout").click();
 const picker = document.getElementById("aether-split-picker");
