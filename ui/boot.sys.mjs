@@ -58,6 +58,11 @@ function lookEarly(win) {
       console.error(`Astrelle: ${script} failed early`, e);
     }
   }
+  // Nothing moves in a window that hasn't been drawn yet: what changed just now is where it ends
+  // (compact mode's bars away), not seen gliding there from where Firefox had first laid it out.
+  for (const animation of win.document.getAnimations()) {
+    if (animation.transitionProperty) animation.finish();
+  }
 }
 
 async function runScripts(win) {

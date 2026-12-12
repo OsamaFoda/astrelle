@@ -3,7 +3,7 @@
 // theme, "+ New Tab" at the top, the Split View, Compact Mode and workspace buttons, the
 // sidebar's tools on their tile. They were set by scripts that ran only after it was first drawn,
 // so every start and new window first showed plain Firefox's layout, then jumped. In compact mode
-// it's first drawn without its sidebar, not with it and then seen sending it away.
+// it's first drawn without its sidebar and toolbar, not with them and then seen sending them away.
 const wait = ms => new Promise(r => setTimeout(r, ms));
 Services.prefs.setBoolPref("sidebar.verticalTabs", true);
 await wait(800);
@@ -19,6 +19,7 @@ const firstPicture = () => new Promise(resolve => {
         const main = doc.querySelector("sidebar-main");
         const tile = main?.shadowRoot?.querySelector(".buttons-wrapper");
         const sidebar = subject.windowUtils.getBoundsWithoutFlushing(doc.getElementById("sidebar-container"));
+        const toolbar = subject.windowUtils.getBoundsWithoutFlushing(doc.getElementById("nav-bar"));
         resolve({
           win: subject,
           urlbarInSidebar: root.hasAttribute("aether-urlbar-in-sidebar"),
@@ -27,6 +28,7 @@ const firstPicture = () => new Promise(resolve => {
           compact: root.hasAttribute("aether-compact"),
           leaving: root.hasAttribute("aether-leaving"),
           sidebarLeft: sidebar.left,
+          toolbarRight: toolbar.right,
           buttons: ["aether-split-view", "aether-compact-mode"].every(id => doc.getElementById(id)),
           workspaces: doc.getElementById("aether-workspaces")?.childElementCount ?? 0,
           tile: !!tile && subject.getComputedStyle(tile).backgroundColor !== "rgba(0, 0, 0, 0)",
@@ -61,8 +63,9 @@ const checks = {
   buttons: plain.buttons,
   workspaces: plain.workspaces > 0,
   tile: plain.tile,
-  notCompact: !plain.compact && plain.sidebarLeft >= 0,
-  compact: compact.compact && !compact.leaving && compact.sidebarLeft < 0,
+  notCompact: !plain.compact && plain.sidebarLeft >= 0 && plain.toolbarRight > 0,
+  // (Its toolbar too, which slid away from where Firefox had first put it.)
+  compact: compact.compact && !compact.leaving && compact.sidebarLeft < 0 && compact.toolbarRight <= 0,
 };
 delete plain.win;
 delete compact.win;
