@@ -6,6 +6,7 @@ restarts of this checkout's interface:
              compact mode and colour theme comes back as it was
   crash      the browser killed outright: crash recovery brings the same back
   quit       a normal quit and start: Astrelle continues where you left off by default
+  splits     split views (a layout, swapped panes, resized; and a pinned one) across a quit and start
 
     python3 tools/lifecycle_rehearsal.py [scenario ...]
 """
@@ -162,7 +163,58 @@ def scenario_quit(profile):
     return not diff, {"before": before, "differences": diff}
 
 
-SCENARIOS = {"first-run": scenario_first_run, "restart": scenario_restart, "crash": scenario_crash, "quit": scenario_quit}
+SPLITS_SETUP = """
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const S = window.aetherSplitView;
+const open = url => gBrowser.addTrustedTab(url);
+// A split view of three, one large with two beside it, two panes swapped, resized.
+const three = ["about:robots", "about:mozilla", "about:license"].map(open);
+gBrowser.addTabSplitView(three);
+gBrowser.selectedTab = three[0];
+await wait(400);
+S.choose("main-side");
+await wait(400);
+S.swap(three[0], three[2]);
+const sizes = JSON.stringify({ layout: "main-side", cols: [1.4, 0.6], rows: [1, 1] });
+for (const tab of three) SessionStore.setCustomTabValue(tab, "aether-split-sizes", sizes);
+// And a pinned one, of two.
+const two = ["about:logo", "about:buildconfig"].map(open);
+gBrowser.addTabSplitView(two);
+gBrowser.selectedTab = two[0];
+await wait(400);
+gBrowser.pinTab(two[0]);
+gBrowser.selectedTab = three[1];
+await wait(3000);
+return true;
+"""
+
+SPLITS_SNAPSHOT = """
+const S = window.aetherSplitView;
+const url = tab => JSON.parse(SessionStore.getTabState(tab)).entries?.at(-1)?.url ?? tab.linkedBrowser.currentURI.spec;
+return [...document.querySelectorAll("tab-split-view-wrapper")].map(sv => ({
+  layout: S.layoutOf(sv)?.id,
+  pinned: sv.hasAttribute("aether-pinned"),
+  panes: S.ordered(sv).map(url),
+  sizes: SessionStore.getCustomTabValue(sv.tabs[0], "aether-split-sizes"),
+})).sort((a, b) => a.panes[0].localeCompare(b.panes[0]));
+"""
+
+
+def scenario_splits(profile):
+    """Split views (a layout, swapped panes, resized; and a pinned one) across a quit and start."""
+    proc, m = start(profile)
+    js(m, SPLITS_SETUP)
+    before = js(m, SPLITS_SNAPSHOT)
+    quit(proc, m)
+    proc, m = start(profile)
+    after = js(m, SPLITS_SNAPSHOT)
+    tiles = js(m, 'return document.querySelectorAll(".aether-pinned-split").length;')
+    quit(proc, m)
+    return before == after and len(after) == 2 and tiles == 1, {"before": before, "after": after, "tiles": tiles}
+
+
+SCENARIOS = {"first-run": scenario_first_run, "restart": scenario_restart, "crash": scenario_crash, "quit": scenario_quit,
+             "splits": scenario_splits}
 
 
 def main():
