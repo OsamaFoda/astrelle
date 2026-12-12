@@ -1355,6 +1355,9 @@ notification-message::before {
   > img {
     width: 16px;
     height: 16px;
+    /* (Firefox's own icons, the globe say, take the text's colour.) */
+    -moz-context-properties: fill, fill-opacity;
+    fill: currentColor;
   }
 
   &::after {

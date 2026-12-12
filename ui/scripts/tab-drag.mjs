@@ -2,8 +2,8 @@
 // (scripts/split-view.mjs).
 //
 // Smoother: on Linux Firefox drags a small window with a picture of the page under the pointer,
-// which trails behind it on Wayland; here the tab itself is the picture, drawn once, which the
-// desktop moves with the pointer. And the tab highlight's slide to a tab you've just clicked
+// which trails behind it on Wayland; here there's no picture: the tab itself moves with the pointer
+// in the list, as Firefox moves it. And the tab highlight's slide to a tab you've just clicked
 // (scripts/tab-lens.mjs) stops when you start dragging it, instead of sliding on behind it.
 //
 // Split views: a tab dragged from a split view is that tab, not the whole split view, and dropped
@@ -84,13 +84,15 @@ export function init(win) {
     event.stopPropagation();
     tabs.tabDragAndDrop.startTabDrag(event, tab);
   }, true);
+  let blank = null; // a picture of nothing
   tabs.addEventListener("dragstart", event => {
     const tab = dragged(event);
     if (!tab) return;
     for (const animation of tab.querySelector(".tab-background")?.getAnimations() ?? []) animation.finish();
-    if (AppConstants.platform === "linux" && tab.localName === "tab") {
-      const box = tab.getBoundingClientRect();
-      event.dataTransfer.setDragImage(tab, event.clientX - box.left, event.clientY - box.top);
+    // On Linux, no picture under the pointer: the tab itself moves with it in the list.
+    if (AppConstants.platform === "linux" && (tab.localName === "tab" || tab.localName === "tab-split-view-wrapper")) {
+      blank ??= Object.assign(doc.createElementNS("http://www.w3.org/1999/xhtml", "canvas"), { width: 1, height: 1 });
+      event.dataTransfer.setDragImage(blank, 0, 0);
     }
   });
 
