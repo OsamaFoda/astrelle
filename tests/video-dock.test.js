@@ -82,6 +82,20 @@ out.byHandStays = !dock.hidden;
 await PictureInPicture.closePipWindow(dock.querySelector("browser").contentWindow); // (its close button)
 out.byHandCloses = dock.hidden;
 out.noWindowEver = ![...Services.wm.getEnumerator(null)].some(w => w.location.href.includes("pictureinpicture/player"));
+// In a split view: away from it, the video docks; back to it by its other pane (which shows the
+// video's pane too), it's back in its page.
+const splitVideo = gBrowser.addTrustedTab(`http://astrelle-video.test:${server.port}/`);
+const besideIt = gBrowser.addTrustedTab("about:robots");
+gBrowser.selectedTab = splitVideo;
+await wait(2500);
+gBrowser.addTabSplitView([splitVideo, besideIt]);
+await wait(500);
+gBrowser.selectedTab = gBrowser.tabs[0];
+out.splitDocked = await until(() => !dock.hidden && window.aetherVideoDock.browser === splitVideo.linkedBrowser, 8000);
+gBrowser.selectedTab = besideIt;
+out.splitBack = await until(() => dock.hidden, 5000);
+splitVideo.splitview?.unsplitTabs();
+await wait(300);
 // Compact mode, the sidebar out (pushing the page aside) as the video goes: still in the corner,
 // in the window.
 Services.prefs.setBoolPref("aether.compactMode", true);
@@ -103,4 +117,4 @@ server.close();
 Services.prefs.clearUserPref("media.autoplay.default");
 Services.prefs.clearUserPref("media.videocontrols.picture-in-picture.video-toggle.min-video-secs");
 Services.prefs.clearUserPref("media.videocontrols.picture-in-picture.video-toggle.always-show");
-return { ok: out.docked && out.knowsWhose && out.trackButtons && out.roomKept && out.inSidebar && out.noWindow && out.backInPage && out.byHand && out.windowKept && out.reshaped && out.byHandStays && out.byHandCloses && out.noWindowEver && out.compactCorner, ...out, box: [box.left, box.width, box.height], sidebar: [sidebar.left, sidebar.width] };
+return { ok: out.docked && out.knowsWhose && out.trackButtons && out.roomKept && out.inSidebar && out.noWindow && out.backInPage && out.byHand && out.windowKept && out.reshaped && out.byHandStays && out.byHandCloses && out.noWindowEver && out.compactCorner && out.splitDocked && out.splitBack, ...out, box: [box.left, box.width, box.height], sidebar: [sidebar.left, sidebar.width] };

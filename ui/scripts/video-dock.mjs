@@ -258,7 +258,14 @@ export function init(win) {
   // Back to its tab (unless popped out by hand), or its tab closed: back in its page (the dock
   // goes, and with it the player).
   const tabs = win.gBrowser.tabContainer;
-  const home = event => from && event.target.linkedBrowser === from && (event.type === "TabClose" || !byHand) && dock.close();
+  // (Back to its tab: to it, or to another pane of its split view, which shows it too.)
+  const home = event => {
+    if (!from) return;
+    const tab = win.gBrowser.getTabForBrowser(from);
+    if (event.type === "TabClose") return event.target === tab && dock.close();
+    const shown = event.target === tab || (!!tab?.splitview && event.target.splitview === tab.splitview);
+    if (shown && !byHand) dock.close();
+  };
   tabs.addEventListener("TabSelect", home);
   tabs.addEventListener("TabClose", home);
 }

@@ -16,6 +16,7 @@
 // across restarts. Unpinning one of its tabs unpins it.
 
 const { SessionStore } = ChromeUtils.importESModule("resource:///modules/sessionstore/SessionStore.sys.mjs");
+const { PictureInPicture } = ChromeUtils.importESModule("resource://gre/modules/PictureInPicture.sys.mjs");
 const { CustomizableUI } = ChromeUtils.importESModule("moz-src:///browser/components/customizableui/CustomizableUI.sys.mjs");
 import { tr } from "./l10n.mjs";
 import { SPRING } from "./tab-lens.mjs";
@@ -396,6 +397,15 @@ export function init(win) {
     }
     if (active && active.tabs.some(tab => !doc.getElementById(tab.linkedPanel)?.classList.contains("split-view-panel-active"))) {
       gBrowser.showSplitViewPanels(active.tabs);
+    }
+    // And the pages of a split view you've left are put in the background, as any tab you leave
+    // is (Firefox left them running as if on screen: their timers and drawing at full speed, and
+    // a video there couldn't go to the video dock). Coming back, Firefox brings them back.
+    for (const tab of gBrowser.tabs) {
+      const browser = tab.linkedBrowser;
+      if (!tab.splitview || showing.has(tab) || tab.selected || !browser?.docShellIsActive) continue;
+      if (PictureInPicture.isOriginatingBrowser(browser) || gBrowser._printPreviewBrowsers?.has(browser)) continue;
+      browser.docShellIsActive = false;
     }
     // Two side by side is Firefox's own, with its divider to drag.
     if (layout && layout.id !== "side") {
