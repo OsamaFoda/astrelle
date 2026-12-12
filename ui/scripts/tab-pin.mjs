@@ -19,7 +19,9 @@ export function init(win) {
   const gBrowser = win.gBrowser;
   const tabs = gBrowser.tabContainer;
   const reducedMotion = win.matchMedia("(prefers-reduced-motion: reduce)");
-  const parts = () => [...tabs.querySelectorAll(".tabbrowser-tab:not([hidden]), .tab-group-label-container")];
+  // (A split view's tabs move as one, with their row.)
+  const parts = () => [...new Set([...tabs.querySelectorAll(".tabbrowser-tab:not([hidden]), .tab-group-label-container")]
+    .map(el => el.closest("tab-split-view-wrapper") ?? el))];
   const trips = new Map(); // tab -> its stand-in's trip
   let quiet = 0;   // restoring a session: no movement
   let inside = 0;  // a move of several under way: Firefox's pinTab calls within it are part of it
