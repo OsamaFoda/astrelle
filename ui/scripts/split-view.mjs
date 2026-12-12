@@ -408,7 +408,9 @@ export function init(win) {
   const arrange = () => {
     // (A split view taking another shape in the list, a row more or fewer: the rows under it glide,
     // unless it's flying to or from its tile, which glides them itself.)
-    const rowsBefore = flying || restoring || reducedMotion.matches ? null : listNow();
+    // (With no split views at all, little to do: the list's rows aren't measured on every tab switch.)
+    const anySplit = !!doc.querySelector("tab-split-view-wrapper, .aether-pinned-split, #tabbrowser-tabpanels[aether-layout]");
+    const rowsBefore = !anySplit || flying || restoring || reducedMotion.matches ? null : listNow();
     for (const el of doc.querySelectorAll("[aether-pane]")) {
       if (el.closest?.("tab-split-view-wrapper") || el.classList.contains("split-view-panel")) continue;
       el.removeAttribute("aether-pane");
@@ -447,7 +449,7 @@ export function init(win) {
     // And the pages of a split view you've left are put in the background, as any tab you leave
     // is (Firefox left them running as if on screen: their timers and drawing at full speed, and
     // a video there couldn't go to the video dock). Coming back, Firefox brings them back.
-    for (const tab of gBrowser.tabs) {
+    for (const tab of anySplit ? gBrowser.tabs : []) {
       const browser = tab.linkedBrowser;
       if (!tab.splitview || showing.has(tab) || tab.selected || !browser?.docShellIsActive) continue;
       if (PictureInPicture.isOriginatingBrowser(browser) || gBrowser._printPreviewBrowsers?.has(browser)) continue;
