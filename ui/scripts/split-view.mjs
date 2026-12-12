@@ -460,35 +460,63 @@ export function init(win) {
     glidePanes(active);
   };
   // The panes of the split view you're on changed (another layout, one more, one fewer, two
-  // swapped): each page glides and stretches from where it was to where it is now, and a new one
-  // comes in, on the tab highlight's spring. Moving and stretching only, on the graphics card.
-  let lastPanes = { sv: null, rects: new Map() };
+  // swapped; split just now, or separated): each page glides and stretches from where it was to
+  // where it is now, and a new one comes in, on the tab highlight's spring. Moving and stretching
+  // only, on the graphics card. A change while they're still gliding takes them on from where they
+  // are, to their new place.
+  let lastPanes = { sv: null, rects: new Map(), tab: null };
+  const GLIDE = "aether-pane-glide";
   const glidePanes = sv => {
-    const panels = sv ? sv.tabs.map(tab => [tab, doc.getElementById(tab.linkedPanel)]).filter(([, p]) => p) : [];
-    // (Where they are as parts of the page's area: the page moving as a whole, as compact mode's
-    // sidebar pushes it aside, or the window resized, isn't a pane moving.)
+    const selected = gBrowser.selectedTab;
     const area = tabpanels.getBoundingClientRect();
-    const now = new Map(panels.map(([tab, p]) => {
-      const r = p.getBoundingClientRect();
-      return [tab, { left: (r.left - area.left) / area.width, top: (r.top - area.top) / area.height,
-                     width: r.width / area.width, height: r.height / area.height }];
-    }));
-    if (sv && lastPanes.sv === sv && area.width && area.height && !reducedMotion.matches && !doc.documentElement.hasAttribute("inDOMFullscreen")) {
-      for (const [tab, panel] of panels) {
-        const was = lastPanes.rects.get(tab), is = now.get(tab);
-        if (!is.width || !is.height) continue;
-        if (!was?.width) {
-          panel.animate([{ opacity: 0, scale: "0.94" }, { opacity: 1, scale: "1" }], { duration: 320, easing: SPRING });
-          continue;
-        }
-        const dx = (was.left - is.left) * area.width, dy = (was.top - is.top) * area.height;
-        const sx = was.width / is.width, sy = was.height / is.height;
-        if (Math.abs(dx) < 1 && Math.abs(dy) < 1 && Math.abs(sx - 1) < 0.005 && Math.abs(sy - 1) < 0.005) continue;
-        panel.animate([{ transformOrigin: "0 0", transform: `translate(${dx}px, ${dy}px) scale(${sx}, ${sy})` },
-                       { transformOrigin: "0 0", transform: "none" }], { duration: 400, easing: SPRING });
+    if (!area.width || !area.height) return;
+    // (Places as parts of the page's area: the page moving as a whole, as compact mode's sidebar
+    // pushes it aside, or the window resized, isn't a pane moving.)
+    const part = r => ({ left: (r.left - area.left) / area.width, top: (r.top - area.top) / area.height,
+                         width: r.width / area.width, height: r.height / area.height });
+    // Where a pane is now, as seen (gliding, maybe), and where it rests (its glide set aside).
+    const measure = panel => {
+      const seen = part(panel.getBoundingClientRect());
+      panel.style.setProperty("transform", "none", "important");
+      panel.style.setProperty("scale", "none", "important");
+      const rests = part(panel.getBoundingClientRect());
+      panel.style.removeProperty("transform");
+      panel.style.removeProperty("scale");
+      return { seen, rests };
+    };
+    const same = (a, b) => Math.abs(a.left - b.left) < 0.002 && Math.abs(a.top - b.top) < 0.002
+      && Math.abs(a.width - b.width) < 0.002 && Math.abs(a.height - b.height) < 0.002;
+    const glide = (panel, from, to) => {
+      for (const running of panel.getAnimations()) if (running.id === GLIDE) running.cancel();
+      if (!to.width || !to.height || same(from, to)) return;
+      panel.animate([{ transformOrigin: "0 0", transform: `translate(${(from.left - to.left) * area.width}px, ${(from.top - to.top) * area.height}px) scale(${from.width / to.width}, ${from.height / to.height})` },
+                     { transformOrigin: "0 0", transform: "none" }], { id: GLIDE, duration: 400, easing: SPRING });
+    };
+    const moving = !reducedMotion.matches && !doc.documentElement.hasAttribute("inDOMFullscreen");
+    const panels = sv ? sv.tabs.map(tab => [tab, doc.getElementById(tab.linkedPanel)]).filter(([, p]) => p) : [];
+    const now = new Map();
+    // Split just now, from the tab you were on: its page was the whole area.
+    const fresh = sv && !lastPanes.sv && lastPanes.tab && sv.tabs.includes(lastPanes.tab);
+    for (const [tab, panel] of panels) {
+      const { seen, rests } = measure(panel);
+      now.set(tab, rests);
+      if (!moving) continue;
+      if (fresh) {
+        if (tab === lastPanes.tab) glide(panel, { left: 0, top: 0, width: 1, height: 1 }, rests);
+        else panel.animate([{ opacity: 0, scale: "0.94" }, { opacity: 1, scale: "1" }], { id: GLIDE, duration: 320, easing: SPRING });
+        continue;
       }
+      if (lastPanes.sv !== sv) continue;
+      const was = lastPanes.rects.get(tab);
+      if (!was) panel.animate([{ opacity: 0, scale: "0.94" }, { opacity: 1, scale: "1" }], { id: GLIDE, duration: 320, easing: SPRING });
+      else if (!same(was, rests)) glide(panel, seen, rests);
     }
-    lastPanes = { sv, rects: now };
+    // Separated just now, on one of its tabs: that page grows back to the whole area.
+    if (!sv && lastPanes.sv && !selected.splitview && lastPanes.rects.has(selected) && moving) {
+      const panel = doc.getElementById(selected.linkedPanel);
+      if (panel) glide(panel, lastPanes.rects.get(selected), { left: 0, top: 0, width: 1, height: 1 });
+    }
+    lastPanes = { sv, rects: now, tab: sv ? null : selected };
   };
   // The panes' order: as the tabs are, unless panes were swapped (a pane's place kept with its tab,
   // as Firefox's own order only reverses two).
