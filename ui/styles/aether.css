@@ -2934,6 +2934,11 @@ split-view-footer[aether-own-page] {
   --urlbar-height: 52px;
   --urlbar-min-height: 52px;
   --urlbar-container-height: 52px;
+  /* (Compact mode's bars stay away meanwhile, but it isn't: in its place it's moved and faded out
+   * with them.) */
+  translate: none !important;
+  opacity: 1 !important;
+  transition: none !important;
   position: fixed !important;
   inset: auto !important;
   top: 16vh !important;

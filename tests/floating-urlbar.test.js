@@ -51,6 +51,17 @@ await wait(900);
 const sidebar = document.getElementById("sidebar-container").getBoundingClientRect();
 out.compactStaysAway = urlbar.hasAttribute("aether-floating") && sidebar.right <= 12;
 gBrowser.selectedBrowser.focus();
+await wait(600);
+// Compact mode with tabs on top (the address bar hidden up with the toolbar): it floats in the
+// middle all the same, seen.
+Services.prefs.setBoolPref("sidebar.verticalTabs", false);
+await wait(1500);
+gURLBar.focus();
+await wait(800);
+const top = urlbar.getBoundingClientRect();
+out.compactTopTabs = urlbar.hasAttribute("aether-floating") && getComputedStyle(urlbar).opacity === "1" && Math.abs(top.top - innerHeight * 0.16) < 3;
+gBrowser.selectedBrowser.focus();
+Services.prefs.setBoolPref("sidebar.verticalTabs", true);
 Services.prefs.clearUserPref("aether.compactMode");
 await wait(500);
 return { ok: Object.values(out).every(Boolean), ...out };
