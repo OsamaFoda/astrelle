@@ -760,6 +760,17 @@ export function init(win) {
   for (const type of ["TabSelect", "SplitViewCreated", "SplitViewRemoved", "TabSplitViewActivate", "TabSplitViewDeactivate", "SplitViewTabChange", "SSTabRestored"]) {
     win.addEventListener(type, arrangeSoon, true);
   }
+  // And once the window has its tabs (moved here as a split view, "Move to New Window", it has
+  // them before any of this is told).
+  arrangeSoon();
+  if (!win.gBrowserInit?.delayedStartupFinished) {
+    const started = (subject, topic) => {
+      if (subject !== win) return;
+      Services.obs.removeObserver(started, "browser-delayed-startup-finished");
+      arrangeSoon();
+    };
+    Services.obs.addObserver(started, "browser-delayed-startup-finished");
+  }
 
   // For the command list (scripts/commands.mjs), and the toolbar button.
   win.aetherSplitView = { toggle: () => toggle(win), pick, choose, layoutOf, isPinnedSplit, swap, addPane, ordered, rearrange, setOrder };
