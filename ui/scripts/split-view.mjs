@@ -406,6 +406,9 @@ export function init(win) {
   const tabpanels = doc.getElementById("tabbrowser-tabpanels");
   // Each split view's tabs, and the panes of the one showing, take their place in its layout.
   const arrange = () => {
+    // (A split view taking another shape in the list, a row more or fewer: the rows under it glide,
+    // unless it's flying to or from its tile, which glides them itself.)
+    const rowsBefore = flying || reducedMotion.matches ? null : listNow();
     for (const el of doc.querySelectorAll("[aether-pane]")) {
       if (el.closest?.("tab-split-view-wrapper") || el.classList.contains("split-view-panel")) continue;
       el.removeAttribute("aether-pane");
@@ -458,6 +461,7 @@ export function init(win) {
       tabpanels.style.removeProperty("--aether-split-areas");
     }
     glidePanes(active);
+    if (rowsBefore) glideList(rowsBefore);
   };
   // The panes of the split view you're on changed (another layout, one more, one fewer, two
   // swapped; split just now, or separated): each page glides and stretches from where it was to
