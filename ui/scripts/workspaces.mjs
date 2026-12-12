@@ -123,12 +123,15 @@ export function init(win) {
     // Only what's in sight in the list (the rest would move unseen).
     const box = list.arrowScrollbox?.scrollbox?.getBoundingClientRect();
     const seen = el => { const r = el.getBoundingClientRect(); return !!r.height && (!box || (r.bottom > box.top && r.top < box.bottom)); };
-    const parts = [...list.querySelectorAll(".tabbrowser-tab:not([pinned]):not([hidden]), .tab-group-label-container")].filter(seen);
+    // (A split view's tabs move as one, with their row.)
+    const parts = [...new Set([...list.querySelectorAll(".tabbrowser-tab:not([pinned]):not([hidden]), .tab-group-label-container")]
+      .map(el => el.closest("tab-split-view-wrapper") ?? el))].filter(seen);
     parts.forEach((part, i) => {
       const options = { id: "aether-ws-glide", duration: 420, delay: Math.min(i, 10) * 26, easing: SPRING, fill: "backwards" };
-      // The tab you land on keeps still for its glass to arrive; its name fades in.
-      if (part.selected) {
-        part.querySelector(".tab-content")?.animate([{ opacity: 0 }, { opacity: 1 }], { ...options, easing: "ease-out" });
+      // The tab you land on (or the split view it's in) keeps still for its glass to arrive; names
+      // fade in.
+      if (part.selected || part.hasAttribute("hasactivetab")) {
+        for (const content of part.querySelectorAll(".tab-content")) content.animate([{ opacity: 0 }, { opacity: 1 }], { ...options, easing: "ease-out" });
         return;
       }
       part.animate([{ opacity: 0 }, { opacity: 1 }], options);
