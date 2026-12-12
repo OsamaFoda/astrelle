@@ -1237,8 +1237,8 @@ notification-message::before {
   max-width: calc(var(--tab-max-width) * var(--aether-split-count, 2) / 2);
 }
 
-/* Each pane's bar (scripts/split-view.mjs), at its top edge: a sliver until the mouse comes to it,
- * then glass with the grip (drag onto another pane to swap), + and ✕. */
+/* Each pane's bar (scripts/split-view.mjs), at its top edge: unseen until the mouse comes near it
+ * ([aether-near]), then glass with the grip (drag onto another pane to swap), layouts, + and ✕. */
 .aether-pane-bar {
   position: absolute;
   top: 0;
@@ -1251,17 +1251,20 @@ notification-message::before {
   border-radius: 0 0 12px 12px;
   background: var(--aether-glass-strong, var(--arrowpanel-background));
   box-shadow: var(--aether-shadow);
-  clip-path: inset(0 30% calc(100% - 5px) 30% round 0 0 4px 4px);
-  opacity: 0.55;
+  clip-path: inset(0 30% 100% 30% round 0 0 4px 4px);
+  opacity: 0;
+  pointer-events: none;
   transition: clip-path 260ms cubic-bezier(0.2, 0.8, 0.3, 1), opacity 200ms;
 
   &:hover,
   &:focus-within,
+  &[aether-near],
   &[aether-picking],
   &[aether-hint],
   &:has(.aether-pane-grip:active) {
     clip-path: inset(0 0 -20px 0 round 0 0 12px 12px);
     opacity: 1;
+    pointer-events: auto;
   }
 
   > button {

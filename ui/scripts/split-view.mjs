@@ -634,8 +634,39 @@ export function init(win) {
 
   // Each pane's bar, at its top edge: drag its grip onto another pane to swap them, its layout
   // button for the layouts (the toolbar button's picker), + for one more pane, ✕ to close this one.
-  // A sliver until the mouse comes to it.
+  // Unseen until the mouse comes near it.
   const reducedMotion = win.matchMedia("(prefers-reduced-motion: reduce)");
+  // The mouse near the top edge of a pane, round its middle (seen on its way to the page): that
+  // pane's bar opens. Looked at once a frame, and only with a split view on screen.
+  let nearBar = null, nearAt = null, nearFrame = 0;
+  const setNear = bar => {
+    if (bar === nearBar) return;
+    nearBar?.removeAttribute("aether-near");
+    nearBar = bar;
+    nearBar?.setAttribute("aether-near", "");
+  };
+  tabpanels.addEventListener("mousemove", event => {
+    if (!gBrowser.selectedTab?.splitview) return;
+    nearAt = event;
+    if (nearFrame) return;
+    nearFrame = win.requestAnimationFrame(() => {
+      nearFrame = 0;
+      const e = nearAt;
+      // (By the screen: a page in this process tells of the mouse in its own terms.)
+      const panel = [...tabpanels.querySelectorAll(":scope > .split-view-panel-active")].find(p => {
+        const r = p.getBoundingClientRect();
+        return e.screenX >= p.screenX && e.screenX < p.screenX + r.width && e.screenY >= p.screenY && e.screenY < p.screenY + r.height;
+      });
+      const bar = panel?.querySelector(".aether-pane-bar");
+      if (!bar) return setNear(null);
+      const width = panel.getBoundingClientRect().width;
+      setNear(e.screenY - panel.screenY < 40 && Math.abs(e.screenX - (panel.screenX + width / 2)) < Math.max(90, width * 0.2) ? bar : null);
+    });
+  }, true);
+  tabpanels.addEventListener("mouseout", event => {
+    if (!tabpanels.contains(event.relatedTarget)) setNear(null);
+  }, true);
+
   const bars = () => {
     const active = gBrowser.selectedTab?.splitview;
     for (const bar of doc.querySelectorAll(".aether-pane-bar")) {

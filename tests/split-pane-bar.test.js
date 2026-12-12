@@ -14,12 +14,16 @@ await wait(1500);
 const sv = first.splitview;
 const bars = () => [...document.querySelectorAll(".aether-pane-bar")].filter(b => b.isConnected);
 out.bars = bars().length === 3;
+// Shown for a moment as the split view is made, then unseen; the mouse near a pane's top edge
+// opens its bar.
+await wait(2000);
+out.unseen = bars().every(b => getComputedStyle(b).opacity === "0");
 // Drag the first pane's grip onto the third pane.
 const [a, , c] = S.ordered(sv);
 const panelOf = t => document.getElementById(t.linkedPanel);
 const leftOf = t => Math.round(panelOf(t).getBoundingClientRect().left);
 const aLeft = leftOf(a), cLeft = leftOf(c);
-// (The bar is a sliver until the mouse comes to it.)
+// (The bar is unseen until the mouse comes near it.)
 const sliver = panelOf(a).querySelector(".aether-pane-bar").getBoundingClientRect();
 synthesizeMouseEvent("mousemove", sliver.left + sliver.width / 2, sliver.top + 2, {}, {});
 await wait(400);
