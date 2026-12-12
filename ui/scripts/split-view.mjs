@@ -457,11 +457,15 @@ export function init(win) {
     if (layout && layout.id !== "side") {
       tabpanels.setAttribute("aether-layout", layout.id);
       tabpanels.style.setProperty("--aether-split-areas", layout.areas);
+      const { cols, rows } = sizesOf(active, layout);
+      tabpanels.style.setProperty("--aether-split-cols", cols.map(f => `minmax(0, ${f}fr)`).join(" "));
+      tabpanels.style.setProperty("--aether-split-rows", rows.map(f => `minmax(0, ${f}fr)`).join(" "));
     } else {
       tabpanels.removeAttribute("aether-layout");
-      tabpanels.style.removeProperty("--aether-split-areas");
+      for (const name of ["--aether-split-areas", "--aether-split-cols", "--aether-split-rows"]) tabpanels.style.removeProperty(name);
     }
     glidePanes(active);
+    gutters(active, layout);
     if (rowsBefore) glideList(rowsBefore);
   };
   // The panes of the split view you're on changed (another layout, one more, one fewer, two
@@ -661,6 +665,108 @@ export function init(win) {
     });
     return bar;
   };
+
+  // ----- Resizing the panes --------------------------------------------------------------------
+  // Between the panes of a layout (two side by side is Firefox's own, with its divider), the gaps
+  // are dividers too: drag one, and the panes on either side of it share the room differently.
+  // The sizes are kept with the split view's tabs (across restarts), until its layout or number of
+  // panes changes.
+  const SIZES = "aether-split-sizes";
+  const grid = layout => layout.areas.match(/"[^"]*"/g).map(row => row.slice(1, -1).trim().split(/\s+/));
+  const sizesOf = (sv, layout) => {
+    const cells = grid(layout);
+    const even = n => Array(n).fill(1);
+    try {
+      const saved = JSON.parse(SessionStore.getCustomTabValue(sv.tabs[0], SIZES) || "null");
+      if (saved?.layout === layout.id && saved.cols?.length === cells[0].length && saved.rows?.length === cells.length) return saved;
+    } catch {}
+    return { layout: layout.id, cols: even(cells[0].length), rows: even(cells.length) };
+  };
+  const saveSizes = (sv, sizes) => {
+    for (const tab of sv.tabs) SessionStore.setCustomTabValue(tab, SIZES, JSON.stringify(sizes));
+  };
+  const tabbox = doc.getElementById("tabbrowser-tabbox");
+  // The dividers: one for each stretch of gap between two different panes, in the page's box (so
+  // they move with the page), over the gap.
+  const gutters = (sv, layout) => {
+    for (const el of tabbox.querySelectorAll(":scope > .aether-split-gutter")) el.remove();
+    if (!sv || !layout || layout.id === "side" || doc.documentElement.hasAttribute("inDOMFullscreen")) return;
+    const cells = grid(layout);
+    const box = tabbox.getBoundingClientRect();
+    // Where a pane rests (glidePanes has just measured it, as a part of the page's area), not where
+    // it's seen mid-glide.
+    const area = tabpanels.getBoundingClientRect();
+    const paneRect = letter => {
+      const part = lastPanes.sv === sv && lastPanes.rects.get(ordered(sv)[PANES.indexOf(letter)]);
+      if (!part) return null;
+      const left = area.left + part.left * area.width, top = area.top + part.top * area.height;
+      return { left, top, right: left + part.width * area.width, bottom: top + part.height * area.height };
+    };
+    const add = (axis, index, a, b) => {
+      const ra = paneRect(a), rb = paneRect(b);
+      if (!ra || !rb) return;
+      const el = doc.createElement("div");
+      el.className = "aether-split-gutter";
+      el.dataset.axis = axis;
+      if (axis === "col") {
+        const left = (ra.right + rb.left) / 2, top = Math.max(ra.top, rb.top), bottom = Math.min(ra.bottom, rb.bottom);
+        Object.assign(el.style, { left: `${left - 4 - box.left}px`, top: `${top - box.top}px`, width: "8px", height: `${bottom - top}px` });
+      } else {
+        const top = (ra.bottom + rb.top) / 2, left = Math.max(ra.left, rb.left), right = Math.min(ra.right, rb.right);
+        Object.assign(el.style, { top: `${top - 4 - box.top}px`, left: `${left - box.left}px`, height: "8px", width: `${right - left}px` });
+      }
+      el.addEventListener("pointerdown", event => resize(event, el, sv, layout, axis, index));
+      tabbox.append(el);
+    };
+    for (let r = 0; r < cells.length; r++) {
+      for (let c = 0; c + 1 < cells[r].length; c++) {
+        if (cells[r][c] !== cells[r][c + 1] && (r === 0 || cells[r - 1][c] !== cells[r][c] || cells[r - 1][c + 1] !== cells[r][c + 1])) add("col", c, cells[r][c], cells[r][c + 1]);
+      }
+    }
+    for (let r = 0; r + 1 < cells.length; r++) {
+      for (let c = 0; c < cells[r].length; c++) {
+        if (cells[r][c] !== cells[r + 1][c] && (c === 0 || cells[r][c - 1] !== cells[r][c] || cells[r + 1][c - 1] !== cells[r + 1][c])) add("row", r, cells[r][c], cells[r + 1][c]);
+      }
+    }
+  };
+  // Dragging a divider: the two tracks either side of it share their room as the pointer says,
+  // none smaller than a sixth of it.
+  const resize = (event, el, sv, layout, axis, index) => {
+    if (event.button !== 0) return;
+    event.preventDefault();
+    el.setPointerCapture(event.pointerId);
+    el.setAttribute("dragging", "");
+    const sizes = sizesOf(sv, layout);
+    const tracks = axis === "col" ? sizes.cols : sizes.rows;
+    const area = tabpanels.getBoundingClientRect();
+    const length = axis === "col" ? area.width : area.height;
+    const gap = 8 * (tracks.length - 1);
+    const unit = (length - gap) / tracks.reduce((a, b) => a + b, 0);
+    const before = tracks.slice(0, index).reduce((a, b) => a + b, 0) * unit + 8 * index;
+    const pair = (tracks[index] + tracks[index + 1]) * unit;
+    const start = (axis === "col" ? area.left : area.top) + before;
+    const move = e => {
+      const at = (axis === "col" ? e.clientX : e.clientY) - start;
+      const first = Math.min(Math.max(at - 4, pair / 6), pair - pair / 6);
+      tracks[index] = first / unit;
+      tracks[index + 1] = (pair - first) / unit;
+      tabpanels.style.setProperty(axis === "col" ? "--aether-split-cols" : "--aether-split-rows", tracks.map(f => `minmax(0, ${f}fr)`).join(" "));
+    };
+    const done = () => {
+      el.removeEventListener("pointermove", move);
+      el.removeAttribute("dragging");
+      saveSizes(sv, sizes);
+      lastPanes = { sv: null, rects: new Map(), tab: null }; // (a pane resized by hand doesn't glide)
+      arrange();
+    };
+    el.addEventListener("pointermove", move);
+    el.addEventListener("pointerup", done, { once: true });
+    el.addEventListener("pointercancel", done, { once: true });
+  };
+  win.addEventListener("resize", () => {
+    const sv = gBrowser.selectedTab?.splitview;
+    if (sv) gutters(sv, layoutOf(sv));
+  });
 
   const setLayout = (sv, id) => {
     sv.setAttribute("aether-layout", id);
