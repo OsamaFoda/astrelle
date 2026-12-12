@@ -22,6 +22,7 @@ astrelle-split-layout-grid = Vier im Raster
 astrelle-split-separate = Tabs trennen
 astrelle-split-close = Tabs schließen
 astrelle-split-pane-move = Auf einen anderen Bereich ziehen, um sie zu tauschen
+astrelle-split-pane-layout = Anordnungen
 astrelle-split-pane-add = Bereich hinzufügen
 astrelle-split-pane-close = Diesen Bereich schließen
 astrelle-peek-open-in-tab = In Tab öffnen

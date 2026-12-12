@@ -1205,6 +1205,7 @@ notification-message::before {
 
   &:hover,
   &:focus-within,
+  &[aether-picking],
   &:has(.aether-pane-grip:active) {
     clip-path: inset(0 0 -20px 0 round 0 0 12px 12px);
     opacity: 1;
@@ -1239,6 +1240,10 @@ notification-message::before {
     &:active {
       cursor: grabbing;
     }
+  }
+
+  .aether-pane-layout {
+    background-image: url("chrome://aether/content/icons/split-layout.svg");
   }
 
   .aether-pane-add {
@@ -1401,6 +1406,7 @@ notification-message::before {
 
   &:hover,
   &:focus-within,
+  &[aether-picking],
   &:has(.aether-pane-grip:active) {
     clip-path: inset(0 0 -20px 0 round 0 0 12px 12px);
     opacity: 1;
@@ -1435,6 +1441,10 @@ notification-message::before {
     &:active {
       cursor: grabbing;
     }
+  }
+
+  .aether-pane-layout {
+    background-image: url("chrome://aether/content/icons/split-layout.svg");
   }
 
   .aether-pane-add {

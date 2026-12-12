@@ -22,6 +22,7 @@ astrelle-split-layout-grid = Quatro em grade
 astrelle-split-separate = Separar abas
 astrelle-split-close = Fechar abas
 astrelle-split-pane-move = Arraste para outro painel para trocá-los
+astrelle-split-pane-layout = Layouts
 astrelle-split-pane-add = Adicionar um painel
 astrelle-split-pane-close = Fechar este painel
 astrelle-peek-open-in-tab = Abrir em uma aba

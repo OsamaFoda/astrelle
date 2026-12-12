@@ -22,6 +22,7 @@ astrelle-split-layout-grid = Cuatro en cuadrícula
 astrelle-split-separate = Separar pestañas
 astrelle-split-close = Cerrar pestañas
 astrelle-split-pane-move = Arrastra sobre otro panel para intercambiarlos
+astrelle-split-pane-layout = Distribuciones
 astrelle-split-pane-add = Añadir un panel
 astrelle-split-pane-close = Cerrar este panel
 astrelle-peek-open-in-tab = Abrir en una pestaña

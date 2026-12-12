@@ -33,6 +33,13 @@ synthesizeMouseEvent("mouseup", target.left + 60, target.top + 200, { button: 0 
 await wait(600);
 out.swapped = Math.abs(leftOf(a) - cLeft) < 3 && Math.abs(leftOf(c) - aLeft) < 3;
 out.mapSwapped = a.getAttribute("aether-pane") === "c" && c.getAttribute("aether-pane") === "a";
+// Its layout button: the layouts, from the bar.
+panelOf(a).querySelector(".aether-pane-layout").click();
+const picker = document.getElementById("aether-split-picker");
+await new Promise(res => picker.state === "open" ? res() : picker.addEventListener("popupshown", res, { once: true }));
+out.layoutsFromBar = picker.state === "open" && panelOf(a).querySelector(".aether-pane-bar").hasAttribute("aether-picking");
+picker.hidePopup();
+await wait(300);
 // + : a fourth pane; then there's no more +.
 panelOf(a).querySelector(".aether-pane-add").click();
 await wait(1200);

@@ -522,8 +522,9 @@ export function init(win) {
     typeIn(fresh);
   };
 
-  // Each pane's bar, at its top edge: drag its grip onto another pane to swap them, + for one more
-  // pane, ✕ to close this one. A sliver until the mouse comes to it.
+  // Each pane's bar, at its top edge: drag its grip onto another pane to swap them, its layout
+  // button for the layouts (the toolbar button's picker), + for one more pane, ✕ to close this one.
+  // A sliver until the mouse comes to it.
   const reducedMotion = win.matchMedia("(prefers-reduced-motion: reduce)");
   const bars = () => {
     const active = gBrowser.selectedTab?.splitview;
@@ -555,6 +556,11 @@ export function init(win) {
       return b;
     };
     const grip = button("aether-pane-grip", "astrelle-split-pane-move");
+    const layoutButton = button("aether-pane-layout", "astrelle-split-pane-layout");
+    layoutButton.addEventListener("click", () => {
+      if (!tab.selected) gBrowser.selectedTab = tab;
+      pick(layoutButton);
+    });
     button("aether-pane-add", "astrelle-split-pane-add").addEventListener("click", () => tab.splitview && addPane(tab.splitview));
     button("aether-pane-close", "astrelle-split-pane-close").addEventListener("click", () => gBrowser.removeTab(tab, { animate: true }));
     // Dragging the grip: the pane under the mouse lights up; let go over it, and they swap.
@@ -678,6 +684,10 @@ export function init(win) {
       button.disabled = !!gBrowser.selectedTab?.pinned;
     }
     picker.querySelector(".aether-split-separate").hidden = !sv;
+    // (Opened from a pane's bar, the bar stays open meanwhile.)
+    const bar = anchor?.closest?.(".aether-pane-bar");
+    bar?.setAttribute("aether-picking", "");
+    picker.addEventListener("popuphidden", () => bar?.removeAttribute("aether-picking"), { once: true });
     picker.openPopup(anchor?.isConnected && anchor.checkVisibility() ? anchor : doc.getElementById(WIDGET), "bottomleft topleft");
   };
 

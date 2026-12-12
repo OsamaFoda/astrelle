@@ -22,6 +22,7 @@ astrelle-split-layout-grid = 四宫格
 astrelle-split-separate = 分开标签页
 astrelle-split-close = 关闭标签页
 astrelle-split-pane-move = 拖到另一个窗格上以交换
+astrelle-split-pane-layout = 布局
 astrelle-split-pane-add = 添加窗格
 astrelle-split-pane-close = 关闭此窗格
 astrelle-peek-open-in-tab = 在标签页中打开
