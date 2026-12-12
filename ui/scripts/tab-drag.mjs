@@ -9,7 +9,8 @@
 // Split views: a tab dragged from a split view is that tab, not the whole split view, and dropped
 // outside it, it leaves it (the others stay together); a tab dropped onto a split view's row (or
 // a pinned one's tile) joins it as one more pane, up to four. Tab groups are Firefox's own: a tab dragged into one
-// joins it, and out of it, leaves it. Shift-drag moves a whole split view, as Firefox does.
+// joins it, and out of it, leaves it. Shift-drag moves a whole split view, as Firefox does, and
+// over the pinned tabs, pins it.
 
 const { AppConstants } = ChromeUtils.importESModule("resource://gre/modules/AppConstants.sys.mjs");
 
@@ -128,6 +129,15 @@ export function init(win) {
 
   tabs.addEventListener("drop", event => {
     const tab = dragged(event);
+    // A whole split view (Shift-drag) let go of over the pinned tabs: pinned, as a tab there is.
+    if (tab?.localName === "tab-split-view-wrapper" && at(event)?.closest("#pinned-tabs-container, #aether-pinned-splits, #pinned-drop-indicator")) {
+      event.preventDefault();
+      event.stopPropagation();
+      light(null);
+      tabs.tabDragAndDrop.finishAnimateTabMove?.();
+      if (tab.tabs[0]) gBrowser.pinTab(tab.tabs[0]);
+      return;
+    }
     if (!tab || tab.localName !== "tab") return light(null);
     const into = lit;
     light(null);

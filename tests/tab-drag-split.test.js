@@ -43,4 +43,20 @@ await wait(400);
 drop(extra, document.querySelector(".aether-pinned-split"), 0.5);
 await wait(900);
 out.ontoTile = extra.splitview === pinnedSplit && pinnedSplit.tabs.length === 3 && window.aetherSplitView.isPinnedSplit(extra);
+// A whole split view (Shift-drag) let go of over the pinned tabs: pinned.
+const lone2 = gBrowser.addTrustedTab("about:logo");
+gBrowser.pinTab(lone2);
+const w1 = gBrowser.addTrustedTab("about:buildconfig"), w2 = gBrowser.addTrustedTab("about:blank");
+const whole = gBrowser.addTabSplitView([w1, w2]);
+await wait(800);
+{
+  const box = document.getElementById("pinned-tabs-container").getBoundingClientRect();
+  const x = box.left + 10, y = box.top + box.height / 2;
+  const dt = new DataTransfer();
+  dt.mozSetDataAt(TYPE, whole, 0);
+  const target = document.elementFromPoint(x, y);
+  target.dispatchEvent(new DragEvent("drop", { bubbles: true, cancelable: true, clientX: x, clientY: y, dataTransfer: dt }));
+}
+await wait(900);
+out.wholePinned = whole.hasAttribute("aether-pinned");
 return { ok: Object.values(out).every(Boolean), ...out };
