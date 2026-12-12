@@ -553,6 +553,11 @@ export function init(win) {
   const GLIDE = "aether-pane-glide";
   const glidePanes = sv => {
     const selected = gBrowser.selectedTab;
+    // (No split view now or just before: nothing to glide, nothing to measure.)
+    if (!sv && !lastPanes.sv) {
+      lastPanes = { sv: null, rects: new Map(), tab: selected };
+      return;
+    }
     const area = tabpanels.getBoundingClientRect();
     if (!area.width || !area.height) return;
     // (Places as parts of the page's area: the page moving as a whole, as compact mode's sidebar

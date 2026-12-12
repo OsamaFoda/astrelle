@@ -356,8 +356,10 @@ function cleanButton(win) {
   });
   const update = () => {
     const browser = win.gBrowser.selectedBrowser;
-    button.hidden = !/^https?$/.test(browser.currentURI.scheme);
-    button.toggleAttribute("cleaned", cleanedIn.has(browser));
+    // (Only when it changes: on every tab switch, the address bar was laid out again for nothing.)
+    const hidden = !/^https?$/.test(browser.currentURI.scheme);
+    if (button.hidden !== hidden) button.hidden = hidden;
+    if (button.hasAttribute("cleaned") !== cleanedIn.has(browser)) button.toggleAttribute("cleaned", cleanedIn.has(browser));
   };
   win.gBrowser.addProgressListener({
     onLocationChange(webProgress, request, location, flags) {

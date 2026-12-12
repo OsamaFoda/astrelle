@@ -119,7 +119,9 @@ export function init(win) {
       card.refresh();
       card.come();
     }
-    main.append(room);
+    // (Only if it's not already last: moved, even where it was, the sidebar is laid out again, and
+    // this runs on every tab switch.)
+    if (main.lastElementChild !== room) main.append(room);
   }
 
   function makeCard(tab) {

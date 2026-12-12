@@ -66,7 +66,10 @@ export function init(win) {
     // Measured where it was before a workspace switch showed the new workspace's tabs, which can
     // push it down the list for an instant (scripts/workspaces.mjs); else measured now.
     const before = win.aetherLensFrom;
-    const start = before?.tab === from && before.rect ? before.rect : from.querySelector(".tab-background")?.getBoundingClientRect();
+    // (As last laid out: asking now would have the window laid out again in the middle of the
+    // switch, a cost felt with many tabs; the tab left hasn't moved.)
+    const glassFrom = from.querySelector(".tab-background");
+    const start = before?.tab === from && before.rect ? before.rect : glassFrom && win.windowUtils.getBoundsWithoutFlushing(glassFrom);
     // A tab that's still opening (top tabs) keeps growing, and the scale would grow with it, so
     // its glass starts at its own size. Asked now, at the switch: Firefox marks the tab as opened
     // (fadein) in a frame or two, which can be before the slide below starts.

@@ -36,7 +36,10 @@ export function init(win) {
   let on = false;
   const showState = () => {
     const paused = button()?.closest("toolbaritem")?.hasAttribute("aether-veil-off");
-    doc.documentElement.setAttribute("aether-veil", on && !paused ? "guard" : "open");
+    // (Only when it changes: a change here, on the window itself, has every part of it looked at
+    // again, and this is asked on every tab switch.)
+    const state = on && !paused ? "guard" : "open";
+    if (doc.documentElement.getAttribute("aether-veil") !== state) doc.documentElement.setAttribute("aether-veil", state);
   };
   const checkOn = async () => {
     on = !!(await AddonManager.getAddonByID(UBLOCK))?.isActive;

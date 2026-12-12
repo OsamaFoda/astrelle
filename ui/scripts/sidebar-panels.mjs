@@ -41,7 +41,9 @@ export function init(win) {
       r.scrollLeft += (rtl(r) ? -1 : 1) * event.deltaY * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? r.clientWidth : 1);
       event.preventDefault();
     }, { passive: false });
-    main.shadowRoot.addEventListener("scroll", fade, true);
+    // (Its own scrolling only: the tab list's, which comes this way too, scrolls on every tab
+    // switch, and measuring the row then cost layout work on every frame of it.)
+    main.shadowRoot.addEventListener("scroll", event => event.target === row() && fade(), true);
     new win.ResizeObserver(fade).observe(main);
     // New icons draw themselves a moment after they're added: measure once they have.
     new win.MutationObserver(() => win.requestAnimationFrame(() => win.requestAnimationFrame(fade)))
