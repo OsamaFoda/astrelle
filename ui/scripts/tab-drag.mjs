@@ -74,10 +74,11 @@ export function init(win) {
     if (!sv) return;
     const rest = sv.tabs.filter(t => t !== tab);
     sv.unsplitTabs("menu_separate");
-    if (rest.length >= 2) gBrowser.addTabSplitView(rest, { insertBefore: rest[0] });
+    // (Not a split view made anew: its panes' bars don't show themselves, scripts/split-view.mjs.)
+    if (rest.length >= 2) gBrowser.addTabSplitView(rest, { insertBefore: rest[0], aetherQuiet: true });
   };
 
-  // Starting: one tab of a split view, the tab itself as the picture, the highlight stopped.
+  // Starting: one tab of a split view is that tab; and the highlight stopped, no picture.
   tabs.addEventListener("dragstart", event => {
     const tab = at(event)?.closest("tab");
     if (!tab || tab.pinned || !tab.splitview || event.shiftKey || tabs._isCustomizing) return;

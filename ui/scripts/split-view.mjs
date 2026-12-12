@@ -663,7 +663,7 @@ export function init(win) {
   const firefoxSplit = gBrowser.addTabSplitView;
   gBrowser.addTabSplitView = function (...args) {
     const sv = firefoxSplit.apply(this, args);
-    if (sv && !restoring) newSplits.add(sv);
+    if (sv && !restoring && !args[1]?.aetherQuiet) newSplits.add(sv);
     return sv;
   };
   const makeBar = tab => {
@@ -842,7 +842,7 @@ export function init(win) {
       const keep = sv.tabs.slice(0, layout.count);
       if (!keep.includes(tab)) keep[keep.length - 1] = tab;
       sv.unsplitTabs("menu_separate");
-      sv = gBrowser.addTabSplitView(keep, { insertBefore: keep[0], trigger: "keyboard_shortcut" });
+      sv = gBrowser.addTabSplitView(keep, { insertBefore: keep[0], trigger: "keyboard_shortcut", aetherQuiet: true });
     }
     if (!sv) return;
     if (wasPinned) keepPinned(sv);
