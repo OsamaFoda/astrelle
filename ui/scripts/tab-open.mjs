@@ -45,6 +45,12 @@ export function init(win) {
 
   function slideIn(tab) {
     if (!tab.isConnected) return;
+    // Opened into a split view (a pane added): it fades in where it is; the split view's own shape
+    // makes room for it, not the tabs under it.
+    if (tab.splitview) {
+      tab.animate([{ opacity: 0, scale: "0.96" }, { opacity: 1, scale: "1" }], { duration: 260, easing: "cubic-bezier(0.2, 0.8, 0.3, 1)" });
+      return;
+    }
     const rect = tab.getBoundingClientRect();
     // (Firefox may open it at no height and grow it: then its neighbour's is the height it takes.)
     const neighbour = tab.previousElementSibling ?? tab.nextElementSibling;
