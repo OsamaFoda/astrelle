@@ -48,6 +48,33 @@ gBrowser.selectedTab = restored;
 await until(() => !restored.hasAttribute("pending") && restored.linkedBrowser.currentURI.spec === url, 8000);
 await wait(4000);
 out.restoredQuiet = !playing(restored);
+// A tab that comes back and plays when you click in it: yours, it plays.
+const page2 = '<!doctype html><meta charset=utf-8><title>click</title><body style="margin:0"><div id="go" style="position:fixed;inset:0">play</div><audio id="a" loop></audio><script>'
+  + 'const rate = 8000, n = rate * 8, buf = new ArrayBuffer(44 + n * 2), d = new DataView(buf);'
+  + 'const w = (o, s) => [...s].forEach((c, i) => d.setUint8(o + i, c.charCodeAt(0)));'
+  + 'w(0, "RIFF"); d.setUint32(4, 36 + n * 2, true); w(8, "WAVEfmt "); d.setUint32(16, 16, true); d.setUint16(20, 1, true); d.setUint16(22, 1, true);'
+  + 'd.setUint32(24, rate, true); d.setUint32(28, rate * 2, true); d.setUint16(32, 2, true); d.setUint16(34, 16, true); w(36, "data"); d.setUint32(40, n * 2, true);'
+  + 'for (let i = 0; i < n; i++) d.setInt16(44 + i * 2, Math.sin(i / 4) * 8000, true);'
+  + 'const a = document.getElementById("a"); a.src = URL.createObjectURL(new Blob([buf], { type: "audio/wav" }));'
+  + 'document.getElementById("go").onclick = () => a.play();</script>';
+const dir = PathUtils.join(PathUtils.profileDir, "quiet-click");
+await IOUtils.makeDirectory(dir, { ignoreExisting: true });
+await IOUtils.writeUTF8(PathUtils.join(dir, "click.html"), page2);
+const clickUrl = PathUtils.toFileURI(PathUtils.join(dir, "click.html"));
+const clicky = gBrowser.selectedTab = gBrowser.addTrustedTab(clickUrl);
+await wait(1500);
+gBrowser.removeTab(clicky, { animate: false });
+await wait(500);
+const back2 = SessionStore.undoCloseTab(window, 0);
+gBrowser.selectedTab = back2;
+await until(() => !back2.hasAttribute("pending") && back2.linkedBrowser.currentURI.spec === clickUrl, 8000);
+await wait(800);
+const box = back2.linkedBrowser.getBoundingClientRect();
+synthesizeMouseEvent("mousedown", box.left + 100, box.top + 100, { button: 0 }, {});
+synthesizeMouseEvent("mouseup", box.left + 100, box.top + 100, { button: 0 }, {});
+await wait(2500);
+// (Asked of its media controller: the tab's speaker stays a moment after sound stops.)
+out.yoursPlays = !!back2.linkedBrowser.browsingContext.mediaController?.isPlaying;
 server.close();
 Services.prefs.clearUserPref("media.autoplay.default");
-return { ok: out.freshPlays && out.restoredQuiet, ...out };
+return { ok: out.freshPlays && out.restoredQuiet && out.yoursPlays, ...out };
