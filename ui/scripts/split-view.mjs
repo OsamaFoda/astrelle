@@ -598,7 +598,20 @@ export function init(win) {
         stack.append(bar);
       }
       bar.querySelector(".aether-pane-add").hidden = active.tabs.length >= 4;
+      // A split view just made: its bars open for a moment, to be seen.
+      if (newSplits.has(active)) {
+        bar.setAttribute("aether-hint", "");
+        win.setTimeout(() => bar.removeAttribute("aether-hint"), 1800);
+      }
     }
+    newSplits.delete(active);
+  };
+  const newSplits = new WeakSet();
+  const firefoxSplit = gBrowser.addTabSplitView;
+  gBrowser.addTabSplitView = function (...args) {
+    const sv = firefoxSplit.apply(this, args);
+    if (sv && !restoring) newSplits.add(sv);
+    return sv;
   };
   const makeBar = tab => {
     const bar = doc.createElement("div");

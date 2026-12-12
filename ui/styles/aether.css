@@ -1212,6 +1212,7 @@ notification-message::before {
   &:hover,
   &:focus-within,
   &[aether-picking],
+  &[aether-hint],
   &:has(.aether-pane-grip:active) {
     clip-path: inset(0 0 -20px 0 round 0 0 12px 12px);
     opacity: 1;
@@ -1413,6 +1414,7 @@ notification-message::before {
   &:hover,
   &:focus-within,
   &[aether-picking],
+  &[aether-hint],
   &:has(.aether-pane-grip:active) {
     clip-path: inset(0 0 -20px 0 round 0 0 12px 12px);
     opacity: 1;
