@@ -331,7 +331,46 @@ export function init(win) {
     gBrowser.selectedTab = tab;
   }, true);
 
-  // A tab leaving a pinned split view (separated, or the split view broken up) is no longer pinned.
+  // A page's "Open Link in Split View" (its right-click menu), on a split view of fewer than four:
+  // the link opens as one more pane of it (Firefox offers it only outside split views).
+  const linkMenu = doc.getElementById("contentAreaContextMenu");
+  const roomFor = () => {
+    const sv = gBrowser.selectedTab?.splitview;
+    return sv && sv.tabs.length < 4 && !gBrowser.selectedTab.hidden ? sv : null;
+  };
+  linkMenu?.addEventListener("popupshowing", event => {
+    const item = doc.getElementById("context-openlinkinsplitview");
+    const menu = win.gContextMenu;
+    if (event.target !== linkMenu || !item || !menu) return;
+    if (menu.onLink && !menu.onMailtoLink && !menu.onTelLink && roomFor()) item.hidden = false;
+  });
+  linkMenu?.addEventListener("command", event => {
+    const sv = roomFor();
+    const menu = win.gContextMenu;
+    if (event.target.id !== "context-openlinkinsplitview" || !sv || !menu) return;
+    event.stopPropagation();
+    const from = gBrowser.selectedTab;
+    const params = {
+      userContextId: from.userContextId,
+      ...menu._getGlobalHistoryOptions?.(),
+      inBackground: false,
+      resolveOnNewTabCreated: browser => {
+        const tab = gBrowser.getTabForBrowser(browser);
+        if (!tab || !sv.isConnected) return;
+        const wasPinned = isPinnedSplit(sv.tabs[0]);
+        sv.addTabs([tab]);
+        if (wasPinned) keepPinned(sv);
+        sv.removeAttribute("aether-layout"); // the usual layout for that many panes
+        for (const t of sv.tabs) SessionStore.deleteCustomTabValue(t, KEY);
+        arrange();
+        gBrowser.selectedTab = tab;
+      },
+    };
+    win.openLinkIn(menu.linkURL, "tab", menu._openLinkInParameters(params));
+  }, true);
+
+  // A tab leaving a pinned split view (separated, or the split view broken up) is no longer a pane
+  // of a pinned split view.
   // (A pinned split view come apart, its panes closed down to one or separated: what's left of it
   // stays pinned, as pinned tabs.)
   const tidyPinned = () => {
