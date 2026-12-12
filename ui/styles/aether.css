@@ -1199,8 +1199,8 @@ notification-message::before {
   }
 }
 
-/* (Nor does its bar show over it.) */
-:root[inDOMFullscreen] .aether-pane-bar {
+/* (Nor do its bar and the dividers show over it.) */
+:root[inDOMFullscreen] :is(.aether-pane-bar, .aether-split-gutter) {
   display: none;
 }
 
