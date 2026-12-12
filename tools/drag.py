@@ -5,7 +5,8 @@ desktop's own drag and drop runs, as for a person. Screenshots along the way.
     python3 tools/drag.py out-dir --setup s.js [--after a.js] [--steps 12]
 
 s.js runs first (privileged, as `dev.py js`) and returns where to drag, in CSS pixels of the
-window: {"from": [x, y], "to": [x, y], "via": [[x, y], ...]} (via: optional points on the way).
+window: {"from": [x, y], "to": [x, y], "via": [[x, y], ...], "keys": ["Shift_L"]} (via: optional
+points on the way; keys: held through the drag).
 After the drop, a.js (if given) runs and its result is printed. Screenshots: out-dir/start.png,
 out-dir/mid.png (just before letting go) and out-dir/end.png.
 """
@@ -60,6 +61,14 @@ def main():
             xtst.XTestFakeButtonEvent(dpy, 1, 1 if down else 0, 0)
             x11.XFlush(dpy)
 
+        x11.XStringToKeysym.restype = ctypes.c_ulong
+        x11.XKeysymToKeycode.argtypes = [ctypes.c_void_p, ctypes.c_ulong]
+
+        def key(name, down):
+            code = x11.XKeysymToKeycode(dpy, x11.XStringToKeysym(name.encode()))
+            xtst.XTestFakeKeyEvent(dpy, code, 1 if down else 0, 0)
+            x11.XFlush(dpy)
+
         def shot(name):
             subprocess.run(["import", "-display", display, "-window", "root", os.path.join(args.out, name)], check=True)
 
@@ -78,6 +87,9 @@ def main():
             sx, sy = to_screen(points[0])
             move(sx, sy)
             time.sleep(0.3)
+            held = plan.get("keys", [])  # X key names held through the drag, e.g. "Shift_L"
+            for name in held:
+                key(name, True)
             button(True)
             time.sleep(0.15)
             # A small first move starts the drag, then along the path in steps.
@@ -93,6 +105,8 @@ def main():
             time.sleep(0.4)
             shot("mid.png")
             button(False)
+            for name in held:
+                key(name, False)
             time.sleep(1.2)
             shot("end.png")
             if args.after:
