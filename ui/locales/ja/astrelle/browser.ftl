@@ -123,6 +123,7 @@ astrelle-commands-none = 一致するコマンドはありません
 astrelle-command-palette = コマンド一覧: すべてのコマンドとそのショートカット
 astrelle-command-compact-mode = コンパクトモードのオン/オフ
 astrelle-command-split-view = 分割ビューのオン/オフ
+astrelle-command-split-layouts = 分割ビューのレイアウト
 astrelle-command-workspace-next = 次のワークスペース
 astrelle-command-workspace-previous = 前のワークスペース
 astrelle-command-workspace-move-next = タブを次のワークスペースへ移動

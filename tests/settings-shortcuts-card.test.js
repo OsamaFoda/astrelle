@@ -16,6 +16,7 @@ const want = {
   "palette": "Ctrl Alt K F2",
   "compact-mode": "Ctrl Alt C",
   "split-view": "Ctrl Alt S",
+  "split-layouts": "Ctrl Shift Alt S",
   "workspace-next": "Ctrl Alt E",
   "workspace-previous": "Ctrl Alt Q",
   "workspace-move-next": "Ctrl Shift Alt E",

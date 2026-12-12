@@ -124,6 +124,7 @@ astrelle-commands-none = Ningún comando coincide
 astrelle-command-palette = Lista de comandos: cada comando con su atajo
 astrelle-command-compact-mode = Activar o desactivar el modo compacto
 astrelle-command-split-view = Activar o desactivar la vista dividida
+astrelle-command-split-layouts = Distribuciones de la vista dividida
 astrelle-command-workspace-next = Siguiente espacio de trabajo
 astrelle-command-workspace-previous = Espacio de trabajo anterior
 astrelle-command-workspace-move-next = Mover la pestaña al siguiente espacio de trabajo

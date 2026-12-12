@@ -123,6 +123,7 @@ astrelle-commands-none = 没有匹配的命令
 astrelle-command-palette = 命令列表：所有命令及其快捷键
 astrelle-command-compact-mode = 开启或关闭紧凑模式
 astrelle-command-split-view = 开启或关闭分屏视图
+astrelle-command-split-layouts = 分屏视图布局
 astrelle-command-workspace-next = 下一个工作区
 astrelle-command-workspace-previous = 上一个工作区
 astrelle-command-workspace-move-next = 将标签页移至下一个工作区

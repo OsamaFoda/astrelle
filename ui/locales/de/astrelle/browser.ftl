@@ -124,6 +124,7 @@ astrelle-commands-none = Kein Befehl gefunden
 astrelle-command-palette = Befehlsliste: jeder Befehl mit seinem Tastenkürzel
 astrelle-command-compact-mode = Kompaktmodus ein oder aus
 astrelle-command-split-view = Geteilte Ansicht ein oder aus
+astrelle-command-split-layouts = Anordnungen der geteilten Ansicht
 astrelle-command-workspace-next = Nächster Arbeitsbereich
 astrelle-command-workspace-previous = Vorheriger Arbeitsbereich
 astrelle-command-workspace-move-next = Tab in den nächsten Arbeitsbereich verschieben

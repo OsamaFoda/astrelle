@@ -913,7 +913,11 @@ export function init(win) {
     const bar = anchor?.closest?.(".aether-pane-bar");
     bar?.setAttribute("aether-picking", "");
     picker.addEventListener("popuphidden", () => bar?.removeAttribute("aether-picking"), { once: true });
-    picker.openPopup(anchor?.isConnected && anchor.checkVisibility() ? anchor : doc.getElementById(WIDGET), "bottomleft topleft");
+    // From its button, or a pane's; with neither in sight (the keyboard, compact mode), in the
+    // middle of the window, high up.
+    const from = anchor?.isConnected && anchor.checkVisibility() ? anchor : doc.getElementById(WIDGET);
+    if (from?.checkVisibility()) picker.openPopup(from, "bottomleft topleft");
+    else picker.openPopupAtScreen(win.mozInnerScreenX + win.innerWidth / 2 - 110, win.mozInnerScreenY + win.innerHeight * 0.25, false);
   };
 
   // Once for all that happens at once (a session restored tells of each tab), as soon as it has.

@@ -123,6 +123,7 @@ astrelle-commands-none = Eşleşen komut yok
 astrelle-command-palette = Komut listesi: her komut ve kısayolu
 astrelle-command-compact-mode = Kompakt modu aç veya kapat
 astrelle-command-split-view = Bölünmüş görünümü aç veya kapat
+astrelle-command-split-layouts = Bölünmüş görünüm düzenleri
 astrelle-command-workspace-next = Sonraki çalışma alanı
 astrelle-command-workspace-previous = Önceki çalışma alanı
 astrelle-command-workspace-move-next = Sekmeyi sonraki çalışma alanına taşı

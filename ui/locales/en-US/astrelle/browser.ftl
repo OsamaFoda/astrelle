@@ -125,6 +125,7 @@ astrelle-commands-none = No command matches
 astrelle-command-palette = Command list: every command, with its shortcut
 astrelle-command-compact-mode = Compact mode on or off
 astrelle-command-split-view = Split view on or off
+astrelle-command-split-layouts = Split view layouts
 astrelle-command-workspace-next = Next workspace
 astrelle-command-workspace-previous = Previous workspace
 astrelle-command-workspace-move-next = Move tab to the next workspace

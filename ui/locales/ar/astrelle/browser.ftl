@@ -128,6 +128,7 @@ astrelle-commands-none = لا يوجد أمر مطابق
 astrelle-command-palette = قائمة الأوامر: كل الأوامر مع اختصاراتها
 astrelle-command-compact-mode = تفعيل الوضع المدمج أو تعطيله
 astrelle-command-split-view = تفعيل العرض المُقسَّم أو تعطيله
+astrelle-command-split-layouts = تخطيطات العرض المُقسَّم
 astrelle-command-workspace-next = مساحة العمل التالية
 astrelle-command-workspace-previous = مساحة العمل السابقة
 astrelle-command-workspace-move-next = نقل علامة التبويب إلى مساحة العمل التالية

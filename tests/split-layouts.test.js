@@ -56,4 +56,15 @@ gBrowser.selectedTab = first;
 window.BrowserCommands.separateTabSplitView();
 await wait(800);
 out.separated = !first.splitview && !tp.hasAttribute("aether-layout");
-return { ok: Object.values(out).every(Boolean) && Object.keys(out).length === 8, ...out };
+// From the keyboard (its command), in compact mode with its button out of sight: it opens all the same.
+Services.prefs.setBoolPref("aether.compactMode", true);
+await wait(1200);
+const { commandById } = ChromeUtils.importESModule("chrome://aether/content/scripts/commands.mjs");
+commandById("split-layouts").run(window);
+const keyPicker = document.getElementById("aether-split-picker");
+await Promise.race([new Promise(res => keyPicker.state === "open" ? res() : keyPicker.addEventListener("popupshown", res, { once: true })), wait(2000)]);
+out.fromKeyboard = keyPicker.state === "open";
+keyPicker.hidePopup();
+Services.prefs.clearUserPref("aether.compactMode");
+await wait(500);
+return { ok: Object.values(out).every(Boolean) && Object.keys(out).length === 9, ...out };

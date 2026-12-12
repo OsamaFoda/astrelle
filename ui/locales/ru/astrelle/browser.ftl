@@ -126,6 +126,7 @@ astrelle-commands-none = Нет подходящих команд
 astrelle-command-palette = Список команд: каждая команда и её сочетание клавиш
 astrelle-command-compact-mode = Включить или выключить компактный режим
 astrelle-command-split-view = Включить или выключить разделённый вид
+astrelle-command-split-layouts = Раскладки разделённого вида
 astrelle-command-workspace-next = Следующее рабочее пространство
 astrelle-command-workspace-previous = Предыдущее рабочее пространство
 astrelle-command-workspace-move-next = Переместить вкладку в следующее рабочее пространство

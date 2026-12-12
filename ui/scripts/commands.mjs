@@ -74,6 +74,7 @@ export const COMMANDS = [
   { id: "palette", own: true, keys: [ctrlAlt(MAC ? "P" : "K"), { keycode: "VK_F2" }], inList: false },
   { id: "compact-mode", own: true, keys: [ctrlAlt(MAC ? "B" : "C")], run: () => flip("aether.compactMode") },
   { id: "split-view", own: true, keys: [ctrlAlt("S")], run: win => win.aetherSplitView.toggle() },
+  { id: "split-layouts", own: true, keys: [ctrlAltShift("S")], run: win => win.aetherSplitView.pick() },
   { id: "workspace-next", own: true, keys: [MAC ? ctrlAltBracket(1) : ctrlAlt("E")], available: () => workspaceCount() > 1, run: win => win.aetherWorkspaces.switchBy(1) },
   { id: "workspace-previous", own: true, keys: [MAC ? ctrlAltBracket(-1) : ctrlAlt("Q")], available: () => workspaceCount() > 1, run: win => win.aetherWorkspaces.switchBy(-1) },
   { id: "workspace-move-next", own: true, keys: [MAC ? ctrlAltBracket(1, true) : ctrlAltShift("E")], available: () => workspaceCount() > 1, run: win => win.aetherWorkspaces.moveBy(1) },
