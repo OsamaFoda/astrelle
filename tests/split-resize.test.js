@@ -41,6 +41,14 @@ out.kept = Math.abs(width(t[0]) - (w0 + 120)) < 3;
 drag(document.querySelector('.aether-split-gutter[data-axis="col"]'), 2000, 0);
 await wait(800);
 out.limited = width(t[1]) > 100;
+// Compact mode (the page's area wider, the sidebar away): the dividers follow the gaps.
+Services.prefs.setBoolPref("aether.compactMode", true);
+await wait(1500);
+const g = document.querySelector('.aether-split-gutter[data-axis="col"]').getBoundingClientRect();
+const left = document.getElementById(t[0].linkedPanel).getBoundingClientRect(), right = document.getElementById(t[1].linkedPanel).getBoundingClientRect();
+out.followsGap = g.left >= left.right - 2 && g.right <= right.left + 2;
+Services.prefs.clearUserPref("aether.compactMode");
+await wait(1500);
 // Another layout: even again.
 window.aetherSplitView.choose("three");
 await wait(1200);

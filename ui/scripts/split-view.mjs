@@ -812,10 +812,16 @@ export function init(win) {
     el.addEventListener("pointerup", done, { once: true });
     el.addEventListener("pointercancel", done, { once: true });
   };
-  win.addEventListener("resize", () => {
-    const sv = gBrowser.selectedTab?.splitview;
-    if (sv) gutters(sv, layoutOf(sv));
-  });
+  // The page's area resized (the window, the sidebar dragged wider, tabs moved on top, compact
+  // mode): the dividers follow the panes, a frame later (once they've been laid out).
+  let regutter = 0;
+  new win.ResizeObserver(() => {
+    win.cancelAnimationFrame(regutter);
+    regutter = win.requestAnimationFrame(() => {
+      const sv = gBrowser.selectedTab?.splitview;
+      if (sv) gutters(sv, layoutOf(sv));
+    });
+  }).observe(tabpanels);
 
   const setLayout = (sv, id) => {
     sv.setAttribute("aether-layout", id);
