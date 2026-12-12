@@ -257,6 +257,18 @@ export function init(win) {
   win.addEventListener("popuphidden", event => {
     if (held.delete(event.target)) hold();
   }, true);
+  // So does dragging something out of them (a tab, to move it): while it's dragged the mouse isn't
+  // seen to be on them, and they'd slide away from under it.
+  const DRAG = "drag";
+  win.addEventListener("dragstart", event => {
+    if (inBars(event.target)) {
+      held.add(DRAG);
+      hold();
+    }
+  }, true);
+  win.addEventListener("dragend", () => {
+    if (held.delete(DRAG)) hold();
+  }, true);
 
   // A notification bar (like "pop-up blocked") sits in the bars, so one for the tab you're on
   // brings them out, kept like bars you've come back to.
