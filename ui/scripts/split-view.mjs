@@ -457,6 +457,38 @@ export function init(win) {
       tabpanels.removeAttribute("aether-layout");
       tabpanels.style.removeProperty("--aether-split-areas");
     }
+    glidePanes(active);
+  };
+  // The panes of the split view you're on changed (another layout, one more, one fewer, two
+  // swapped): each page glides and stretches from where it was to where it is now, and a new one
+  // comes in, on the tab highlight's spring. Moving and stretching only, on the graphics card.
+  let lastPanes = { sv: null, rects: new Map() };
+  const glidePanes = sv => {
+    const panels = sv ? sv.tabs.map(tab => [tab, doc.getElementById(tab.linkedPanel)]).filter(([, p]) => p) : [];
+    // (Where they are as parts of the page's area: the page moving as a whole, as compact mode's
+    // sidebar pushes it aside, or the window resized, isn't a pane moving.)
+    const area = tabpanels.getBoundingClientRect();
+    const now = new Map(panels.map(([tab, p]) => {
+      const r = p.getBoundingClientRect();
+      return [tab, { left: (r.left - area.left) / area.width, top: (r.top - area.top) / area.height,
+                     width: r.width / area.width, height: r.height / area.height }];
+    }));
+    if (sv && lastPanes.sv === sv && area.width && area.height && !reducedMotion.matches && !doc.documentElement.hasAttribute("inDOMFullscreen")) {
+      for (const [tab, panel] of panels) {
+        const was = lastPanes.rects.get(tab), is = now.get(tab);
+        if (!is.width || !is.height) continue;
+        if (!was?.width) {
+          panel.animate([{ opacity: 0, scale: "0.94" }, { opacity: 1, scale: "1" }], { duration: 320, easing: SPRING });
+          continue;
+        }
+        const dx = (was.left - is.left) * area.width, dy = (was.top - is.top) * area.height;
+        const sx = was.width / is.width, sy = was.height / is.height;
+        if (Math.abs(dx) < 1 && Math.abs(dy) < 1 && Math.abs(sx - 1) < 0.005 && Math.abs(sy - 1) < 0.005) continue;
+        panel.animate([{ transformOrigin: "0 0", transform: `translate(${dx}px, ${dy}px) scale(${sx}, ${sy})` },
+                       { transformOrigin: "0 0", transform: "none" }], { duration: 400, easing: SPRING });
+      }
+    }
+    lastPanes = { sv, rects: now };
   };
   // The panes' order: as the tabs are, unless panes were swapped (a pane's place kept with its tab,
   // as Firefox's own order only reverses two).
@@ -470,19 +502,10 @@ export function init(win) {
     };
     return tabs.map((tab, i) => [tab, place(tab, i)]).sort((x, y) => x[1] - y[1]).map(([tab]) => tab);
   };
-  // The panes change places (swapped, reversed): each page glides from where it was to where it is.
+  // The panes change places (swapped, reversed). (arrange then glides them there: glidePanes.)
   const rearrange = (sv, change) => {
-    const panelOf = tab => doc.getElementById(tab.linkedPanel);
-    const before = new Map(sv.tabs.map(tab => [tab, panelOf(tab)?.getBoundingClientRect()]));
     change();
     arrange();
-    if (reducedMotion.matches) return;
-    for (const [tab, was] of before) {
-      const panel = panelOf(tab), now = panel?.getBoundingClientRect();
-      if (!was || !now || (Math.abs(was.left - now.left) < 1 && Math.abs(was.top - now.top) < 1)) continue;
-      panel.animate([{ translate: `${was.left - now.left}px ${was.top - now.top}px`, opacity: 0.6 }, { translate: "0 0", opacity: 1 }],
-        { duration: 380, easing: "cubic-bezier(0.2, 0.8, 0.3, 1)" });
-    }
   };
   const setOrder = order => order.forEach((tab, k) => SessionStore.setCustomTabValue(tab, SLOT, String(k)));
   // Two panes trade places.
