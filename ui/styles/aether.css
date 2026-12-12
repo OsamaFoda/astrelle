@@ -1401,6 +1401,13 @@ notification-message::before {
   }
 }
 
+/* Dragged along its row (to reorder): over the others, lifted. */
+.aether-pinned-split[dragging] {
+  z-index: 2;
+  box-shadow: var(--aether-rim), var(--aether-shadow);
+  scale: 1.04;
+}
+
 .aether-pinned-split-pane {
   position: relative;
   display: flex;

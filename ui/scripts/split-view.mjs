@@ -171,10 +171,13 @@ export function init(win) {
       if (!tile) {
         tile = doc.createElement("button");
         tile.className = "aether-pinned-split";
+        tile.aetherSplit = sv;
         tile.addEventListener("click", () => {
+          if (tile.aetherDragged) return void (tile.aetherDragged = false);
           const back = lastIn.get(sv);
           gBrowser.selectedTab = back?.splitview === sv ? back : ordered(sv)[0];
         });
+        tile.addEventListener("pointerdown", event => dragTile(event, tile, sv));
         tile.addEventListener("contextmenu", event => {
           event.preventDefault();
           menuFor(sv).openPopupAtScreen(event.screenX, event.screenY, true, event);
@@ -192,10 +195,57 @@ export function init(win) {
       }
     }
     if (pinnedBox) pinnedBox.hidden = !want.length;
+    // In the order of their split views in the list (reordered, they follow).
+    const order = want.map(sv => tiles.get(sv)).filter(Boolean);
+    if (pinnedBox && order.some((tile, i) => [...pinnedBox.children].filter(el => tiles.has(el.aetherSplit))[i] !== tile)) {
+      for (const tile of order) pinnedBox.append(tile);
+    }
   };
   win.addEventListener("TabSelect", event => {
     if (event.target.splitview) lastIn.set(event.target.splitview, event.target);
   }, true);
+  // A tile dragged along its row goes before or after the one it's let go of over, as pinned tabs
+  // do (its split view moves in the list, and the tiles follow, gliding).
+  const dragTile = (event, tile, sv) => {
+    if (event.button !== 0) return;
+    const x0 = event.clientX, y0 = event.clientY;
+    let moving = false;
+    const others = () => [...tile.parentNode.children].filter(el => el !== tile && el.classList.contains("aether-pinned-split"));
+    const move = e => {
+      const dx = e.clientX - x0, dy = e.clientY - y0;
+      if (!moving && Math.hypot(dx, dy) < 6) return;
+      if (!moving) {
+        moving = true;
+        tile.setPointerCapture(e.pointerId);
+        tile.setAttribute("dragging", "");
+      }
+      tile.style.translate = `${dx}px ${dy}px`;
+    };
+    const done = e => {
+      win.removeEventListener("pointermove", move, true);
+      win.removeEventListener("pointerup", done, true);
+      if (!moving) return;
+      tile.aetherDragged = true;
+      tile.removeAttribute("dragging");
+      tile.style.removeProperty("translate");
+      // The tile it was let go of over (or nearest to): before it if over its first half.
+      const target = others().map(el => [el, el.getBoundingClientRect()])
+        .sort((a, b) => Math.hypot(a[1].left + a[1].width / 2 - e.clientX, a[1].top + a[1].height / 2 - e.clientY)
+          - Math.hypot(b[1].left + b[1].width / 2 - e.clientX, b[1].top + b[1].height / 2 - e.clientY))[0];
+      if (!target) return;
+      const [el, r] = target;
+      const targetSplit = [...tiles].find(([, t]) => t === el)?.[0];
+      if (!targetSplit) return;
+      const before = listNow();
+      const ahead = win.RTL_UI ? e.clientX > r.left + r.width / 2 : e.clientX < r.left + r.width / 2;
+      if (ahead) gBrowser.moveTabsBefore([sv], targetSplit);
+      else gBrowser.moveTabsAfter([sv], targetSplit);
+      tilesNow();
+      if (!reducedMotion.matches) glideList(before);
+    };
+    win.addEventListener("pointermove", move, true);
+    win.addEventListener("pointerup", done, true);
+  };
   gBrowser.tabContainer.addEventListener("TabAttrModified", event => {
     const sv = event.target.splitview;
     if (sv && tiles.has(sv)) drawTile(tiles.get(sv), sv);
