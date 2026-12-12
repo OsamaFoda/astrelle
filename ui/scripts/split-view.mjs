@@ -408,7 +408,7 @@ export function init(win) {
   const arrange = () => {
     // (A split view taking another shape in the list, a row more or fewer: the rows under it glide,
     // unless it's flying to or from its tile, which glides them itself.)
-    const rowsBefore = flying || reducedMotion.matches ? null : listNow();
+    const rowsBefore = flying || restoring || reducedMotion.matches ? null : listNow();
     for (const el of doc.querySelectorAll("[aether-pane]")) {
       if (el.closest?.("tab-split-view-wrapper") || el.classList.contains("split-view-panel")) continue;
       el.removeAttribute("aether-pane");
@@ -746,8 +746,18 @@ export function init(win) {
     picker.openPopup(anchor?.isConnected && anchor.checkVisibility() ? anchor : doc.getElementById(WIDGET), "bottomleft topleft");
   };
 
+  // Once for all that happens at once (a session restored tells of each tab), as soon as it has.
+  let arranging = false;
+  const arrangeSoon = () => {
+    if (arranging) return;
+    arranging = true;
+    win.setTimeout(() => {
+      arranging = false;
+      arrange();
+    }, 0);
+  };
   for (const type of ["TabSelect", "SplitViewCreated", "SplitViewRemoved", "TabSplitViewActivate", "TabSplitViewDeactivate", "SplitViewTabChange", "SSTabRestored"]) {
-    win.addEventListener(type, () => win.setTimeout(arrange, 0), true);
+    win.addEventListener(type, arrangeSoon, true);
   }
 
   // For the command list (scripts/commands.mjs), and the toolbar button.
