@@ -13,7 +13,8 @@
 // Pinning a tab of a split view pins the split view: Firefox won't keep pinned tabs together (a
 // pinned tab leaves its split view), so it stays a split view, first in the tab list under the
 // pinned tabs, in every workspace (scripts/workspaces.mjs), its tabs without close buttons, kept so
-// across restarts. Unpinning one of its tabs unpins it.
+// across restarts. Unpinning one of its tabs unpins it; if it comes apart (closed down to one
+// pane, or separated), what's left stays pinned, as pinned tabs.
 
 const { SessionStore } = ChromeUtils.importESModule("resource:///modules/sessionstore/SessionStore.sys.mjs");
 const { PictureInPicture } = ChromeUtils.importESModule("resource://gre/modules/PictureInPicture.sys.mjs");
@@ -331,12 +332,14 @@ export function init(win) {
   }, true);
 
   // A tab leaving a pinned split view (separated, or the split view broken up) is no longer pinned.
+  // (A pinned split view come apart, its panes closed down to one or separated: what's left of it
+  // stays pinned, as pinned tabs.)
   const tidyPinned = () => {
     for (const tab of gBrowser.tabs) {
       if (!tab.splitview && isPinnedSplit(tab)) {
         SessionStore.deleteCustomTabValue(tab, PINNED);
         tab.removeAttribute("aether-pinned");
-        win.aetherWorkspaces?.adopt(tab);
+        if (!tab.closing) firefoxPin.call(gBrowser, tab);
       }
     }
     for (const sv of doc.querySelectorAll("tab-split-view-wrapper")) markPinned(sv);

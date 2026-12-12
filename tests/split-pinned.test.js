@@ -44,4 +44,11 @@ out.unpinned = !sv.hasAttribute("aether-pinned") && !S.isPinnedSplit(a) && W.wor
 W.switchTo("home");
 await wait(800);
 out.leftInStudy = a.hidden && b.hidden;
+// Pinned again, then one of its two panes closed: the other stays pinned, as a pinned tab.
+gBrowser.selectedTab = a;
+gBrowser.pinTab(a);
+await wait(800);
+gBrowser.removeTab(b);
+await wait(800);
+out.leftPinned = a.pinned && !a.splitview && !document.querySelector(".aether-pinned-split");
 return { ok: Object.values(out).every(Boolean), ...out };
