@@ -64,4 +64,11 @@ gBrowser.selectedBrowser.focus();
 Services.prefs.setBoolPref("sidebar.verticalTabs", true);
 Services.prefs.clearUserPref("aether.compactMode");
 await wait(500);
+// Switched off (Astrelle Settings): it stays in its place.
+Services.prefs.setBoolPref("aether.urlbar.float", false);
+gURLBar.focus();
+await wait(600);
+out.offStays = !urlbar.hasAttribute("aether-floating") && gURLBar.focused;
+gBrowser.selectedBrowser.focus();
+Services.prefs.clearUserPref("aether.urlbar.float");
 return { ok: Object.values(out).every(Boolean), ...out };

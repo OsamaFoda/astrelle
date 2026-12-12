@@ -6,7 +6,8 @@
 // compact mode the bars stay away while you type (styles/aether.css).
 //
 // The glide is the bar's own move and stretch, on the graphics card, on the tab highlight's
-// spring; with reduced motion, it's simply there. Off with aether.urlbar.float.
+// spring; with reduced motion, it's simply there. Off in Astrelle Settings ("Floating search",
+// aether.urlbar.float).
 
 import { SPRING } from "./tab-lens.mjs";
 
@@ -72,7 +73,11 @@ export function init(win) {
     const idle = !win.gURLBar.view.isOpen && !(win.gURLBar.valueIsTyped && win.gURLBar.value);
     if (idle) win.setTimeout(() => urlbar.hasAttribute("aether-floating") && win.gBrowser.selectedBrowser.focus(), 0);
   }, true);
-  // Going full screen, or customizing the toolbars: back in its place.
+  // Going full screen, or customizing the toolbars: back in its place; and so when it's switched
+  // off (Astrelle Settings, "Floating search").
   win.addEventListener("fullscreen", settle);
   win.addEventListener("beforecustomization", settle);
+  const switched = () => !Services.prefs.getBoolPref(PREF, true) && settle();
+  Services.prefs.addObserver(PREF, switched);
+  win.addEventListener("unload", () => Services.prefs.removeObserver(PREF, switched), { once: true });
 }
