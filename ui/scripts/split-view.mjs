@@ -899,6 +899,18 @@ export function init(win) {
     box.append(grid, separate);
     picker.append(box);
     doc.getElementById("mainPopupSet").append(picker);
+    // By keyboard: on the layout you have (or the first), the arrows going round the grid, Enter
+    // picking (the buttons' own).
+    picker.addEventListener("popupshown", () => (grid.querySelector("[checked]") ?? grid.querySelector("button:not(:disabled)"))?.focus());
+    grid.addEventListener("keydown", event => {
+      const buttons = [...grid.querySelectorAll("button")];
+      const at = buttons.indexOf(doc.activeElement);
+      const step = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: 3, ArrowUp: -3 }[event.key];
+      if (at < 0 || !step) return;
+      event.preventDefault();
+      const rtl = win.getComputedStyle(grid).direction === "rtl" && Math.abs(step) === 1 ? -1 : 1;
+      buttons[(at + step * rtl + buttons.length) % buttons.length].focus();
+    });
   };
   const pick = anchor => {
     if (!picker) makePicker();

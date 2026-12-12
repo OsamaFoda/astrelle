@@ -64,7 +64,12 @@ commandById("split-layouts").run(window);
 const keyPicker = document.getElementById("aether-split-picker");
 await Promise.race([new Promise(res => keyPicker.state === "open" ? res() : keyPicker.addEventListener("popupshown", res, { once: true })), wait(2000)]);
 out.fromKeyboard = keyPicker.state === "open";
+// On the layout you have (none: the first), the arrows moving round the grid.
+const layoutButtons = [...keyPicker.querySelectorAll(".aether-split-layout")];
+out.focused = document.activeElement === layoutButtons[0];
+document.activeElement.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
+out.arrows = document.activeElement === layoutButtons[3];
 keyPicker.hidePopup();
 Services.prefs.clearUserPref("aether.compactMode");
 await wait(500);
-return { ok: Object.values(out).every(Boolean) && Object.keys(out).length === 9, ...out };
+return { ok: Object.values(out).every(Boolean) && Object.keys(out).length === 11, ...out };
