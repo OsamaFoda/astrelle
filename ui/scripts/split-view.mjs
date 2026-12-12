@@ -157,8 +157,8 @@ export function init(win) {
     for (const [sv, tile] of tiles) {
       if (!want.includes(sv)) {
         tiles.delete(sv);
-        // Unpinned: it shrinks away (its split view is back in the list).
-        if (reducedMotion.matches) tile.remove();
+        // Unpinned: it shrinks away (unless its split view flies from it back to the list).
+        if (reducedMotion.matches || flying === sv) tile.remove();
         else tile.animate([{ opacity: 1, scale: "1" }, { opacity: 0, scale: "0.6" }], { duration: 200, easing: "ease-in" })
           .finished.finally(() => tile.remove());
       }
@@ -183,7 +183,7 @@ export function init(win) {
       if (isNew) pinnedBox.append(tile);
       drawTile(tile, sv);
       // Pinned: it springs in, its icons a moment after one another.
-      if (isNew && !reducedMotion.matches && !restoring) {
+      if (isNew && !reducedMotion.matches && !restoring && flying !== sv) {
         tile.animate([{ opacity: 0, scale: "0.6" }, { opacity: 1, scale: "1" }], { duration: 420, easing: SPRING });
         [...tile.children].forEach((pane, i) => pane.animate([{ opacity: 0, translate: "0 6px" }, { opacity: 1, translate: "0 0" }],
           { duration: 300, delay: 80 + i * 50, easing: SPRING, fill: "backwards" }));
@@ -210,22 +210,65 @@ export function init(win) {
     for (const tab of sv.tabs) SessionStore.setCustomTabValue(tab, PINNED, "1");
     markPinned(sv);
   };
+  // Pinning or unpinning is one movement, as for a tab (scripts/tab-pin.mjs): the split view flies
+  // between its row in the list and its tile, stretching from the one's shape to the other's, while
+  // the tabs under its row glide up into its place (or down out of its way). On the tab
+  // highlight's spring; moving and stretching only, on the graphics card.
+  let flying = null; // the split view whose tile comes or goes by flying (tilesNow leaves it be)
+  // Where the list's rows are, to glide each from where it was to where it is.
+  const listNow = () => new Map([...gBrowser.tabContainer.querySelectorAll(
+    ".tabbrowser-tab, .tab-group-label-container, tab-split-view-wrapper, #tabs-newtab-button, #vertical-tabs-newtab-button, .aether-pinned-split")]
+    .filter(el => el.checkVisibility() && !(el.localName === "tab" && el.closest("tab-split-view-wrapper")))
+    .map(el => [el, el.getBoundingClientRect()]));
+  const glideList = (before, except) => {
+    for (const [el, was] of before) {
+      if (el === except || !el.isConnected || !el.checkVisibility()) continue;
+      const now = el.getBoundingClientRect();
+      const dx = was.left - now.left, dy = was.top - now.top;
+      if (Math.abs(dx) < 1 && Math.abs(dy) < 1) continue;
+      el.animate([{ translate: `${dx}px ${dy}px` }, { translate: "0 0" }], { duration: 340, easing: SPRING, composite: "add" });
+    }
+  };
+  const fly = (el, from, duration = 460) => {
+    const to = el.getBoundingClientRect();
+    if (!from?.width || !to.width) return;
+    el.animate([{ transformOrigin: "0 0", transform: `translate(${from.left - to.left}px, ${from.top - to.top}px) scale(${from.width / to.width}, ${from.height / to.height})` },
+                { transformOrigin: "0 0", transform: "none" }], { duration, easing: SPRING });
+  };
   const pinSplit = sv => {
     if (sv.tabs.every(isPinnedSplit)) return;
+    const moves = !reducedMotion.matches && sv.checkVisibility();
+    const from = moves ? sv.getBoundingClientRect() : null;
+    const before = moves ? listNow() : null;
     for (const tab of sv.tabs) SessionStore.setCustomTabValue(tab, PINNED, "1");
     markPinned(sv);
     toTop(sv);
     win.aetherWorkspaces?.apply();
+    flying = moves ? sv : null;
     arrange();
+    flying = null;
+    if (!moves) return;
+    const tile = tiles.get(sv);
+    if (tile) fly(tile, from);
+    glideList(before, tile);
   };
   const unpinSplit = sv => {
+    const tile = tiles.get(sv);
+    const moves = !reducedMotion.matches && !!tile?.checkVisibility();
+    const from = moves ? tile.getBoundingClientRect() : null;
+    const before = moves ? listNow() : null;
     for (const tab of sv.tabs) {
       SessionStore.deleteCustomTabValue(tab, PINNED);
       win.aetherWorkspaces?.adopt(tab);
     }
     markPinned(sv);
     win.aetherWorkspaces?.apply();
+    flying = moves ? sv : null;
     arrange();
+    flying = null;
+    if (!moves || !sv.checkVisibility()) return;
+    fly(sv, from);
+    glideList(before, sv);
   };
   const firefoxPin = gBrowser.pinTab;
   gBrowser.pinTab = function (tab, ...rest) {
