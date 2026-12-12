@@ -71,12 +71,14 @@ export function init(win) {
     if (tab.soundPlaying) playedNow(tab);
   }
 
-  // Which tabs: ones with media that aren't the tab you're on, nor the one whose video is playing
-  // in the video dock (scripts/video-dock.mjs: it has its controls), the last heard first.
+  // Which tabs: ones with media that aren't on screen (the tab you're on, or a pane of the split
+  // view you're on), nor the one whose video is playing in the video dock (scripts/video-dock.mjs:
+  // it has its controls), the last heard first.
   function choose() {
     if (!Services.prefs.getBoolPref(VERTICAL_TABS, false)) return [];
     const docked = win.aetherVideoDock?.browser;
-    return recent.filter(tab => tab.isConnected && !tab.selected && !dismissed.has(tab) && tab.linkedBrowser !== docked
+    const onScreen = new Set(gBrowser.selectedTab?.splitview?.tabs ?? [gBrowser.selectedTab]);
+    return recent.filter(tab => tab.isConnected && !onScreen.has(tab) && !dismissed.has(tab) && tab.linkedBrowser !== docked
       && tab !== justLeft && controllerOf(tab)?.isActive).slice(0, MOST);
   }
   win.addEventListener("AetherVideoDock", () => update());
@@ -387,6 +389,10 @@ export function init(win) {
     }
     update();
   });
+  // A split view made, changed or separated: what's on screen changes.
+  for (const type of ["SplitViewCreated", "SplitViewRemoved", "SplitViewTabChange"]) {
+    win.addEventListener(type, () => win.setTimeout(update, 0), true);
+  }
   tabs.addEventListener("TabOpen", event => watch(event.target));
   tabs.addEventListener("TabClose", event => {
     recent = recent.filter(t => t !== event.target);
