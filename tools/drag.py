@@ -7,7 +7,7 @@ desktop's own drag and drop runs, as for a person. Screenshots along the way.
 s.js runs first (privileged, as `dev.py js`) and returns where to drag, in CSS pixels of the
 window: {"from": [x, y], "to": [x, y], "via": [[x, y], ...], "keys": ["Shift_L"]} (via: optional
 points on the way; keys: held through the drag; hover: points the mouse rests on first, after
-which s.from.js, next to s.js, is run for where to start).
+which s.from.js, next to s.js, is run for where to start, and toJs, if given, for where to end).
 After the drop, a.js (if given) runs and its result is printed. Screenshots: out-dir/start.png,
 out-dir/mid.png (just before letting go) and out-dir/end.png.
 """
@@ -92,6 +92,9 @@ def main():
                 # Where to start is asked again now that the sidebar is out.
                 with open(args.setup.replace(".js", ".from.js")) as f:
                     points[0] = m.js(f.read(), 10) or points[0]
+                # (And where to let go, if the plan says how to find it now: toJs, a script.)
+                if plan.get("toJs"):
+                    points[-1] = m.js(plan["toJs"], 10)
             shot("start.png")
             sx, sy = to_screen(points[0])
             move(sx, sy)
