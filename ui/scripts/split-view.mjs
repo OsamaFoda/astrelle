@@ -17,7 +17,8 @@
 // comes apart (closed down to one pane, or separated), what's left stays pinned, as pinned tabs.
 //
 // The panes: each has a bar at its top edge (move, layouts, +, ✕), the gaps between them are
-// dividers to resize them, and every change of them glides.
+// dividers to resize them, and every change of them glides. A pane closed and reopened goes back
+// into its split view.
 
 const { SessionStore } = ChromeUtils.importESModule("resource:///modules/sessionstore/SessionStore.sys.mjs");
 const { PictureInPicture } = ChromeUtils.importESModule("resource://gre/modules/PictureInPicture.sys.mjs");
@@ -482,7 +483,10 @@ export function init(win) {
     for (const el of doc.querySelectorAll("[aether-pane]")) {
       if (el.closest?.("tab-split-view-wrapper") || el.classList.contains("split-view-panel")) continue;
       el.removeAttribute("aether-pane");
-      if (gBrowser.isTab(el)) SessionStore.deleteCustomTabValue(el, SLOT);
+      if (gBrowser.isTab(el)) {
+        SessionStore.deleteCustomTabValue(el, SLOT);
+        SessionStore.deleteCustomTabValue(el, SPLIT_ID);
+      }
     }
     for (const sv of doc.querySelectorAll("tab-split-view-wrapper")) {
       markPinned(sv);
@@ -497,6 +501,8 @@ export function init(win) {
       ordered(sv).forEach((tab, i) => {
         tab.setAttribute("aether-pane", PANES[i]);
         doc.getElementById(tab.linkedPanel)?.setAttribute("aether-pane", PANES[i]);
+        // (Which split view it's a pane of, kept with it: closed and reopened, it goes back.)
+        if (SessionStore.getCustomTabValue(tab, SPLIT_ID) !== String(sv.splitViewId)) SessionStore.setCustomTabValue(tab, SPLIT_ID, String(sv.splitViewId));
       });
     }
     bars();
@@ -601,6 +607,19 @@ export function init(win) {
   // The panes' order: as the tabs are, unless panes were swapped (a pane's place kept with its tab,
   // as Firefox's own order only reverses two).
   const SLOT = "aether-split-slot";
+  const SPLIT_ID = "aether-split-of";
+  // A pane closed and reopened (Ctrl+Shift+T): back in its split view, if it's still here with
+  // room, in its place and the layout it had there.
+  gBrowser.tabContainer.addEventListener("SSTabRestored", event => {
+    const tab = event.target;
+    const id = !restoring && !tab.splitview && SessionStore.getCustomTabValue(tab, SPLIT_ID);
+    if (!id) return;
+    const sv = [...doc.querySelectorAll("tab-split-view-wrapper")].find(w => String(w.splitViewId) === id);
+    if (!sv || sv.tabs.length >= 4) return SessionStore.deleteCustomTabValue(tab, SPLIT_ID);
+    const layout = SessionStore.getCustomTabValue(tab, KEY);
+    addToSplit(sv, tab);
+    if (LAYOUTS.some(l => l.id === layout && l.count === sv.tabs.length)) setLayout(sv, layout);
+  });
   const ordered = sv => {
     const tabs = sv.tabs;
     if (tabs.length < 3) return tabs;
