@@ -2993,3 +2993,17 @@ split-view-footer[aether-own-page] {
     background: rgba(0, 0, 0, 0.38);
   }
 }
+
+/* Where it was, a faint outline of it meanwhile, so its place doesn't look empty. */
+#urlbar-container:has(> #urlbar[aether-floating]) {
+  position: relative;
+
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 4px 2px;
+    border-radius: 999px;
+    border: 1px dashed color-mix(in srgb, currentColor 22%, transparent);
+    pointer-events: none;
+  }
+}
