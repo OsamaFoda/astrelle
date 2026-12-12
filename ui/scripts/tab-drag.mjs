@@ -131,9 +131,7 @@ export function init(win) {
       event.stopPropagation();
       // (Firefox tidies up after the drag when it ends, as after any drop.)
       leave(tab);
-      into.addTabs([tab]);
-      into.removeAttribute("aether-layout"); // the usual layout for that many panes
-      gBrowser.selectedTab = tab;
+      win.aetherSplitView?.addToSplit(into, tab);
       return;
     }
     // Out of its split view: dropped anywhere but on it, it leaves it and goes where it's dropped,

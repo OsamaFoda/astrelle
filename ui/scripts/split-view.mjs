@@ -11,10 +11,13 @@
 // out the same way, a small map of the page. The layout is kept with the tabs, across restarts.
 //
 // Pinning a tab of a split view pins the split view: Firefox won't keep pinned tabs together (a
-// pinned tab leaves its split view), so it stays a split view, first in the tab list under the
-// pinned tabs, in every workspace (scripts/workspaces.mjs), its tabs without close buttons, kept so
-// across restarts. Unpinning one of its tabs unpins it; if it comes apart (closed down to one
-// pane, or separated), what's left stays pinned, as pinned tabs.
+// pinned tab leaves its split view), so it stays a split view, shown as a tile in a row of its own
+// right after the pinned tabs (the split view itself leaves the tab list), in every workspace
+// (scripts/workspaces.mjs), kept so across restarts. Unpinning one of its tabs unpins it; if it
+// comes apart (closed down to one pane, or separated), what's left stays pinned, as pinned tabs.
+//
+// The panes: each has a bar at its top edge (move, layouts, +, ✕), the gaps between them are
+// dividers to resize them, and every change of them glides.
 
 const { SessionStore } = ChromeUtils.importESModule("resource:///modules/sessionstore/SessionStore.sys.mjs");
 const { PictureInPicture } = ChromeUtils.importESModule("resource://gre/modules/PictureInPicture.sys.mjs");
@@ -99,10 +102,10 @@ export function init(win) {
     for (const tab of sv.tabs) tab.toggleAttribute("aether-pinned", pinned);
   };
 
-  // Its tile, right after the pinned tabs: the split view's tabs as a small map of its
-  // panes, each with its icon; lit while you're on it. A click goes to it (the pane you were last
-  // on); its menu unpins it, separates its tabs or closes them. The split view itself leaves the
-  // tab list (styles/aether.css).
+  // Its tile, right after the pinned tabs: the split view's tabs' icons in a row, a dot under the
+  // pane you're on; lit while you're on it. A click goes to it (the pane you were last on); its
+  // menu unpins it, separates its tabs or closes them; dragged, it goes elsewhere in the row. The
+  // split view itself leaves the tab list (styles/aether.css).
   const lastIn = new WeakMap(); // split view -> the tab you were last on in it
   const tiles = new Map(); // split view -> its tile
   let tileMenu = null;
@@ -225,7 +228,9 @@ export function init(win) {
       win.removeEventListener("pointermove", move, true);
       win.removeEventListener("pointerup", done, true);
       if (!moving) return;
+      // (The click that ends a drag isn't one; one that doesn't come leaves the next be.)
       tile.aetherDragged = true;
+      win.setTimeout(() => (tile.aetherDragged = false), 0);
       tile.removeAttribute("dragging");
       tile.style.removeProperty("translate");
       // The tile it was let go of over (or nearest to): before it if over its first half.
@@ -372,14 +377,20 @@ export function init(win) {
         || sv.tabs.length >= 4 || event.target.closest?.(".tab-close-button, .tab-audio-button, .tab-icon-overlay")) return;
     event.stopPropagation();
     event.preventDefault();
+    addToSplit(sv, tab);
+  }, true);
+  // A tab added to a split view as one more pane (Alt-click, a link, a tab dropped on it): pinned
+  // if it is, in the usual layout for that many panes, and the one you're on.
+  const addToSplit = (sv, tab) => {
+    if (!sv?.isConnected || sv.tabs.length >= 4 || tab.pinned || tab.splitview === sv) return;
     const wasPinned = isPinnedSplit(sv.tabs[0]);
     sv.addTabs([tab]);
     if (wasPinned) keepPinned(sv);
-    sv.removeAttribute("aether-layout"); // the usual layout for that many panes
+    sv.removeAttribute("aether-layout");
     for (const t of sv.tabs) SessionStore.deleteCustomTabValue(t, KEY);
     arrange();
     gBrowser.selectedTab = tab;
-  }, true);
+  };
 
   // A page's "Open Link in Split View" (its right-click menu), on a split view of fewer than four:
   // the link opens as one more pane of it (Firefox offers it only outside split views).
@@ -406,23 +417,14 @@ export function init(win) {
       inBackground: false,
       resolveOnNewTabCreated: browser => {
         const tab = gBrowser.getTabForBrowser(browser);
-        if (!tab || !sv.isConnected) return;
-        const wasPinned = isPinnedSplit(sv.tabs[0]);
-        sv.addTabs([tab]);
-        if (wasPinned) keepPinned(sv);
-        sv.removeAttribute("aether-layout"); // the usual layout for that many panes
-        for (const t of sv.tabs) SessionStore.deleteCustomTabValue(t, KEY);
-        arrange();
-        gBrowser.selectedTab = tab;
+        if (tab) addToSplit(sv, tab);
       },
     };
     win.openLinkIn(menu.linkURL, "tab", menu._openLinkInParameters(params));
   }, true);
 
-  // A tab leaving a pinned split view (separated, or the split view broken up) is no longer a pane
-  // of a pinned split view.
-  // (A pinned split view come apart, its panes closed down to one or separated: what's left of it
-  // stays pinned, as pinned tabs.)
+  // A pinned split view come apart (its panes closed down to one, or separated): what's left of it
+  // stays pinned, as pinned tabs.
   const tidyPinned = () => {
     for (const tab of gBrowser.tabs) {
       if (!tab.splitview && isPinnedSplit(tab)) {
@@ -438,7 +440,7 @@ export function init(win) {
   let restoring = true;
   SessionStore.promiseAllWindowsRestored?.then(() => win.setTimeout(() => (restoring = false, tidyPinned()), 500));
 
-  for (const type of ["TabSelect", "SplitViewCreated", "SplitViewRemoved", "SplitViewTabChange", "SSTabRestored"]) {
+  for (const type of ["SplitViewCreated", "SplitViewRemoved", "SplitViewTabChange", "SSTabRestored"]) {
     win.addEventListener(type, () => win.setTimeout(() => (restoring ? doc.querySelectorAll("tab-split-view-wrapper").forEach(markPinned) : tidyPinned()), 0), true);
   }
 
@@ -626,12 +628,7 @@ export function init(win) {
   const addPane = sv => {
     if (sv.tabs.length >= 4) return;
     const fresh = gBrowser.addTrustedTab(win.BROWSER_NEW_TAB_URL);
-    const wasPinned = isPinnedSplit(sv.tabs[0]);
-    sv.addTabs([fresh]);
-    if (wasPinned) keepPinned(sv);
-    sv.removeAttribute("aether-layout"); // the usual layout for that many
-    for (const tab of sv.tabs) SessionStore.deleteCustomTabValue(tab, KEY);
-    arrange();
+    addToSplit(sv, fresh);
     typeIn(fresh);
   };
 
@@ -945,7 +942,7 @@ export function init(win) {
   }
 
   // For the command list (scripts/commands.mjs), and the toolbar button.
-  win.aetherSplitView = { toggle: () => toggle(win), pick, choose, layoutOf, isPinnedSplit, swap, addPane, ordered, rearrange, setOrder };
+  win.aetherSplitView = { toggle: () => toggle(win), pick, choose, layoutOf, isPinnedSplit, swap, addPane, addToSplit, ordered, rearrange, setOrder };
 
   update();
 }
