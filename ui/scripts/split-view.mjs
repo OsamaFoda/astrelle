@@ -248,6 +248,44 @@ export function init(win) {
     doc.getElementById("context_unpinTab").hidden = multi;
     doc.getElementById("context_unpinSelectedTabs").hidden = !multi;
   });
+  // Firefox's split view commands, for split views of three and four: "Open in Split View" for up to
+  // four tabs picked together, not just two; "Close Tabs" rather than "Close Both Tabs" in the menu
+  // under a pane; and Alt-click on a tab (Firefox's way of opening it in a split view beside the
+  // one you're on) adds it to the split view you're on, as one more pane.
+  doc.getElementById("tabContextMenu")?.addEventListener("popupshowing", event => {
+    if (event.target.id !== "tabContextMenu") return;
+    const item = doc.getElementById("context_moveTabToSplitView");
+    const picked = win.TabContextMenu.contextTabs ?? [];
+    if (item && !item.hidden && picked.length >= 3 && picked.length <= 4
+        && !picked.some(t => t.pinned || t.splitview || t.hasAttribute("customizemode"))) item.disabled = false;
+  });
+  doc.getElementById("split-view-menu")?.addEventListener("popupshowing", event => {
+    const close = event.target.querySelector("[command='splitViewCmd_closeTabs']");
+    if (!close) return;
+    close.aetherL10n ??= close.getAttribute("data-l10n-id");
+    if ((gBrowser.selectedTab?.splitview?.tabs.length ?? 2) > 2) {
+      close.removeAttribute("data-l10n-id");
+      close.setAttribute("label", tr("astrelle-split-close"));
+    } else if (close.aetherL10n && !close.hasAttribute("data-l10n-id")) {
+      doc.l10n.setAttributes(close, close.aetherL10n);
+    }
+  });
+  gBrowser.tabContainer.addEventListener("click", event => {
+    const tab = event.target.closest?.("tab");
+    const sv = gBrowser.selectedTab?.splitview;
+    if (!event.altKey || event.button !== 0 || !tab || !sv || tab.selected || tab.pinned || tab.splitview
+        || sv.tabs.length >= 4 || event.target.closest?.(".tab-close-button, .tab-audio-button, .tab-icon-overlay")) return;
+    event.stopPropagation();
+    event.preventDefault();
+    const wasPinned = isPinnedSplit(sv.tabs[0]);
+    sv.addTabs([tab]);
+    if (wasPinned) keepPinned(sv);
+    sv.removeAttribute("aether-layout"); // the usual layout for that many panes
+    for (const t of sv.tabs) SessionStore.deleteCustomTabValue(t, KEY);
+    arrange();
+    gBrowser.selectedTab = tab;
+  }, true);
+
   // A tab leaving a pinned split view (separated, or the split view broken up) is no longer pinned.
   const tidyPinned = () => {
     for (const tab of gBrowser.tabs) {
@@ -337,20 +375,11 @@ export function init(win) {
     };
     return tabs.map((tab, i) => [tab, place(tab, i)]).sort((x, y) => x[1] - y[1]).map(([tab]) => tab);
   };
-  // Two panes trade places: their pages glide to each other's place.
-  const swap = (from, to) => {
-    const sv = from.splitview;
-    if (!sv || to.splitview !== sv || from === to) return;
+  // The panes change places (swapped, reversed): each page glides from where it was to where it is.
+  const rearrange = (sv, change) => {
     const panelOf = tab => doc.getElementById(tab.linkedPanel);
     const before = new Map(sv.tabs.map(tab => [tab, panelOf(tab)?.getBoundingClientRect()]));
-    if (sv.tabs.length === 2) {
-      sv.reverseTabs();
-    } else {
-      const order = ordered(sv);
-      const i = order.indexOf(from), j = order.indexOf(to);
-      [order[i], order[j]] = [order[j], order[i]];
-      order.forEach((tab, k) => SessionStore.setCustomTabValue(tab, SLOT, String(k)));
-    }
+    change();
     arrange();
     if (reducedMotion.matches) return;
     for (const [tab, was] of before) {
@@ -360,6 +389,31 @@ export function init(win) {
         { duration: 380, easing: "cubic-bezier(0.2, 0.8, 0.3, 1)" });
     }
   };
+  const setOrder = order => order.forEach((tab, k) => SessionStore.setCustomTabValue(tab, SLOT, String(k)));
+  // Two panes trade places.
+  const swap = (from, to) => {
+    const sv = from.splitview;
+    if (!sv || to.splitview !== sv || from === to) return;
+    rearrange(sv, () => {
+      if (sv.tabs.length === 2) return firefoxReverse.call(sv);
+      const order = ordered(sv);
+      const i = order.indexOf(from), j = order.indexOf(to);
+      [order[i], order[j]] = [order[j], order[i]];
+      setOrder(order);
+    });
+  };
+  // Firefox's "Reverse" (its tab menu, the menu under a pane): all the panes, in the other order
+  // (Firefox's swaps the first two), gliding there.
+  const Wrapper = win.customElements.get("tab-split-view-wrapper");
+  Wrapper.prototype.aetherFirefoxReverse ??= Wrapper.prototype.reverseTabs;
+  const firefoxReverse = Wrapper.prototype.aetherFirefoxReverse;
+  if (Wrapper.prototype.reverseTabs === firefoxReverse) {
+    Wrapper.prototype.reverseTabs = function (...args) {
+      // (Each window has its own kind of split view: this one's.)
+      const reverse = () => (this.tabs.length === 2 ? firefoxReverse.apply(this, args) : setOrder(ordered(this).reverse()));
+      return rearrange(this, reverse);
+    };
+  }
   // One more pane (a New Tab page, ready to type in), up to four.
   const addPane = sv => {
     if (sv.tabs.length >= 4) return;
@@ -537,7 +591,7 @@ export function init(win) {
   }
 
   // For the command list (scripts/commands.mjs), and the toolbar button.
-  win.aetherSplitView = { toggle: () => toggle(win), pick, choose, layoutOf, isPinnedSplit, swap, addPane, ordered };
+  win.aetherSplitView = { toggle: () => toggle(win), pick, choose, layoutOf, isPinnedSplit, swap, addPane, ordered, rearrange, setOrder };
 
   update();
 }
