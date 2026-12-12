@@ -64,8 +64,10 @@ export function init(win) {
       && !closesWindow && !opensTab && tab.isConnected && tab.checkVisibility() && closing.size < 3;
     if (!moves) return firefoxEnd.call(this, tab, ...rest);
     const rect = tab.getBoundingClientRect();
-    // What's under it in the list (tabs, group names), and how far up they go: to where it starts.
-    const under = [...tabs.querySelectorAll(".tabbrowser-tab:not([pinned]), .tab-group-label-container")]
+    // What's under it in the list (tabs, group names, split views as one), and how far up they go:
+    // to where it starts. (A pane of a split view: its row stays, so nothing under it moves.)
+    const under = tab.splitview ? [] : [...new Set([...tabs.querySelectorAll(".tabbrowser-tab:not([pinned]), .tab-group-label-container")]
+      .map(el => el.closest("tab-split-view-wrapper") ?? el))]
       .filter(el => el !== tab && !closing.has(el) && el.checkVisibility() && el.getBoundingClientRect().top >= rect.bottom - 1);
     const distance = under.length ? Math.min(...under.map(el => el.getBoundingClientRect().top)) - rect.top : 0;
     const duration = 340;

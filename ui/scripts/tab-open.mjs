@@ -57,7 +57,8 @@ export function init(win) {
     const height = rect.height || neighbour?.getBoundingClientRect().height || 0;
     if (!height) return;
     const newTab = win.document.getElementById("vertical-tabs-newtab-button");
-    const under = [...tabs.querySelectorAll(".tabbrowser-tab:not([pinned]), .tab-group-label-container"), newTab]
+    const under = [...new Set([...tabs.querySelectorAll(".tabbrowser-tab:not([pinned]), .tab-group-label-container"), newTab]
+      .map(el => el?.closest("tab-split-view-wrapper") ?? el))]
       .filter(el => el && el !== tab && el.checkVisibility() && el.getBoundingClientRect().top >= rect.top + rect.height - 1);
     tab.animate([{ opacity: 0, translate: `${-14 * (win.RTL_UI ? -1 : 1)}px 0`, scale: "0.96" }, { opacity: 1, translate: "0 0", scale: "1" }],
       { duration: 280, delay: 40, easing: "cubic-bezier(0.2, 0.8, 0.3, 1)", fill: "backwards" });
