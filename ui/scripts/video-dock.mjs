@@ -33,6 +33,8 @@ const PLAYER_STYLE = `
   /* Docked, narrow: the seek bar and 5 seconds back and on stay; the time and the corner buttons
      past the play controls go. */
   :root[aether-docked] {
+    /* (Its own window is moved by the video; docked, the browser's window isn't.) */
+    &, * { -moz-window-dragging: no-drag !important; }
     .scrubber-no-drag { display: block !important; }
     #seekForward, #seekBackward { display: revert !important; }
     .start-controls, #fullscreen, #closed-caption, #audio-scrubber { display: none !important; }

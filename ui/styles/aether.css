@@ -1364,6 +1364,16 @@ notification-message::before {
   }
 }
 
+/* Astrelle's own buttons in the bars aren't handles for moving the window, as Firefox's tabs and
+ * buttons aren't. The toolbar is one (in the sidebar, by the window's buttons), and it's laid out
+ * taller than it shows, over the pinned tabs; so on Wayland (and with any window manager) dragging
+ * a pinned split's tile dragged the whole window instead, and a workspace's button pressed with a
+ * slight move could too. (With tabs on top, the tab strip is one.) */
+.aether-pinned-split,
+.aether-ws {
+  -moz-window-dragging: no-drag;
+}
+
 /* The tile: as tall as a pinned tab, the split view's icons in a row, glass like a pinned tab's
  * (lit like the tab you're on while you're on it), a dot of the theme's colour under the pane
  * you're on. */
