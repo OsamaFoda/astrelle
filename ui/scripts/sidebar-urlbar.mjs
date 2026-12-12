@@ -42,7 +42,13 @@ export function early(win) {
     const rects = [...doc.querySelectorAll(selector)].filter(el => el.checkVisibility()).map(el => el.getBoundingClientRect());
     return rects.length ? [Math.min(...rects.map(r => r.top)) - moved, Math.max(...rects.map(r => r.bottom)) - moved] : null;
   };
-  const px = name => parseFloat(root.style.getPropertyValue(name)) || 0;
+  // Where each is set: where the toolbar's own parts are (which change as the window is resized)
+  // on the toolbar, which alone uses them, so resizing has only its styles worked out again on
+  // each frame, not the whole window's; the rest, which the sidebar uses too, on the window.
+  const ON_TOOLBOX = new Set(["--aether-tools-drop", "--aether-ws-drop", "--aether-ws-top", "--aether-ws-bottom",
+    "--aether-tools-left", "--aether-tools-top", "--aether-tools-width", "--aether-tools-height"]);
+  const holder = name => (ON_TOOLBOX.has(name) ? toolbox : root);
+  const px = name => parseFloat(holder(name).style.getPropertyValue(name)) || 0;
   // The tools at the foot stay one row of 32-pixel columns (styles/aether.css): add-on buttons past
   // its end, the last ones first, wait in the add-ons menu (the puzzle piece), which lists them all.
   // Never Veil's (uBlock Origin's): Astrelle's own blocking keeps its place in sight.
@@ -106,7 +112,10 @@ export function early(win) {
           "--aether-tools-width": right - left, "--aether-tools-height": bottom - top });
       }
     }
-    for (const [name, value] of Object.entries(vars)) root.style.setProperty(name, `${value}px`);
+    // (Only what's changed: set again, even to the same, it would be worked out again.)
+    for (const [name, value] of Object.entries(vars)) {
+      if (holder(name).style.getPropertyValue(name) !== `${value}px`) holder(name).style.setProperty(name, `${value}px`);
+    }
     // The first time, as the window opens, the tab list makes room for the workspaces' row at once,
     // not with its usual glide (styles/aether.css), which would have the sidebar laid out again on
     // every frame of the window's first half second.

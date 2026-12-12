@@ -66,10 +66,22 @@ export function early(win) {
     // (Its own scrolling only: the tab list's, which comes this way too, scrolls on every tab
     // switch, and measuring the row then cost layout work on every frame of it.)
     main.shadowRoot.addEventListener("scroll", event => event.target === row() && fade(), true);
-    new win.ResizeObserver(fade).observe(main);
+    // The row's own width changing (the sidebar's): not the sidebar's height, which changes on every
+    // frame of the window being resized, with nothing to fade.
+    const resized = new win.ResizeObserver(fade);
+    let watched = null;
+    const watch = () => {
+      const r = row();
+      if (!r || r === watched) return;
+      if (watched) resized.unobserve(watched);
+      resized.observe((watched = r));
+    };
+    watch();
     // New icons draw themselves a moment after they're added: measure once they have.
-    new win.MutationObserver(() => win.requestAnimationFrame(() => win.requestAnimationFrame(fade)))
-      .observe(main.shadowRoot, { childList: true, subtree: true });
+    new win.MutationObserver(() => {
+      watch();
+      win.requestAnimationFrame(() => win.requestAnimationFrame(fade));
+    }).observe(main.shadowRoot, { childList: true, subtree: true });
     // Its language turned to right to left, or back: the row starts again at its other end.
     new win.MutationObserver(() => win.requestAnimationFrame(fade)).observe(win.document.documentElement, { attributeFilter: ["dir"] });
     // (Measured as the window is laid out to be drawn, not now, which would lay it out first.)
