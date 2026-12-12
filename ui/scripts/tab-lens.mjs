@@ -37,10 +37,13 @@ export function glide(moving, start, end, { stretchSize = true } = {}) {
   if (Math.abs(sx - 1) > 0.25 || Math.abs(sy - 1) > 0.25) {
     moving.animate([{ scale: `${sx} ${sy}`, offset: 0 }], { id: "aether-lens", duration, easing: SPRING });
   } else {
+    // (It's relaxed by nine tenths of the way, and holds still to the end: a separate, shorter
+    // animation would finish on its own, and each finishing has the window drawn once more.)
     moving.animate([
       { scale: `${sx} ${sy}`, easing: SWELL },
-      { scale: `${midX} ${midY}`, offset: 0.4, easing: SWELL },
-    ], { id: "aether-lens", duration: duration * 0.9 });
+      { scale: `${midX} ${midY}`, offset: 0.36, easing: SWELL },
+      { scale: "1 1", offset: 0.9 },
+    ], { id: "aether-lens", duration });
   }
   return { slide, duration };
 }
