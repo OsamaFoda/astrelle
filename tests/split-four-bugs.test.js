@@ -32,6 +32,9 @@ await wait(300);
 doc.defaultView.dispatchEvent(new doc.defaultView.PointerEvent("pointerdown", { bubbles: true }));
 await wait(300);
 out.clickSelects = gBrowser.selectedTab === last;
+// (and the address bar doesn't float up over the page clicked in)
+await wait(300);
+out.noFloatOnClick = !gURLBar.focused && !document.getElementById("urlbar").hasAttribute("aether-floating");
 // Four to two: only the two kept show, the other two are tabs of their own again.
 gBrowser.selectedTab = first;
 await wait(300);

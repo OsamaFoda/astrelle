@@ -62,7 +62,11 @@ function open(url, event) {
 for (const type of ["pointerdown", "focusin"]) {
   window.addEventListener(type, () => {
     const gBrowser = chromeWindow().gBrowser, tab = ownBrowser() && gBrowser.getTabForBrowser(ownBrowser());
-    if (tab?.splitview && !tab.selected) gBrowser.selectedTab = tab;
+    if (!tab?.splitview || tab.selected) return;
+    // (Selected by a click in it: the click is for the page, not for typing in the address bar,
+    // scripts/newtab.mjs.)
+    tab.aetherClickedIn = true;
+    gBrowser.selectedTab = tab;
   }, true);
 }
 
