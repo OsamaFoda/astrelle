@@ -35,14 +35,19 @@ workspaces slide into each other, panels and the media player come and go from t
 - **Compact mode** (`Ctrl` `Alt` `C`) hides the bars until your mouse reaches the edge, so pages get
   the whole window.
 - **Workspaces** keep work, study and everything else apart, each with its own tabs.
-- **Split view** (`Ctrl` `Alt` `S`) puts two tabs side by side. **Peek** (`Shift` + click a link)
-  opens a link over the page without leaving it.
+- **One search, floating:** start typing in the address bar and it glides to the middle of the
+  window, over the page, with everything it finds, like Zen.
+- **Split view** for up to four tabs, in the layout you pick, each page resizable and movable;
+  drag tabs in and out, and pin a whole split. **Peek** (`Shift` + click a link) opens a link over
+  the page without leaving it.
 - **A command list** (`F2` or `Ctrl` `Alt` `K`): type what you want to do, and see every shortcut
   as you go.
 - **Mistyped site endings are fixed:** type `wikipedia.ogr` and Astrelle goes to wikipedia.org, and
   tells you.
 - **Media controls in the sidebar** for whatever is playing in another tab: pause, skip, and drag
-  along the line to move through it.
+  along the line to move through it. A video keeps playing in the sidebar when you leave its tab.
+- **Clear distractions** (`Ctrl` `Alt` `D`): cookie banners, chat bubbles and pop-ups blow away as
+  dust.
 - **Frosted Glass**, over your wallpaper or a picture of your own, or a plain, calm look that's easy
   on older computers. Six colour themes, light and dark.
 - **In your language:** English, Arabic (right to left throughout), French, German, Spanish,
