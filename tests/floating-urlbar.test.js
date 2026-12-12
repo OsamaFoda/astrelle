@@ -21,6 +21,20 @@ gBrowser.selectedBrowser.focus();
 await wait(700);
 box = urlbar.getBoundingClientRect();
 out.back = !urlbar.hasAttribute("aether-floating") && scrim.hidden && Math.abs(box.left - rest.left) < 2 && Math.abs(box.top - rest.top) < 2;
+// The search engine switcher (inside it): its menu opens, and it stays floating meanwhile.
+gURLBar.focus();
+await wait(500);
+urlbar.querySelector(".searchmode-switcher").click();
+await wait(700);
+out.switcherMenu = urlbar.hasAttribute("aether-floating") && !!urlbar.querySelector(".searchmode-switcher-panel-list[open]");
+urlbar.querySelector(".searchmode-switcher-panel-list")?.hide?.();
+await wait(400);
+// Esc with nothing typed: back to the page.
+gURLBar.focus();
+await wait(400);
+urlbar.querySelector(".urlbar-input").dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", keyCode: 27, bubbles: true, cancelable: true }));
+await wait(600);
+out.escBack = !urlbar.hasAttribute("aether-floating") && !gURLBar.focused;
 // A new tab: floating, ready to type.
 BrowserCommands.openTab();
 await wait(1000);

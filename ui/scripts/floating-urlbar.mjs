@@ -58,7 +58,20 @@ export function init(win) {
   };
 
   urlbar.addEventListener("focus", floatUp, true);
-  urlbar.addEventListener("blur", () => win.setTimeout(() => !urlbar.hasAttribute("focused") && settle(), 0), true);
+  // Back once the focus has left it altogether: not to its own parts (the search engine
+  // switcher's button and menu are inside it).
+  urlbar.addEventListener("blur", () => win.setTimeout(() => {
+    if (urlbar.hasAttribute("focused") || urlbar.contains(doc.activeElement)
+        || urlbar.querySelector(".searchmode-switcher-panel-list[open]")) return;
+    settle();
+  }, 0), true);
+  // Esc that has nothing else to do (no suggestions to close, nothing typed to undo): back to the
+  // page, as in Zen. Firefox's own Escs first.
+  urlbar.addEventListener("keydown", event => {
+    if (event.key !== "Escape" || !urlbar.hasAttribute("aether-floating")) return;
+    const idle = !win.gURLBar.view.isOpen && !(win.gURLBar.valueIsTyped && win.gURLBar.value);
+    if (idle) win.setTimeout(() => urlbar.hasAttribute("aether-floating") && win.gBrowser.selectedBrowser.focus(), 0);
+  }, true);
   // Going full screen, or customizing the toolbars: back in its place.
   win.addEventListener("fullscreen", settle);
   win.addEventListener("beforecustomization", settle);
