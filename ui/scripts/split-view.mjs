@@ -842,6 +842,7 @@ export function init(win) {
       const el = doc.createElement("div");
       el.className = "aether-split-gutter";
       el.dataset.axis = axis;
+      el.dataset.index = index;
       if (axis === "col") {
         const left = (ra.right + rb.left) / 2, top = Math.max(ra.top, rb.top), bottom = Math.min(ra.bottom, rb.bottom);
         Object.assign(el.style, { left: `${left - 4 - box.left}px`, top: `${top - box.top}px`, width: "8px", height: `${bottom - top}px` });
@@ -869,7 +870,8 @@ export function init(win) {
         saveSizes(sv, sizes);
         lastPanes = { sv: null, rects: new Map(), tab: null };
         arrange();
-        win.requestAnimationFrame(() => tabbox.querySelectorAll(`:scope > .aether-split-gutter[data-axis="${axis}"]`)[0]?.focus());
+        // (The same divider, made again, keeps the focus.)
+        win.requestAnimationFrame(() => tabbox.querySelector(`:scope > .aether-split-gutter[data-axis="${axis}"][data-index="${index}"]`)?.focus());
       });
       tabbox.append(el);
     };
