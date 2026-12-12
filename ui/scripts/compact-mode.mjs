@@ -41,6 +41,15 @@ try {
   // Already created this session.
 }
 
+// Compact or not, as soon as the window has loaded (boot.sys.mjs): it's first drawn without its
+// bars, rather than with them and then seen sending them away. (The rest once it's ready: init.)
+export function early(win) {
+  const root = win.document.documentElement;
+  root.toggleAttribute("aether-compact", Services.prefs.getBoolPref(PREF, false) && !win.SidebarController?.inSingleTabWindow);
+  root.toggleAttribute("aether-over", Services.prefs.getStringPref(REVEAL, "push") === "over");
+  root.toggleAttribute("aether-vertical", Services.prefs.getBoolPref(VERTICAL_TABS, false));
+}
+
 export function init(win) {
   const doc = win.document;
   const root = doc.documentElement;

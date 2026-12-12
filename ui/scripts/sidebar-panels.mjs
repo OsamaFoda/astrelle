@@ -14,15 +14,37 @@ import { follow } from "./palette.mjs";
 const { PrivateBrowsingUtils } = ChromeUtils.importESModule("resource://gre/modules/PrivateBrowsingUtils.sys.mjs");
 
 import { GLIDE, MOVE } from "./motion.mjs";
+const { NetUtil } = ChromeUtils.importESModule("resource://gre/modules/NetUtil.sys.mjs");
 const SHEETS = ["chrome://aether/content/styles/palettes.css", "chrome://aether/content/styles/sidebar-pages.css"];
+const TOOLS_SHEET = "chrome://aether/content/styles/sidebar-tools.css";
 
-export function init(win) {
-  // The tools at the bottom of the sidebar: all of them, in one row that scrolls sideways when
-  // they don't fit (styles/sidebar-tools.css), with the wheel, and fading at an end with more.
+// styles/sidebar-tools.css, read once, for a sheet made from its text: put in the sidebar's own
+// tree, that applies at once, where a link to the file would load a moment after the window is
+// first drawn.
+let toolsRules = null;
+function toolsSheet(win) {
+  if (toolsRules === null) {
+    const channel = NetUtil.newChannel({ uri: TOOLS_SHEET, loadUsingSystemPrincipal: true });
+    const stream = channel.open();
+    try {
+      toolsRules = NetUtil.readInputStreamToString(stream, stream.available(), { charset: "UTF-8" });
+    } finally {
+      stream.close();
+    }
+  }
+  const sheet = new win.CSSStyleSheet();
+  sheet.replaceSync(toolsRules);
+  return sheet;
+}
+
+// The tools at the bottom of the sidebar: all of them, in one row that scrolls sideways when they
+// don't fit (styles/sidebar-tools.css), with the wheel, and fading at an end with more. As soon as
+// the window has loaded, before it's first drawn (boot.sys.mjs), so they're on their tile from the
+// window's first picture.
+export function early(win) {
   const main = win.document.querySelector("sidebar-main");
   main?.updateComplete.then(() => {
-    main.shadowRoot.append(Object.assign(win.document.createElementNS("http://www.w3.org/1999/xhtml", "link"),
-      { rel: "stylesheet", href: "chrome://aether/content/styles/sidebar-tools.css" }));
+    main.shadowRoot.adoptedStyleSheets = [...main.shadowRoot.adoptedStyleSheets, toolsSheet(win)];
     const row = () => main.shadowRoot.querySelector(".tools-and-extensions");
     // How far along the row is scrolled from its start (right to left, scrollLeft counts down from 0).
     const along = r => Math.abs(r.scrollLeft);
@@ -50,9 +72,12 @@ export function init(win) {
       .observe(main.shadowRoot, { childList: true, subtree: true });
     // Its language turned to right to left, or back: the row starts again at its other end.
     new win.MutationObserver(() => win.requestAnimationFrame(fade)).observe(win.document.documentElement, { attributeFilter: ["dir"] });
-    fade();
+    // (Measured as the window is laid out to be drawn, not now, which would lay it out first.)
+    win.requestAnimationFrame(fade);
   });
+}
 
+export function init(win) {
   const doc = win.document;
   const box = doc.getElementById("sidebar-box");
   const page = doc.getElementById("tabbrowser-tabbox");

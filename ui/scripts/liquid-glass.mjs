@@ -8,11 +8,16 @@ import { tr } from "./l10n.mjs";
 const PREF = "aether.liquidGlass";
 const MENUS = ["toolbar-context-menu", "sidebar-context-menu"];
 
+// The look, as soon as the window has loaded, before it's first drawn (boot.sys.mjs).
+export function early(win) {
+  const update = () => win.document.documentElement.toggleAttribute("aether-liquid", Services.prefs.getBoolPref(PREF, false));
+  Services.prefs.addObserver(PREF, update);
+  win.addEventListener("unload", () => Services.prefs.removeObserver(PREF, update), { once: true });
+  update();
+}
+
 export function init(win) {
   const doc = win.document;
-  const root = doc.documentElement;
-
-  const update = () => root.toggleAttribute("aether-liquid", Services.prefs.getBoolPref(PREF, false));
   const toggle = () => Services.prefs.setBoolPref(PREF, !Services.prefs.getBoolPref(PREF, false));
 
   for (const id of MENUS) {
@@ -27,8 +32,4 @@ export function init(win) {
       item.toggleAttribute("checked", Services.prefs.getBoolPref(PREF, false));
     });
   }
-
-  Services.prefs.addObserver(PREF, update);
-  win.addEventListener("unload", () => Services.prefs.removeObserver(PREF, update), { once: true });
-  update();
 }

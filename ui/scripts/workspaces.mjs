@@ -82,6 +82,41 @@ try {
   // Already created this session.
 }
 
+// The switcher's buttons: one per workspace, the one you're in (`current`) marked, then "+". With only
+// one workspace there's nothing to switch to, so it's just "+". (What they do is the window's: init.)
+function buttonsFor(doc, current) {
+  const list = workspaces();
+  const buttons = list.length < 2 ? [] : list.map(ws => {
+    const button = doc.createElement("button");
+    button.className = "aether-ws";
+    button.textContent = ws.name;
+    button.dataset.ws = ws.id;
+    button.title = tr("astrelle-workspace-button-title", { name: ws.name });
+    button.toggleAttribute("active", ws.id === current);
+    button.setAttribute("aria-pressed", String(ws.id === current)); // read out as the one you're in
+    return button;
+  });
+  const add = doc.createElement("button");
+  add.className = "aether-ws aether-ws-add";
+  add.textContent = "+";
+  add.title = tr("astrelle-workspace-add-title");
+  add.setAttribute("aria-label", tr("astrelle-workspace-add")); // not "plus"
+  // Buttons for the toolbar's arrow keys (browser-toolbarKeyNav.js only takes role="button").
+  for (const button of [...buttons, add]) button.setAttribute("role", "button");
+  return { buttons, add };
+}
+
+// The switcher's buttons as soon as the window has loaded, before it's first drawn (boot.sys.mjs),
+// rather than a moment after: none marked yet, as the window doesn't know yet which workspace it's
+// in (its session is restored after); the glass comes to it once it does (init, render).
+export function early(win) {
+  const item = win.document.getElementById(WIDGET);
+  if (!item || item.childElementCount) return;
+  const { buttons, add } = buttonsFor(win.document, null);
+  item.replaceChildren(...buttons, add);
+  item.toggleAttribute("several", buttons.length > 0);
+}
+
 export function init(win) {
   const { gBrowser } = win;
   const doc = win.document;
@@ -242,8 +277,8 @@ export function init(win) {
     saveWorkspaces(rest); // every window re-applies through the pref observer
   }
 
-  // The switcher: one button per workspace, then "+". With only one workspace there's nothing to
-  // switch to, so it's just "+".
+  // The switcher (buttonsFor): a click on a workspace goes there, a right-click offers to rename or
+  // delete it, and "+" makes a new one.
   function render(item = doc.getElementById(WIDGET)) {
     if (!item) return;
     // Nothing to do when nothing in it changed: made again mid-slide (a tab restored as you
@@ -255,36 +290,22 @@ export function init(win) {
     const before = item.querySelector(".aether-ws[active]");
     const from = before && { id: before.dataset.ws, box: before.getBoundingClientRect() };
     const current = active();
-    const list = workspaces();
-    const buttons = list.length < 2 ? [] : list.map(ws => {
-      const button = doc.createElement("button");
-      button.className = "aether-ws";
-      button.textContent = ws.name;
-      button.dataset.ws = ws.id;
-      button.title = tr("astrelle-workspace-button-title", { name: ws.name });
-      button.toggleAttribute("active", ws.id === current);
-      button.setAttribute("aria-pressed", String(ws.id === current)); // read out as the one you're in
-      button.addEventListener("click", () => switchTo(ws.id));
+    const { buttons, add } = buttonsFor(doc, current);
+    for (const button of buttons) {
+      const id = button.dataset.ws;
+      button.addEventListener("click", () => switchTo(id));
       button.addEventListener("contextmenu", event => {
         event.preventDefault();
         event.stopPropagation();
         // From the keyboard (the menu key, Shift+F10) under the button; from the mouse, at it.
         if (event.inputSource === MouseEvent.MOZ_SOURCE_KEYBOARD || (!event.screenX && !event.screenY)) {
-          workspaceMenu(ws.id).openPopup(button, "after_start");
+          workspaceMenu(id).openPopup(button, "after_start");
         } else {
-          workspaceMenu(ws.id).openPopupAtScreen(event.screenX, event.screenY, true);
+          workspaceMenu(id).openPopupAtScreen(event.screenX, event.screenY, true);
         }
       });
-      return button;
-    });
-    const add = doc.createElement("button");
-    add.className = "aether-ws aether-ws-add";
-    add.textContent = "+";
-    add.title = tr("astrelle-workspace-add-title");
-    add.setAttribute("aria-label", tr("astrelle-workspace-add")); // not "plus"
+    }
     add.addEventListener("click", create);
-    // Buttons for the toolbar's arrow keys (browser-toolbarKeyNav.js only takes role="button").
-    for (const button of [...buttons, add]) button.setAttribute("role", "button");
     item.replaceChildren(...buttons, add);
     item.toggleAttribute("several", buttons.length > 0);
     // Keep the workspace you're in scrolled into view (on a narrow top toolbar).

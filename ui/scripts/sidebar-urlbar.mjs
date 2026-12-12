@@ -11,7 +11,9 @@ import { UBLOCK_WIDGET } from "./veil.mjs";
 
 const VERTICAL_TABS = "sidebar.verticalTabs";
 
-export function init(win) {
+// All of it as soon as the window has loaded, before it's first drawn (boot.sys.mjs): the address
+// bar is in the sidebar from the window's first picture, not moved there a moment later.
+export function early(win) {
   const doc = win.document;
   const root = doc.documentElement;
   const container = doc.getElementById("sidebar-container");
@@ -105,7 +107,17 @@ export function init(win) {
       }
     }
     for (const [name, value] of Object.entries(vars)) root.style.setProperty(name, `${value}px`);
+    // The first time, as the window opens, the tab list makes room for the workspaces' row at once,
+    // not with its usual glide (styles/aether.css), which would have the sidebar laid out again on
+    // every frame of the window's first half second.
+    if (!measured) {
+      measured = true;
+      for (const glide of doc.getElementById("vertical-tabs")?.getAnimations() ?? []) {
+        if (glide.transitionProperty === "padding-bottom") glide.finish();
+      }
+    }
   };
+  let measured = false;
 
   const sizes = new win.ResizeObserver(() => {
     // Not in full screen, where it collapses. In compact mode too: a window that opens in it (any

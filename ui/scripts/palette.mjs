@@ -16,6 +16,8 @@ export function follow(doc, win) {
   update();
 }
 
-export function init(win) {
+// A browser window takes its colours as soon as it has loaded, before it's first drawn
+// (boot.sys.mjs).
+export function early(win) {
   follow(win.document, win);
 }

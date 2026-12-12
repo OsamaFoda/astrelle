@@ -113,25 +113,30 @@ async function showable(win, url) {
   }
 }
 
-export function init(win) {
+let lastShown = null; // the picture a window last showed, for the next one to start with
+
+// Started as soon as the window has loaded, before it's first drawn (boot.sys.mjs): a window opened
+// later is drawn with the picture the others have from the start, and the first one's is worked
+// out as early as it can be.
+export function early(win) {
   // Astrelle's busier sky (with its earlier icons' eclipse, galaxy and comets) is gone: whoever had
   // it has the calm one.
   if (chosenWallpaper() === "astrelle") Services.prefs.setStringPref(WALLPAPER, "astrelle-calm");
-  makeThumbnails(win);
   const root = win.document.documentElement;
   const dark = win.matchMedia("(prefers-color-scheme: dark)");
+  const wanted = () => Services.prefs.getBoolPref("aether.liquidGlass", false) &&
+    Services.prefs.getStringPref(BACKGROUND, "wallpaper") === "wallpaper";
+  const css = url => `url("${url.replaceAll('"', "%22")}")`;
 
   let latest = 0;
   let frostedFor = null; // the picture the frosted copy is of
   const update = async () => {
     const asked = ++latest;
-    const on = Services.prefs.getBoolPref("aether.liquidGlass", false) &&
-      Services.prefs.getStringPref(BACKGROUND, "wallpaper") === "wallpaper";
-    const url = on && await wallpaperURL(win);
+    const url = wanted() && await wallpaperURL(win);
     if (asked !== latest) return; // a newer look is on its way
+    lastShown = url;
     if (!url) root.removeAttribute("aether-wallpaper");
     else root.setAttribute("aether-wallpaper", url === "theme" ? "theme" : "picture");
-    const css = url => `url("${url.replaceAll('"', "%22")}")`;
     if (url && url !== "theme") {
       root.style.setProperty("--aether-wallpaper", css(url));
       // A frosted copy, for glass floating where nothing behind it blurs (the address bar's list).
@@ -158,6 +163,7 @@ export function init(win) {
           // copy is made by a worker, which can't read SVG.)
           root.setAttribute("aether-wallpaper", "theme");
           root.style.removeProperty("--aether-wallpaper");
+          lastShown = "theme";
         }
       }
     } else {
@@ -174,5 +180,13 @@ export function init(win) {
   win.addEventListener("activate", update);
   dark.addEventListener("change", update);
   win.addEventListener("unload", () => PREFS.forEach(pref => Services.prefs.removeObserver(pref, update)), { once: true });
+  if (lastShown && wanted()) {
+    root.setAttribute("aether-wallpaper", lastShown === "theme" ? "theme" : "picture");
+    if (lastShown !== "theme") root.style.setProperty("--aether-wallpaper", css(lastShown));
+  }
   update();
+}
+
+export function init(win) {
+  makeThumbnails(win);
 }

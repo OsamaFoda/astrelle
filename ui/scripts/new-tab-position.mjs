@@ -9,15 +9,19 @@ import { shortcutsOf } from "./commands.mjs";
 
 const VERTICAL_TABS = "sidebar.verticalTabs";
 
-export function init(win) {
-  const { gBrowser, BrowserCommands } = win;
-  Services.prefs.clearUserPref("aether.newTabsAt");
-  const atTop = () => Services.prefs.getBoolPref(VERTICAL_TABS, false);
+const atTop = () => Services.prefs.getBoolPref(VERTICAL_TABS, false);
 
+// Where "+ New Tab" is, as soon as the window has loaded, before it's first drawn (boot.sys.mjs).
+export function early(win) {
   const update = () => win.document.documentElement.toggleAttribute("aether-newtabs-top", atTop());
   Services.prefs.addObserver(VERTICAL_TABS, update);
   win.addEventListener("unload", () => Services.prefs.removeObserver(VERTICAL_TABS, update), { once: true });
   update();
+}
+
+export function init(win) {
+  const { gBrowser, BrowserCommands } = win;
+  Services.prefs.clearUserPref("aether.newTabsAt");
 
   // In the sidebar, the far end of "+ New Tab" (the right, or the left in right-to-left
   // languages) opens a private window instead (Firefox keeps private tabs in windows of their
