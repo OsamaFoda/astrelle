@@ -1180,6 +1180,12 @@ notification-message::before {
   > [aether-pane="d"] { grid-area: d; }
 }
 
+/* Three side by side in the sidebar are narrow: their names get the room their close buttons
+ * would take (each pane has its own ✕, in its bar, and a middle click closes a tab). */
+#tabbrowser-tabs[orient="vertical"] tab-split-view-wrapper[aether-shape="three"] .tab-close-button {
+  display: none !important;
+}
+
 #tabbrowser-tabs[orient="horizontal"] tab-split-view-wrapper[aether-shape] {
   min-width: calc(var(--tab-min-width-pref, var(--tab-min-width)) * var(--aether-split-count, 2) + 6px);
   max-width: calc(var(--tab-max-width) * var(--aether-split-count, 2) / 2);
