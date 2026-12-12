@@ -1194,8 +1194,13 @@ notification-message::before {
   }
 
   &:hover::after,
-  &[dragging]::after {
+  &[dragging]::after,
+  &:focus-visible::after {
     opacity: 0.8;
+  }
+
+  &:focus-visible {
+    outline: none;
   }
 }
 

@@ -25,6 +25,7 @@ astrelle-split-pane-move = 別のペインにドラッグして入れ替え
 astrelle-split-pane-layout = レイアウト
 astrelle-split-pane-add = ペインを追加
 astrelle-split-pane-close = このペインを閉じる
+astrelle-split-pane-resize = ペインのサイズを変更
 astrelle-peek-open-in-tab = タブで開く
 astrelle-peek-close = 閉じる (Esc)
 

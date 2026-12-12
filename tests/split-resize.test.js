@@ -49,6 +49,13 @@ const left = document.getElementById(t[0].linkedPanel).getBoundingClientRect(), 
 out.followsGap = g.left >= left.right - 2 && g.right <= right.left + 2;
 Services.prefs.clearUserPref("aether.compactMode");
 await wait(1500);
+// By keyboard: a divider focused, an arrow moves it.
+const w2 = width(t[0]);
+const div = document.querySelector('.aether-split-gutter[data-axis="col"]');
+div.focus();
+div.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true }));
+await wait(600);
+out.keyboard = width(t[0]) < w2 - 10;
 // Another layout: even again.
 window.aetherSplitView.choose("three");
 await wait(1200);

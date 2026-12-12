@@ -25,6 +25,7 @@ astrelle-split-pane-move = Перетащите на другую панель, 
 astrelle-split-pane-layout = Раскладки
 astrelle-split-pane-add = Добавить панель
 astrelle-split-pane-close = Закрыть эту панель
+astrelle-split-pane-resize = Изменить размер панелей
 astrelle-peek-open-in-tab = Открыть во вкладке
 astrelle-peek-close = Закрыть (Esc)
 

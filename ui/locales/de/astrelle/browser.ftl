@@ -25,6 +25,7 @@ astrelle-split-pane-move = Auf einen anderen Bereich ziehen, um sie zu tauschen
 astrelle-split-pane-layout = Anordnungen
 astrelle-split-pane-add = Bereich hinzufügen
 astrelle-split-pane-close = Diesen Bereich schließen
+astrelle-split-pane-resize = Größe der Bereiche ändern
 astrelle-peek-open-in-tab = In Tab öffnen
 astrelle-peek-close = Schließen (Esc)
 

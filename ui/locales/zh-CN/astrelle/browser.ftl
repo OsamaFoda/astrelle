@@ -25,6 +25,7 @@ astrelle-split-pane-move = 拖到另一个窗格上以交换
 astrelle-split-pane-layout = 布局
 astrelle-split-pane-add = 添加窗格
 astrelle-split-pane-close = 关闭此窗格
+astrelle-split-pane-resize = 调整窗格大小
 astrelle-peek-open-in-tab = 在标签页中打开
 astrelle-peek-close = 关闭（Esc）
 

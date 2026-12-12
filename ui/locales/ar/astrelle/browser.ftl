@@ -26,6 +26,7 @@ astrelle-split-pane-move = اسحبها إلى جزء آخر لتبديلهما
 astrelle-split-pane-layout = التخطيطات
 astrelle-split-pane-add = إضافة جزء
 astrelle-split-pane-close = إغلاق هذا الجزء
+astrelle-split-pane-resize = تغيير حجم الأجزاء
 astrelle-peek-open-in-tab = فتح في علامة تبويب
 astrelle-peek-close = إغلاق (Esc)
 

@@ -784,6 +784,27 @@ export function init(win) {
         Object.assign(el.style, { top: `${top - 4 - box.top}px`, left: `${left - box.left}px`, height: "8px", width: `${right - left}px` });
       }
       el.addEventListener("pointerdown", event => resize(event, el, sv, layout, axis, index));
+      // By keyboard: focused (Tab), the arrows move it a little.
+      el.tabIndex = 0;
+      el.setAttribute("role", "separator");
+      el.setAttribute("aria-orientation", axis === "col" ? "vertical" : "horizontal");
+      el.setAttribute("aria-label", tr("astrelle-split-pane-resize"));
+      el.addEventListener("keydown", event => {
+        const step = axis === "col" ? { ArrowLeft: -1, ArrowRight: 1 }[event.key] : { ArrowUp: -1, ArrowDown: 1 }[event.key];
+        if (!step) return;
+        event.preventDefault();
+        const sizes = sizesOf(sv, layout);
+        const tracks = axis === "col" ? sizes.cols : sizes.rows;
+        const rtl = axis === "col" && win.getComputedStyle(doc.documentElement).direction === "rtl" ? -1 : 1;
+        const pair = tracks[index] + tracks[index + 1], move = pair * 0.05 * step * rtl;
+        const first = Math.min(Math.max(tracks[index] + move, pair / 6), pair - pair / 6);
+        tracks[index + 1] = pair - first;
+        tracks[index] = first;
+        saveSizes(sv, sizes);
+        lastPanes = { sv: null, rects: new Map(), tab: null };
+        arrange();
+        win.requestAnimationFrame(() => tabbox.querySelectorAll(`:scope > .aether-split-gutter[data-axis="${axis}"]`)[0]?.focus());
+      });
       tabbox.append(el);
     };
     for (let r = 0; r < cells.length; r++) {

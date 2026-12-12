@@ -25,6 +25,7 @@ astrelle-split-pane-move = Arrastra sobre otro panel para intercambiarlos
 astrelle-split-pane-layout = Distribuciones
 astrelle-split-pane-add = Añadir un panel
 astrelle-split-pane-close = Cerrar este panel
+astrelle-split-pane-resize = Cambiar el tamaño de los paneles
 astrelle-peek-open-in-tab = Abrir en una pestaña
 astrelle-peek-close = Cerrar (Esc)
 

@@ -25,6 +25,7 @@ astrelle-split-pane-move = Trascina su un altro riquadro per scambiarli
 astrelle-split-pane-layout = Disposizioni
 astrelle-split-pane-add = Aggiungi un riquadro
 astrelle-split-pane-close = Chiudi questo riquadro
+astrelle-split-pane-resize = Ridimensiona i riquadri
 astrelle-peek-open-in-tab = Apri in una scheda
 astrelle-peek-close = Chiudi (Esc)
 

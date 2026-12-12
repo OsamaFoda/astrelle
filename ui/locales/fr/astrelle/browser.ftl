@@ -25,6 +25,7 @@ astrelle-split-pane-move = Faire glisser sur un autre volet pour les échanger
 astrelle-split-pane-layout = Dispositions
 astrelle-split-pane-add = Ajouter un volet
 astrelle-split-pane-close = Fermer ce volet
+astrelle-split-pane-resize = Redimensionner les volets
 astrelle-peek-open-in-tab = Ouvrir dans un onglet
 astrelle-peek-close = Fermer (Échap)
 

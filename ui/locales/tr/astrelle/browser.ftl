@@ -25,6 +25,7 @@ astrelle-split-pane-move = Yer değiştirmek için başka bir bölmenin üzerine
 astrelle-split-pane-layout = Düzenler
 astrelle-split-pane-add = Bölme ekle
 astrelle-split-pane-close = Bu bölmeyi kapat
+astrelle-split-pane-resize = Bölmeleri yeniden boyutlandır
 astrelle-peek-open-in-tab = Sekmede aç
 astrelle-peek-close = Kapat (Esc)
 
