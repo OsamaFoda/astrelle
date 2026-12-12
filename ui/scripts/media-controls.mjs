@@ -79,7 +79,7 @@ export function init(win) {
     const docked = win.aetherVideoDock?.browser;
     const onScreen = new Set(gBrowser.selectedTab?.splitview?.tabs ?? [gBrowser.selectedTab]);
     return recent.filter(tab => tab.isConnected && !onScreen.has(tab) && !dismissed.has(tab) && tab.linkedBrowser !== docked
-      && tab !== justLeft && controllerOf(tab)?.isActive).slice(0, MOST);
+      && !justLeft.has(tab) && controllerOf(tab)?.isActive).slice(0, MOST);
   }
   win.addEventListener("AetherVideoDock", () => update());
 
@@ -374,16 +374,18 @@ export function init(win) {
     if (changed.includes("soundplaying") && event.target.soundPlaying) playedNow(event.target);
     if (changed.some(name => ["soundplaying", "muted", "label", "image", "activemedia-blocked"].includes(name))) update();
   });
-  // The tab you've just left waits a moment for its card: its video may be about to go to the
-  // video dock, which then has its controls (a card coming and going at once would flash).
-  let justLeft = null;
+  // The tab you've just left (or the panes of the split view you've left) waits a moment for its
+  // card: its video may be about to go to the video dock, which then has its controls (a card
+  // coming and going at once would flash).
+  let justLeft = new Set();
+  let leftWait = 0;
   tabs.addEventListener("TabSelect", event => {
-    justLeft = event.detail?.previousTab ?? null;
-    win.clearTimeout(justLeft?.aetherCardWait);
-    if (justLeft) {
-      const left = justLeft;
-      left.aetherCardWait = win.setTimeout(() => {
-        if (justLeft === left) justLeft = null;
+    const previous = event.detail?.previousTab;
+    justLeft = new Set(previous ? previous.splitview?.tabs ?? [previous] : []);
+    win.clearTimeout(leftWait);
+    if (justLeft.size) {
+      leftWait = win.setTimeout(() => {
+        justLeft = new Set();
         update();
       }, 700);
     }
