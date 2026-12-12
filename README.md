@@ -5,7 +5,7 @@
 <p align="center"><b>A calm, smooth browser that's light on your data.</b><br>
 Built on Firefox, for people whose internet is capped, slow or expensive.</p>
 
-<p align="center"><img src="flatpak/screenshots/1-sidebar.png" width="720" alt="Astrelle with its tabs down the side and the New Tab page"></p>
+<p align="center"><img src="flatpak/screenshots/1-sidebar.png" width="720" alt="Astrelle with its tabs down the side, and its search floating over the New Tab page"></p>
 
 ## Why Astrelle
 
