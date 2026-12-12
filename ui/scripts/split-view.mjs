@@ -415,6 +415,7 @@ export function init(win) {
       if (gBrowser.isTab(el)) SessionStore.deleteCustomTabValue(el, SLOT);
     }
     for (const sv of doc.querySelectorAll("tab-split-view-wrapper")) {
+      markPinned(sv);
       if (!sv.hasAttribute("aether-layout")) {
         const saved = sv.tabs[0] && SessionStore.getCustomTabValue(sv.tabs[0], KEY);
         if (saved) sv.setAttribute("aether-layout", saved);
