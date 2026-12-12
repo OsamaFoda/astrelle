@@ -31,4 +31,16 @@ drop(lone, other, 0.5);
 await wait(800);
 
 out.left = !lone.splitview && a.splitview && a.splitview === b.splitview && a.splitview.tabs.length === 2;
+// Onto a pinned split view's tile: one more pane of it.
+const p1 = gBrowser.addTrustedTab("about:mozilla"), p2 = gBrowser.addTrustedTab("about:robots"), extra = gBrowser.addTrustedTab("about:license");
+const pinnedSplit = gBrowser.addTabSplitView([p1, p2]);
+gBrowser.selectedTab = p1;
+await wait(600);
+gBrowser.pinTab(p1);
+await wait(900);
+gBrowser.selectedTab = extra;
+await wait(400);
+drop(extra, document.querySelector(".aether-pinned-split"), 0.5);
+await wait(900);
+out.ontoTile = extra.splitview === pinnedSplit && pinnedSplit.tabs.length === 3 && window.aetherSplitView.isPinnedSplit(extra);
 return { ok: Object.values(out).every(Boolean), ...out };

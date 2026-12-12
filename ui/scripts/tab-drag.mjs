@@ -7,8 +7,8 @@
 // (scripts/tab-lens.mjs) stops when you start dragging it, instead of sliding on behind it.
 //
 // Split views: a tab dragged from a split view is that tab, not the whole split view, and dropped
-// outside it, it leaves it (the others stay together); a tab dropped onto a split view's row
-// joins it as one more pane, up to four. Tab groups are Firefox's own: a tab dragged into one
+// outside it, it leaves it (the others stay together); a tab dropped onto a split view's row (or
+// a pinned one's tile) joins it as one more pane, up to four. Tab groups are Firefox's own: a tab dragged into one
 // joins it, and out of it, leaves it. Shift-drag moves a whole split view, as Firefox does.
 
 const { AppConstants } = ChromeUtils.importESModule("resource://gre/modules/AppConstants.sys.mjs");
@@ -60,6 +60,9 @@ export function init(win) {
   // The split view a drop over this point would join: over the middle of its row (above or below
   // that is a move between tabs, as always).
   const splitUnder = event => {
+    // (A pinned split view's tile, anywhere on it, stands for it.)
+    const tile = at(event)?.closest(".aether-pinned-split");
+    if (tile) return tile.aetherSplit?.isConnected && tile.aetherSplit.tabs.length < MOST ? tile.aetherSplit : null;
     const sv = at(event)?.closest("tab-split-view-wrapper");
     if (!sv || sv.hasAttribute("aether-pinned") || sv.tabs.length >= MOST) return null;
     const box = sv.getBoundingClientRect();
@@ -99,11 +102,13 @@ export function init(win) {
 
   // Over a split view's row: it lights up, ready to take the tab.
   let lit = null;
+  // (A pinned one's tile lights up instead.)
+  const shown = sv => (sv?.hasAttribute("aether-pinned") ? doc.querySelector(".aether-pinned-split") && [...doc.querySelectorAll(".aether-pinned-split")].find(t => t.aetherSplit === sv) : sv);
   const light = sv => {
     if (lit === sv) return;
-    lit?.removeAttribute("aether-drop-into");
+    shown(lit)?.removeAttribute("aether-drop-into");
     lit = sv;
-    lit?.setAttribute("aether-drop-into", "");
+    shown(lit)?.setAttribute("aether-drop-into", "");
   };
   tabs.addEventListener("dragover", event => {
     const tab = dragged(event);

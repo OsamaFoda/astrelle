@@ -1336,7 +1336,7 @@ notification-message::before {
 
 /* A tab dragged over a split view's row (scripts/tab-drag.mjs): the split view lights up, ready to
  * take it as one more pane. */
-#tabbrowser-tabs tab-split-view-wrapper[aether-drop-into] {
+#tabbrowser-tabs :is(tab-split-view-wrapper, .aether-pinned-split)[aether-drop-into] {
   outline: 2px solid var(--aether-accent);
   outline-offset: -1px;
   background-color: color-mix(in srgb, var(--aether-accent) 14%, transparent) !important;
