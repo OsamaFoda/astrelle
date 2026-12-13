@@ -61,14 +61,15 @@ export function init(win) {
     const at = key => boxFrom[key] + (boxTo[key] - boxFrom[key]) * p;
     return { left: at("left"), top: at("top"), width: at("width"), height: at("height") };
   };
-  // What's in the box (the words, the buttons) only moves, a third of the way with it, fading in
-  // as the box arrives: never stretched.
+  // What's in the box (the words, the buttons) only moves, a little way with it, fading in as the
+  // box arrives, once it's grown big enough to hold it (from a split pane's Search, a small
+  // button, it had stuck out of it): never stretched.
   const glideRow = (from, duration) => {
     const to = row()?.getBoundingClientRect();
     if (reducedMotion.matches || !from?.width || !to?.width) return;
     const [dx, dy] = [from.left - to.left, from.top + from.height / 2 - (to.top + to.height / 2)];
-    row().animate([{ opacity: 0, transform: `translate(${dx / 3}px, ${dy / 3}px)` }, { opacity: 1, transform: "none" }],
-      { duration: duration * 0.55, delay: duration * 0.4, easing: CALM, fill: "backwards" });
+    row().animate([{ opacity: 0, transform: `translate(${dx / 6}px, ${dy / 6}px)` }, { opacity: 1, transform: "none" }],
+      { duration: duration * 0.38, delay: duration * 0.62, easing: CALM, fill: "backwards" });
   };
 
   let origin = null; // where it floats out of, this once: a split pane's Search (below)
@@ -142,18 +143,21 @@ export function init(win) {
     glideBox(boxSeen(), 380);
     if (urlbar.hasAttribute("open") && !reducedMotion.matches) {
       list()?.animate([{ opacity: 0, transform: "translateY(-6px)" }, { opacity: 1, transform: "none" }],
-        { duration: 280, delay: 200, easing: CALM, fill: "backwards" });
+        { duration: 180, delay: 270, easing: CALM, fill: "backwards" });
     }
   }).observe(urlbar, { attributes: true, attributeFilter: ["open"] });
   // (Ctrl+L, F6, Alt+D: after Firefox has put the cursor there.)
   doc.getElementById("Browser:OpenLocation")?.addEventListener("command", floatUp);
   // Back once the focus has left it altogether: not to its own parts (the search engine
-  // switcher's button and menu are inside it).
-  urlbar.addEventListener("blur", () => win.setTimeout(() => {
-    if (urlbar.hasAttribute("focused") || urlbar.contains(doc.activeElement)
-        || urlbar.querySelector(".searchmode-switcher-panel-list[open]")) return;
-    settle();
-  }, 0), true);
+  // switcher's button and menu are inside it), nor while a menu or panel of its own is open (the
+  // site's permissions, Veil's), opened from it as it floats: once that's closed, if the focus
+  // isn't back in it.
+  const ownPopupOpen = () => [...doc.querySelectorAll("panel[panelopen], menupopup[open]")]
+    .some(popup => popup.anchorNode && urlbar.contains(popup.anchorNode));
+  const leftAltogether = () => !urlbar.hasAttribute("focused") && !urlbar.contains(doc.activeElement)
+    && !urlbar.querySelector(".searchmode-switcher-panel-list[open]") && !ownPopupOpen();
+  urlbar.addEventListener("blur", () => win.setTimeout(() => leftAltogether() && settle(), 0), true);
+  doc.addEventListener("popuphidden", () => urlbar.hasAttribute("aether-floating") && win.setTimeout(() => leftAltogether() && settle(), 0), true);
   // A click anywhere else puts it back: on the page (which then has the focus), and on the bars
   // and sidebar around it too, which take no focus, so it had kept it and stayed. Not in its own
   // menus and panels.

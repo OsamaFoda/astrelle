@@ -273,7 +273,10 @@ export function init(win) {
   const hold = () => root.toggleAttribute("aether-hold", held.size > 0);
   win.addEventListener("popupshown", event => {
     const popup = event.target;
-    if (!passing(popup) && inBars(popup.triggerNode ?? popup.anchorNode)) {
+    const from = popup.triggerNode ?? popup.anchorNode;
+    // (Not one opened from the floating search, as its trust button's, the site's permissions and
+    // Veil: it floats out of the toolbar, over the page, and the sidebar came out behind it.)
+    if (!passing(popup) && inBars(from) && !from?.closest?.("#urlbar[aether-floating]")) {
       held.add(popup);
       hold();
     }

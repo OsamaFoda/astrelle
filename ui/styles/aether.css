@@ -589,12 +589,13 @@ toolbarbutton:hover:active .toolbarbutton-badge-stack {
 
     /* (The toolbar's own hover, but not the floating search's: it floats out of the toolbar, so the
      * mouse over it, or its suggestions, in the middle of the window was "on the toolbar", and the
-     * sidebar came out behind it.)
+     * sidebar came out behind it. Nor a menu or panel of its own, as the site's permissions or
+     * Veil's, opened from it while it floats.)
      * Not while a sidebar panel is open: that has the bars out already, and the page beside it
      * (below), so sliding the page too would open a gap. (A menu open from them keeps them out,
      * but not a tab marked open: Firefox's tab preview leaves that on the tab it moves on from.) */
-    &:not([aether-dismissed]):not(:has(#sidebar-box:not([hidden]))):is([aether-hold], [aether-kept], :has(#navigator-toolbox:hover):not(:has(#urlbar[aether-floating]:hover)), :has(#aether-edge:hover, #sidebar-container:hover, #urlbar[focused]:not([aether-floating]):is([usertyping], [open], [aether-just-focused]),
-          #navigator-toolbox [open="true"]:not(tab), :is(#notification-popup, #identity-popup, #permission-popup, #protections-popup, #appMenu-popup, #downloadsPanel,
+    &:not([aether-dismissed]):not(:has(#sidebar-box:not([hidden]))):is([aether-hold], [aether-kept], :has(#navigator-toolbox:hover):not(:has(#urlbar[aether-floating]:hover)), :has(#aether-edge:hover, #sidebar-container:hover, #urlbar[focused]:not([aether-floating]):is([usertyping], [open], [aether-just-focused])),
+          :not(:has(#urlbar[aether-floating])):has(#navigator-toolbox [open="true"]:not(tab), :is(#notification-popup, #identity-popup, #permission-popup, #protections-popup, #appMenu-popup, #downloadsPanel,
           #unified-extensions-panel, #widget-overflow, #customizationui-widget-panel, #editBookmarkPanel)[panelopen])) {
       #sidebar-container,
       #sidebar-container::after,
@@ -695,8 +696,8 @@ toolbarbutton:hover:active .toolbarbutton-badge-stack {
       transition: var(--aether-conceal);
     }
 
-    &:not([aether-dismissed]):is([aether-hold], [aether-kept], :has(#navigator-toolbox:hover):not(:has(#urlbar[aether-floating]:hover)), :has(#aether-edge:hover, #urlbar[focused]:not([aether-floating]):is([usertyping], [open], [aether-just-focused]),
-          #navigator-toolbox [open="true"]:not(tab), :is(#notification-popup, #identity-popup, #permission-popup, #protections-popup, #appMenu-popup, #downloadsPanel,
+    &:not([aether-dismissed]):is([aether-hold], [aether-kept], :has(#navigator-toolbox:hover):not(:has(#urlbar[aether-floating]:hover)), :has(#aether-edge:hover, #urlbar[focused]:not([aether-floating]):is([usertyping], [open], [aether-just-focused])),
+          :not(:has(#urlbar[aether-floating])):has(#navigator-toolbox [open="true"]:not(tab), :is(#notification-popup, #identity-popup, #permission-popup, #protections-popup, #appMenu-popup, #downloadsPanel,
           #unified-extensions-panel, #widget-overflow, #customizationui-widget-panel, #editBookmarkPanel)[panelopen])) {
       :is(#navigator-toolbox, #urlbar) {
         transform: none;
@@ -2606,8 +2607,8 @@ split-view-footer[aether-own-page] {
     }
   }
 
-  &[aether-liquid][aether-hover-backdrop]:not([aether-dismissed]):not(:has(#sidebar-box:not([hidden]))):is([aether-hold], [aether-kept], :has(#navigator-toolbox:hover):not(:has(#urlbar[aether-floating]:hover)), :has(#aether-edge:hover, #sidebar-container:hover, #urlbar[focused]:not([aether-floating]):is([usertyping], [open], [aether-just-focused]),
-        #navigator-toolbox [open="true"]:not(tab), :is(#notification-popup, #identity-popup, #permission-popup, #protections-popup, #appMenu-popup, #downloadsPanel,
+  &[aether-liquid][aether-hover-backdrop]:not([aether-dismissed]):not(:has(#sidebar-box:not([hidden]))):is([aether-hold], [aether-kept], :has(#navigator-toolbox:hover):not(:has(#urlbar[aether-floating]:hover)), :has(#aether-edge:hover, #sidebar-container:hover, #urlbar[focused]:not([aether-floating]):is([usertyping], [open], [aether-just-focused])),
+        :not(:has(#urlbar[aether-floating])):has(#navigator-toolbox [open="true"]:not(tab), :is(#notification-popup, #identity-popup, #permission-popup, #protections-popup, #appMenu-popup, #downloadsPanel,
         #unified-extensions-panel, #widget-overflow, #customizationui-widget-panel, #editBookmarkPanel)[panelopen])),
   &[aether-liquid][aether-hover-backdrop]:has(#sidebar-box:not([hidden])) {
     #sidebar-container::after {
@@ -2648,8 +2649,8 @@ split-view-footer[aether-own-page] {
     pointer-events: none;
   }
 
-  &:not([aether-dismissed]):is([aether-hold], [aether-kept], :has(#navigator-toolbox:hover):not(:has(#urlbar[aether-floating]:hover)), :has(#aether-edge:hover, #urlbar[focused]:not([aether-floating]):is([usertyping], [open], [aether-just-focused]),
-        #navigator-toolbox [open="true"]:not(tab), :is(#notification-popup, #identity-popup, #permission-popup, #protections-popup, #appMenu-popup, #downloadsPanel,
+  &:not([aether-dismissed]):is([aether-hold], [aether-kept], :has(#navigator-toolbox:hover):not(:has(#urlbar[aether-floating]:hover)), :has(#aether-edge:hover, #urlbar[focused]:not([aether-floating]):is([usertyping], [open], [aether-just-focused])),
+        :not(:has(#urlbar[aether-floating])):has(#navigator-toolbox [open="true"]:not(tab), :is(#notification-popup, #identity-popup, #permission-popup, #protections-popup, #appMenu-popup, #downloadsPanel,
         #unified-extensions-panel, #widget-overflow, #customizationui-widget-panel, #editBookmarkPanel)[panelopen])) #navigator-toolbox::after {
     transform: none;
     transition: var(--aether-reveal);
