@@ -11,7 +11,10 @@
 // never stretched; the suggestions under it fade in as the box grows down to them. With reduced
 // motion, it's simply there. Off in Astrelle Settings ("Floating search", aether.urlbar.float).
 
-import { GLIDE, moveAndStretch } from "./motion.mjs";
+import { moveAndStretch } from "./motion.mjs";
+
+// Unhurried: it starts gently and comes to rest slowly, across most of the window.
+const CALM = "cubic-bezier(0.3, 0, 0, 1)";
 
 const PREF = "aether.urlbar.float";
 
@@ -44,7 +47,13 @@ export function init(win) {
     const [sx, sy] = [from.width / boxTo.width, from.height / boxTo.height];
     if (Math.abs(dx) < 1 && Math.abs(dy) < 1 && Math.abs(sx - 1) < 0.01 && Math.abs(sy - 1) < 0.01) return;
     boxFrom = from;
-    boxGlide = box().animate([{ transform: moveAndStretch(box(), dx, dy, sx, sy) }, { transform: "none" }], { duration, easing: GLIDE });
+    boxGlide = box().animate([{ transform: moveAndStretch(box(), dx, dy, sx, sy) }, { transform: "none" }], { duration, easing: CALM });
+    // Its big soft shadow (floating, styles/aether.css) waits till it's there, then fades in: drawn
+    // again at every size on the way, it cost frames.
+    if (urlbar.hasAttribute("aether-floating")) {
+      box().animate([{ opacity: 0 }, { opacity: 0, offset: duration / (duration + 180) }, { opacity: 1 }],
+        { duration: duration + 180, pseudoElement: "::after" });
+    }
   };
   const boxSeen = () => {
     const p = boxGlide?.playState === "running" ? boxGlide.effect.getComputedTiming().progress : null;
@@ -59,7 +68,7 @@ export function init(win) {
     if (reducedMotion.matches || !from?.width || !to?.width) return;
     const [dx, dy] = [from.left - to.left, from.top + from.height / 2 - (to.top + to.height / 2)];
     row().animate([{ opacity: 0, transform: `translate(${dx / 3}px, ${dy / 3}px)` }, { opacity: 1, transform: "none" }],
-      { duration: duration * 0.7, delay: duration * 0.2, easing: GLIDE, fill: "backwards" });
+      { duration: duration * 0.6, delay: duration * 0.3, easing: CALM, fill: "backwards" });
   };
 
   const floatUp = () => {
@@ -67,21 +76,21 @@ export function init(win) {
     const [fromBox, fromRow] = [box()?.getBoundingClientRect(), row()?.getBoundingClientRect()];
     urlbar.setAttribute("aether-floating", "");
     scrim.hidden = false;
-    if (!reducedMotion.matches) scrim.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 220, easing: "ease-out" });
-    glideBox(fromBox, 380);
-    glideRow(fromRow, 380);
+    if (!reducedMotion.matches) scrim.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 320, easing: "ease-out" });
+    glideBox(fromBox, 500);
+    glideRow(fromRow, 500);
   };
   const settle = () => {
     if (!urlbar.hasAttribute("aether-floating")) return;
     const [fromBox, fromRow] = [box()?.getBoundingClientRect(), row()?.getBoundingClientRect()];
     urlbar.removeAttribute("aether-floating");
-    glideBox(fromBox, 320);
-    glideRow(fromRow, 320);
+    glideBox(fromBox, 420);
+    glideRow(fromRow, 420);
     if (reducedMotion.matches) {
       scrim.hidden = true;
       return;
     }
-    scrim.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, easing: "ease-in" })
+    scrim.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300, easing: "ease-in-out" })
       .finished.then(() => !urlbar.hasAttribute("aether-floating") && (scrim.hidden = true), () => {});
   };
 
@@ -96,10 +105,10 @@ export function init(win) {
       if (urlbar.hasAttribute("open")) floatUp();
       return;
     }
-    glideBox(boxSeen(), 260);
+    glideBox(boxSeen(), 320);
     if (urlbar.hasAttribute("open") && !reducedMotion.matches) {
       list()?.animate([{ opacity: 0, transform: "translateY(-6px)" }, { opacity: 1, transform: "none" }],
-        { duration: 200, delay: 120, easing: GLIDE, fill: "backwards" });
+        { duration: 240, delay: 140, easing: CALM, fill: "backwards" });
     }
   }).observe(urlbar, { attributes: true, attributeFilter: ["open"] });
   // (Ctrl+L, F6, Alt+D: after Firefox has put the cursor there.)

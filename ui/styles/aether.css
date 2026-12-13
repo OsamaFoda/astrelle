@@ -2952,7 +2952,18 @@ split-view-footer[aether-own-page] {
   > .urlbar-background {
     border-radius: 22px !important;
     background: var(--aether-panel) !important;
-    box-shadow: var(--aether-rim), 0 24px 60px rgba(20, 22, 50, 0.28), 0 4px 14px rgba(20, 22, 50, 0.14) !important;
+    box-shadow: var(--aether-rim) !important;
+
+    /* Its big soft shadow, on a layer of its own that fades in once it's there
+     * (scripts/floating-urlbar.mjs). */
+    &::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      box-shadow: 0 24px 60px rgba(20, 22, 50, 0.28), 0 4px 14px rgba(20, 22, 50, 0.14);
+      pointer-events: none;
+    }
   }
 
   #urlbar-input {
