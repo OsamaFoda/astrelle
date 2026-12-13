@@ -30,7 +30,11 @@ for (let i = 0; i < 30; i++) {
 await sip.sipSet({ days, notified: {}, settings: { saver: true, autoplay: true, trackers: true, images: false, fonts: false,
   youtube: 360, allow: ["shop.com"], budgetGB: 50, resetDay: 7, notify: true } }, [], sip.OLD_SIP_ID);
 await old.reload();
-await wait(2000);
+// Its button made (slower on CI's machines, where it wasn't yet at 2 seconds and was put in the
+// add-ons menu) before it's given a place of its own.
+await wait(500);
+for (let i = 0; i < 100 && !CustomizableUI.getWidget(sip.OLD_SIP_WIDGET)?.forWindow(window)?.node; i++) await wait(100);
+await wait(300);
 CustomizableUI.addWidgetToArea(sip.OLD_SIP_WIDGET, CustomizableUI.AREA_NAVBAR, 1);
 const where = CustomizableUI.getPlacementOfWidget(sip.OLD_SIP_WIDGET);
 

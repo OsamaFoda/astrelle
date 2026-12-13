@@ -10,7 +10,16 @@ const ID = "sip_osamafoda_github_io-browser-action";
 Services.prefs.setIntPref("aether.toolbarLayout", 2);
 const win = OpenBrowserWindow();
 await new Promise(r => win.addEventListener("load", r, { once: true }));
-await wait(1500);
+// Astrelle sets a window's toolbar up as its start finishes (scripts/toolbar.mjs), which on a slow
+// machine (CI's) came after the button was asked for, and put it back in the menu.
+if (!win.gBrowserInit?.delayedStartupFinished) {
+  await new Promise(r => Services.obs.addObserver(function done(subject) {
+    if (subject !== win) return;
+    Services.obs.removeObserver(done, "browser-delayed-startup-finished");
+    r();
+  }, "browser-delayed-startup-finished"));
+}
+await wait(500);
 const xpi = PathUtils.join(Services.env.get("ASTRELLE_UI"), "extensions", "sip@osamafoda.github.io.xpi"); // the ui/ being checked
 await AddonManager.installTemporaryAddon(new FileUtils.File(xpi));
 await wait(2000);
