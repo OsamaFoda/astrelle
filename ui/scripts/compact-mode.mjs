@@ -233,6 +233,9 @@ export function init(win) {
       urlbar.toggleAttribute("aether-just-focused", wasOut); // until it loses focus
       return;
     }
+    // (Not with the search floating, which comes out to the middle when you go to search: a new
+    // tab or window puts the cursor there by itself, and the bars came out for nothing.)
+    if (Services.prefs.getBoolPref("aether.urlbar.float", true)) return;
     urlbar.setAttribute("aether-just-focused", "");
     justFocused = win.setTimeout(() => urlbar.removeAttribute("aether-just-focused"), 2500);
   }, true);

@@ -1,7 +1,8 @@
-// One search, floating, as Zen has it: as soon as you go to type in the address bar (Ctrl+L,
-// Ctrl+T, a new tab, a click on it), it leaves its place in the sidebar (or on top) and glides to
-// the middle of the window, wider, over the page, which dims; Enter, Esc or a click on the page
-// (which does what it would), and it glides back. It's Firefox's own address bar, so everything it finds comes with it: history,
+// One search, floating, as Zen has it: as soon as you go to search in the address bar (you type
+// or paste in it, click in it, open its suggestions, or ask for it: Ctrl+L), it leaves its place
+// in the sidebar (or on top) and glides to the middle of the window, wider, over the page, which
+// dims; Enter, Esc or a click on the page (which does what it would), and it glides back. Not when
+// Firefox puts the cursor in it for you (a new tab, the start): it waits in its place till you type. It's Firefox's own address bar, so everything it finds comes with it: history,
 // bookmarks, open tabs, search suggestions, the search engines' shortcuts, quick actions. And in
 // compact mode the bars stay away while you type (styles/aether.css).
 //
@@ -58,7 +59,14 @@ export function init(win) {
       .finished.then(() => !urlbar.hasAttribute("aether-floating") && (scrim.hidden = true), () => {});
   };
 
-  urlbar.addEventListener("focus", floatUp, true);
+  urlbar.addEventListener("input", floatUp, true);
+  urlbar.addEventListener("mousedown", event => {
+    if (event.button === 0 && event.target.closest?.(".urlbar-input-box")) floatUp();
+  }, true);
+  new win.MutationObserver(() => urlbar.hasAttribute("open") && floatUp())
+    .observe(urlbar, { attributes: true, attributeFilter: ["open"] });
+  // (Ctrl+L, F6, Alt+D: after Firefox has put the cursor there.)
+  doc.getElementById("Browser:OpenLocation")?.addEventListener("command", floatUp);
   // Back once the focus has left it altogether: not to its own parts (the search engine
   // switcher's button and menu are inside it).
   urlbar.addEventListener("blur", () => win.setTimeout(() => {

@@ -9,9 +9,10 @@ gBrowser.addTabSplitView([a, b, c]);
 gBrowser.selectedTab = b;
 await wait(1000);
 gURLBar.focus();
+gURLBar.value = "about:logo";
+gURLBar.inputField.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "insertText", data: "o" }));
 await wait(500);
 const out = { floats: document.getElementById("urlbar").hasAttribute("aether-floating") };
-gURLBar.value = "about:logo";
 gURLBar.handleCommand(new KeyboardEvent("keydown", { key: "Enter" }));
 await wait(1500);
 out.paneOnly = b.linkedBrowser.currentURI.spec === "about:logo" && a.linkedBrowser.currentURI.spec === "about:robots"

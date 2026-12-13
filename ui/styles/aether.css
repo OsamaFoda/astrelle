@@ -465,8 +465,10 @@ toolbarbutton:hover:active .toolbarbutton-badge-stack {
     margin-top: 8px !important;
   }
 
-  /* While typing, the address bar and its suggestions widen over the page. */
-  #urlbar[breakout][breakout-extend] {
+  /* While typing, the address bar and its suggestions widen over the page. (Floating, it has its
+   * own width, which its place in the middle is worked out from: given this one, it sat to the left
+   * of the middle whenever its suggestions were open.) */
+  #urlbar[breakout][breakout-extend]:not([aether-floating]) {
     width: min(640px, 70vw) !important;
   }
 

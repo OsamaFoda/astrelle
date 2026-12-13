@@ -1,7 +1,7 @@
 // timeout: 150
 // The look and layout switched about at random: 70 steps (compact mode and how its bars come out,
 // tabs in the sidebar or on top, Frosted Glass, colour themes, the floating search on and off,
-// typing in the address bar and leaving it, Esc, switching, opening and closing tabs), the same
+// typing in the address bar (and just putting the cursor there) and leaving it, Esc, switching, opening and closing tabs), the same
 // every run (a fixed seed), checking after each that the window is what its settings say (the
 // search floats only while you type in it, and the page is dimmed only then; the address bar is in
 // the sidebar exactly when it should be), and nothing logs an error.
@@ -24,6 +24,7 @@ const ops = {
   palette: () => P.setStringPref("aether.palette", pick(["nebula", "ocean", "aurora", "sunset", "rose", "graphite"])),
   float: () => P.setBoolPref("aether.urlbar.float", !P.getBoolPref("aether.urlbar.float", true)),
   focusUrlbar: () => gURLBar.focus(),
+  type: () => { gURLBar.focus(); gURLBar.value += "a"; gURLBar.inputField.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "insertText", data: "a" })); },
   blurUrlbar: () => gBrowser.selectedBrowser.focus(),
   escape: () => urlbar.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })),
   select: () => { gBrowser.selectedTab = pick(gBrowser.visibleTabs); },
