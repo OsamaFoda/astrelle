@@ -5,7 +5,7 @@
 // and fading, on the graphics card. Not for pinned tabs, a session being restored, the window
 // starting, several tabs opening at once, or with reduced motion.
 //
-// A tab group closing or opening in the sidebar the same way: Firefox hides or shows its tabs at
+// Switching tabs, the page settles in (below). A tab group closing or opening in the sidebar the same way: Firefox hides or shows its tabs at
 // once, and what's under it glides up or down into place (with tabs on top, Firefox narrows and
 // widens them itself); an opened group's tabs fade in as the rest slides off them.
 
@@ -75,6 +75,23 @@ export function init(win) {
       .map(el => el?.closest("tab-split-view-wrapper") ?? el))]
       .filter(el => el && el.checkVisibility() && el.getBoundingClientRect().top >= top);
   }
+
+  // Switching tabs: the page you switch to settles in, coming a little way from the side of the
+  // list the tab is on (below, from below; above, from above) as it fades up, once Firefox shows
+  // it. Not between the panes of one split view, nor for the window's own switches as it starts.
+  let shown = gBrowser.selectedTab;
+  win.addEventListener("TabSwitchDone", () => {
+    const tab = gBrowser.selectedTab, was = shown;
+    shown = tab;
+    if (!tab || tab === was || quiet || reducedMotion.matches || !win.gBrowserInit?.delayedStartupFinished) return;
+    if (tab.splitview && tab.splitview === was?.splitview) return;
+    const panel = win.document.getElementById(tab.linkedPanel);
+    if (!panel || !was?.isConnected) return;
+    const below = gBrowser.tabs.indexOf(tab) > gBrowser.tabs.indexOf(was);
+    const [x, y] = tabs.verticalMode ? [0, below ? 14 : -14] : [(below ? 14 : -14) * (win.RTL_UI ? -1 : 1), 0];
+    panel.animate([{ opacity: 0.55, translate: `${x}px ${y}px` }, { opacity: 1, translate: "0 0" }],
+      { duration: 260, easing: "cubic-bezier(0.2, 0.8, 0.3, 1)" });
+  });
 
   const Group = win.customElements.get("tab-group");
   const collapsed = Group && Object.getOwnPropertyDescriptor(Group.prototype, "collapsed");
