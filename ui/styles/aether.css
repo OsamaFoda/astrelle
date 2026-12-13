@@ -644,11 +644,12 @@ toolbarbutton:hover:active .toolbarbutton-badge-stack {
   }
 
   /* Just after a sidebar panel closes (scripts/sidebar-panels.mjs) or compact mode is switched on
-   * (scripts/compact-mode.mjs), the bars go at once, together,
-   * gliding off with the page, rather than after the usual pause. */
+   * (scripts/compact-mode.mjs), the bars go at once, together, gliding off with the page, rather
+   * than after the usual pause. (The page itself takes its new width at once and glides there,
+   * moved: its width changing on every frame had the page laid out again on every frame.) */
   &[aether-leaving] :is(#sidebar-container, #navigator-toolbox, #urlbar, #tabbrowser-tabbox) {
     transition: transform var(--aether-move) var(--aether-glide), translate var(--aether-move) var(--aether-glide),
-                margin var(--aether-move) var(--aether-glide), opacity 200ms ease !important;
+                opacity 200ms ease !important;
   }
 
   /* Top tabs: the toolbar comes down from the top edge. */

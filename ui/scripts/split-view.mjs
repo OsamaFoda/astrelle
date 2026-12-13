@@ -25,6 +25,7 @@ const { PictureInPicture } = ChromeUtils.importESModule("resource://gre/modules/
 const { CustomizableUI } = ChromeUtils.importESModule("moz-src:///browser/components/customizableui/CustomizableUI.sys.mjs");
 import { tr } from "./l10n.mjs";
 import { SPRING } from "./tab-lens.mjs";
+import { moveAndStretch } from "./motion.mjs";
 import { commandById, shortcutsOf } from "./commands.mjs";
 
 const WIDGET = "aether-split-view";
@@ -306,8 +307,8 @@ export function init(win) {
   const fly = (el, from, duration = 460) => {
     const to = el.getBoundingClientRect();
     if (!from?.width || !to.width) return;
-    el.animate([{ transformOrigin: "0 0", transform: `translate(${from.left - to.left}px, ${from.top - to.top}px) scale(${from.width / to.width}, ${from.height / to.height})` },
-                { transformOrigin: "0 0", transform: "none" }], { duration, easing: SPRING });
+    el.animate([{ transform: moveAndStretch(el, from.left - to.left, from.top - to.top, from.width / to.width, from.height / to.height) },
+                { transform: "none" }], { duration, easing: SPRING });
   };
   const pinSplit = sv => {
     if (sv.tabs.every(isPinnedSplit)) return;
@@ -580,8 +581,8 @@ export function init(win) {
     const glide = (panel, from, to) => {
       for (const running of panel.getAnimations()) if (running.id === GLIDE) running.cancel();
       if (!to.width || !to.height || same(from, to)) return;
-      panel.animate([{ transformOrigin: "0 0", transform: `translate(${(from.left - to.left) * area.width}px, ${(from.top - to.top) * area.height}px) scale(${from.width / to.width}, ${from.height / to.height})` },
-                     { transformOrigin: "0 0", transform: "none" }], { id: GLIDE, duration: 400, easing: SPRING });
+      panel.animate([{ transform: moveAndStretch(panel, (from.left - to.left) * area.width, (from.top - to.top) * area.height, from.width / to.width, from.height / to.height) },
+                     { transform: "none" }], { id: GLIDE, duration: 400, easing: SPRING });
     };
     const moving = !reducedMotion.matches && !doc.documentElement.hasAttribute("inDOMFullscreen");
     const panels = sv ? sv.tabs.map(tab => [tab, doc.getElementById(tab.linkedPanel)]).filter(([, p]) => p) : [];

@@ -168,6 +168,7 @@ export function init(win) {
       leave: () => appear(false),
       refresh: () => show(),
       drop: () => {
+        win.clearInterval(ticking);
         moving?.cancel();
         for (const type of CONTROLLER_EVENTS) controller?.removeEventListener(type, onController);
         element.hidden = true;
@@ -248,13 +249,13 @@ export function init(win) {
       progress(playing);
     }
 
-    // The thin line along the bottom: where it is now, then (while playing) a steady glide to the
-    // end at the media's own pace, so nothing has to run to keep it moving. The bar is the line's
-    // whole length scaled down to how far it's got, and the dot rides on a layer moved to its end:
-    // both glide on the graphics card, so a song playing doesn't keep the browser redrawing.
-    function place(at, seconds = 0) {
-      bar.style.transition = seconds ? `scale ${seconds}s linear` : "none";
-      knob.style.transition = seconds ? `translate ${seconds}s linear` : "none";
+    // The thin line along the bottom: where it is now, moved on (while playing) about a pixel at a
+    // time, at the media's own pace. The bar is the line's whole length scaled down to how far it's
+    // got, and the dot rides on a layer moved to its end, so a step is a small redraw; gliding the
+    // whole song through on the graphics card instead had it drawing every frame of the song
+    // (~4% of a processor core, for a line that moves a pixel a second).
+    let ticking = 0;
+    function place(at) {
       bar.style.scale = `${at} 1`;
       knob.style.translate = `${(at - 1) * 100}%`;
     }
@@ -272,11 +273,17 @@ export function init(win) {
       track.setAttribute("aria-valuemax", Math.round(position.duration));
       track.setAttribute("aria-valuenow", Math.round(now));
       track.setAttribute("aria-valuetext", `${clock(now)} / ${clock(position.duration)}`);
+      win.clearInterval(ticking);
       if (dragging) return; // the line follows the pointer meanwhile
       place(now / position.duration);
       if (!playing) return;
-      void bar.offsetWidth;
-      place(1, (position.duration - now) / rate);
+      // (A step a pixel long, or 4 a second for something short.)
+      const every = Math.max(250, position.duration / rate * 1000 / (track.clientWidth || 200));
+      ticking = win.setInterval(() => {
+        const at = positions.get(controller);
+        if (!element.isConnected || !at?.duration) return win.clearInterval(ticking);
+        if (!doc.hidden && !element.hidden && !dragging) place(Math.min(1, currentTime(at) / at.duration));
+      }, every);
     }
 
     // The line is a slider too: click or drag along it to go to that point, or use the arrow keys

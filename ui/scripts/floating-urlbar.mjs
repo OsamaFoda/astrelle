@@ -11,6 +11,7 @@
 // aether.urlbar.float).
 
 import { SPRING } from "./tab-lens.mjs";
+import { moveAndStretch } from "./motion.mjs";
 
 const PREF = "aether.urlbar.float";
 
@@ -34,8 +35,7 @@ export function init(win) {
     const dx = from.left - to.left, dy = from.top - to.top;
     const sx = from.width / to.width, sy = from.height / to.height;
     if (Math.abs(dx) < 1 && Math.abs(dy) < 1 && Math.abs(sx - 1) < 0.01) return;
-    urlbar.animate([{ transformOrigin: "0 0", transform: `translate(${dx}px, ${dy}px) scale(${sx}, ${sy})` },
-                    { transformOrigin: "0 0", transform: "none" }], { duration, easing: SPRING });
+    urlbar.animate([{ transform: moveAndStretch(urlbar, dx, dy, sx, sy) }, { transform: "none" }], { duration, easing: SPRING });
   };
 
   const floatUp = () => {

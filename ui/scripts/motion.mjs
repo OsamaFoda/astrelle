@@ -14,3 +14,12 @@ export const PAUSE = 150;
 export const SPRING_TIME = 420;
 export const GLIDE = "cubic-bezier(0.22, 1, 0.36, 1)"; // --aether-glide
 export const EXIT = "cubic-bezier(0.55, 0, 1, 0.45)";
+
+// The movement from box `from` to box `to` (where `el` now rests), as a transform about the
+// element's own transform-origin, whatever it is: an animation of nothing but `transform` runs on
+// the graphics card, one that also names transform-origin (even fixed, "0 0") runs on the main
+// thread, drawn again on every frame. `dx`, `dy` and the stretch are its top-left corner's move.
+export function moveAndStretch(el, dx, dy, sx, sy) {
+  const [ox, oy] = el.ownerDocument.defaultView.getComputedStyle(el).transformOrigin.split(" ").map(parseFloat);
+  return `translate(${dx + (sx - 1) * ox}px, ${dy + (sy - 1) * oy}px) scale(${sx}, ${sy})`;
+}

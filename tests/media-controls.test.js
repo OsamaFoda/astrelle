@@ -38,11 +38,14 @@ const out = {
   prev: !q(".aether-media-previous").hidden, next: !q(".aether-media-next").hidden, playing: q(".aether-media-play").hasAttribute("playing"),
   progress: !q(".aether-media-track").hidden,
 };
-// The line starts where the song has got to (21 s of 60, a little on by now), not full, and glides
-// on from there, on the graphics card.
-const bar = q(".aether-media-bar"), glide = bar.getAnimations()[0];
-out.lineAt = +(bar.getBoundingClientRect().width / q(".aether-media-track").getBoundingClientRect().width).toFixed(2);
-out.lineGlides = glide?.transitionProperty === "scale" && glide.playState === "running";
+// The line starts where the song has got to (21 s of 60, a little on by now), not full, and moves
+// on from there by itself, a step at a time: nothing animating all the while (which had the
+// window drawn on every frame of the song).
+const bar = q(".aether-media-bar");
+const lineNow = () => bar.getBoundingClientRect().width / q(".aether-media-track").getBoundingClientRect().width;
+out.lineAt = +lineNow().toFixed(2);
+await wait(1500);
+out.lineGlides = lineNow() > out.lineAt + 0.005 && !bar.getAnimations().some(a => a.playState === "running");
 // The card and the workspaces' row (moved down to the sidebar's foot) don't cover each other.
 const cardBox = card.getBoundingClientRect(), wsBox = document.getElementById("aether-workspaces")?.getBoundingClientRect();
 out.clearOfWorkspaces = !wsBox || cardBox.bottom <= wsBox.top + 1 || cardBox.top >= wsBox.bottom - 1;

@@ -12,6 +12,7 @@
 const { CustomizableUI } = ChromeUtils.importESModule("moz-src:///browser/components/customizableui/CustomizableUI.sys.mjs");
 import { tr } from "./l10n.mjs";
 import { commandById, shortcutsOf } from "./commands.mjs";
+import { GLIDE, MOVE } from "./motion.mjs";
 
 const PREF = "aether.compactMode";
 // How the bars come out: "push" the page aside (or down), or float "over" it (Astrelle Settings).
@@ -80,7 +81,18 @@ export function init(win) {
       root.toggleAttribute("aether-dismissed", bars.some(bar => bar?.matches(":hover")));
     }
     if (!compact) root.removeAttribute("aether-dismissed");
+    // Switched on, the page glides out to its new width with the bars, moved there: it takes the
+    // width at once (its width changing on every frame of the glide had it laid out again on
+    // every frame), from where it was.
+    const page = doc.getElementById("tabbrowser-tabbox");
+    const from = compact && root.hasAttribute("aether-leaving") && !root.hasAttribute("aether-compact") && page
+      && win.windowUtils.getBoundsWithoutFlushing(page);
     root.toggleAttribute("aether-compact", compact);
+    if (from?.width && !win.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      const to = page.getBoundingClientRect();
+      const dx = from.left - to.left, dy = from.top - to.top;
+      if (Math.abs(dx) >= 1 || Math.abs(dy) >= 1) page.animate([{ translate: `${dx}px ${dy}px`, offset: 0 }], { duration: MOVE, easing: GLIDE });
+    }
     root.toggleAttribute("aether-over", Services.prefs.getStringPref(REVEAL, "push") === "over");
     root.toggleAttribute("aether-vertical", Services.prefs.getBoolPref(VERTICAL_TABS, false));
     doc.getElementById(WIDGET)?.toggleAttribute("checked", Services.prefs.getBoolPref(PREF, false));
