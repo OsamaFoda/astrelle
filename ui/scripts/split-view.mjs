@@ -601,7 +601,9 @@ export function init(win) {
       if (lastPanes.sv !== sv) continue;
       const was = lastPanes.rects.get(tab);
       if (!was) panel.animate([{ opacity: 0, scale: "0.94" }, { opacity: 1, scale: "1" }], { id: GLIDE, duration: 320, easing: SPRING });
-      else if (!same(was, rests)) glide(panel, seen, rests);
+      // From where it was; or, still gliding, from where it's seen on its way. (From where it's
+      // seen, always, it never moved: at rest, that's already its new place.)
+      else if (!same(was, rests)) glide(panel, same(seen, rests) ? was : seen, rests);
     }
     // Separated just now, on one of its tabs: that page grows back to the whole area.
     if (!sv && lastPanes.sv && !selected.splitview && lastPanes.rects.has(selected) && moving) {

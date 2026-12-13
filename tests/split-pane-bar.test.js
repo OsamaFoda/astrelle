@@ -17,7 +17,7 @@ out.bars = bars().length === 3;
 // Shown for a moment as the split view is made, then unseen; the mouse near a pane's top edge
 // opens its bar.
 await wait(2000);
-out.unseen = bars().every(b => getComputedStyle(b).opacity === "0");
+out.unseen = bars().every(b => [...b.children].every(button => getComputedStyle(button).opacity === "0"));
 // Drag the first pane's grip onto the third pane.
 const [a, , c] = S.ordered(sv);
 const panelOf = t => document.getElementById(t.linkedPanel);
@@ -34,6 +34,10 @@ synthesizeMouseEvent("mousemove", target.left + 60, target.top + 200, {}, {});
 await wait(100);
 out.lit = panelOf(c).hasAttribute("aether-pane-target");
 synthesizeMouseEvent("mouseup", target.left + 60, target.top + 200, { button: 0 }, {});
+await new Promise(r => requestAnimationFrame(r));
+await new Promise(r => requestAnimationFrame(r));
+// They glide into each other's places.
+out.glides = [a, c].every(t => panelOf(t).getAnimations().some(x => x.id === "aether-pane-glide" && x.playState === "running"));
 await wait(600);
 out.swapped = Math.abs(leftOf(a) - cLeft) < 3 && Math.abs(leftOf(c) - aLeft) < 3;
 out.mapSwapped = a.getAttribute("aether-pane") === "c" && c.getAttribute("aether-pane") === "a";

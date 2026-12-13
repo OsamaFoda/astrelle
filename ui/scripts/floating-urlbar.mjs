@@ -81,10 +81,11 @@ export function init(win) {
       bar.setAttribute("aether-hint", "");
       win.setTimeout(() => bar.removeAttribute("aether-hint"), duration + 500);
     }
-    // Where the button will be, its bar out (it may be on its way, or still hidden).
-    const r = button.getBoundingClientRect();
-    const t = bar ? new win.DOMMatrix(win.getComputedStyle(bar).transform) : new win.DOMMatrix();
-    const into = { left: r.left - t.m41, top: r.top - t.m42, width: r.width, height: r.height };
+    // Where the button will be, its bar out (it may be on its way in, or still hidden): its own
+    // place in the bar, which is where it is.
+    const b = bar?.getBoundingClientRect();
+    const into = b ? { left: b.left + button.offsetLeft, top: b.top + button.offsetTop, width: button.offsetWidth, height: button.offsetHeight }
+      : button.getBoundingClientRect();
     boxGlide?.cancel();
     boxGlide = null;
     boxTo = box()?.getBoundingClientRect();
