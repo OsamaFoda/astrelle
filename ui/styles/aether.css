@@ -869,10 +869,44 @@ tooltip {
   color: var(--aether-text) !important;
 }
 
+/* The find bar (Ctrl+F) floats over the page's foot, a pill of glass sliding up into sight as it
+ * fades in, and back down and out: moving and fading, on the graphics card. Firefox's slid in by
+ * its margin, so the page's area changed height on every frame and the page was laid out again
+ * each time; over it, the page stays the size it is. */
+.browserContainer {
+  position: relative;
+}
+
 findbar {
+  position: absolute !important;
+  inset-inline: 0;
+  bottom: 12px;
+  z-index: 2;
+  width: min(900px, calc(100% - 24px));
+  margin: 0 auto !important;
+  border: 1px solid var(--aether-edge) !important;
+  border-radius: 14px;
   background: var(--aether-sheen), var(--aether-menu) !important;
-  border-top: 1px solid var(--aether-edge) !important;
+  box-shadow: var(--aether-shadow);
   color: var(--aether-text) !important;
+  transition: translate 240ms var(--aether-glide), opacity 160ms ease, visibility 0s !important;
+
+  &[hidden] {
+    margin-bottom: 0 !important;
+    translate: 0 calc(100% + 16px);
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transition: translate 200ms ease-in, opacity 160ms ease, visibility 0s 200ms !important;
+  }
+
+  &[noanim] {
+    transition: none !important;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none !important;
+  }
 }
 
 notification-message {
