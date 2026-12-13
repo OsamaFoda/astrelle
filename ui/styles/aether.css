@@ -434,6 +434,12 @@ toolbarbutton:hover:active .toolbarbutton-badge-stack {
     display: none !important;
   }
 
+  /* The menu bar (Alt) wraps onto as many rows as the sidebar's width takes, its menus all in
+   * reach (scripts/sidebar-urlbar.mjs moves the tabs down under it as it shows). */
+  #main-menubar {
+    flex-wrap: wrap;
+  }
+
   #sidebar-container {
     padding-top: var(--aether-toolbox-height, 80px) !important;
     padding-bottom: var(--aether-toolbox-bottom, 0px) !important;

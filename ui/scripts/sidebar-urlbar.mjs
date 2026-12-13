@@ -139,7 +139,7 @@ export function early(win) {
   });
   sizes.observe(container);
   sizes.observe(toolbox);
-  for (const id of ["urlbar-container", "aether-workspaces", "nav-bar"]) {
+  for (const id of ["urlbar-container", "aether-workspaces", "nav-bar", "toolbar-menubar"]) {
     const el = doc.getElementById(id);
     if (el) sizes.observe(el);
   }
