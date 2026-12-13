@@ -71,9 +71,11 @@ export function init(win) {
       { duration: duration * 0.55, delay: duration * 0.4, easing: CALM, fill: "backwards" });
   };
 
+  let origin = null; // where it floats out of, this once: a split pane's Search (below)
   const floatUp = () => {
     if (urlbar.hasAttribute("aether-floating") || !Services.prefs.getBoolPref(PREF, true)) return;
-    const [fromBox, fromRow] = [box()?.getBoundingClientRect(), row()?.getBoundingClientRect()];
+    const [fromBox, fromRow] = origin ? [origin, origin] : [box()?.getBoundingClientRect(), row()?.getBoundingClientRect()];
+    origin = null;
     urlbar.setAttribute("aether-floating", "");
     scrim.hidden = false;
     if (!reducedMotion.matches) scrim.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 450, easing: "ease-in-out" });
@@ -129,6 +131,14 @@ export function init(win) {
     if (path.includes(urlbar) || path.some(node => ["menupopup", "panel", "menu"].includes(node.localName))) return;
     win.gBrowser.selectedBrowser.focus();
   }, true);
+  // A split pane's own Search, in its bar (scripts/split-view.mjs), once that pane is the tab
+  // you're on: it floats out of that button, for that pane. (Not floating: the cursor goes to the
+  // address bar, as Ctrl+L.)
+  urlbar.addEventListener("AetherSearchFrom", event => {
+    origin = Services.prefs.getBoolPref(PREF, true) ? event.detail : null;
+    win.gURLBar.select();
+    floatUp();
+  });
   // Esc that has nothing else to do (no suggestions to close, nothing typed to undo): back to the
   // page, as in Zen. Firefox's own Escs first.
   urlbar.addEventListener("keydown", event => {

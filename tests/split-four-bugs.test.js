@@ -39,6 +39,9 @@ out.noFloatOnClick = !gURLBar.focused && !document.getElementById("urlbar").hasA
 gBrowser.selectedTab = first;
 await wait(300);
 S.choose("side");
+await wait(300);
+// Which two leave is yours to choose: the last two, here.
+for (const t of first.splitview.tabs.slice(2)) document.getElementById(t.linkedPanel).querySelector(".aether-pane-take-out")?.click();
 await wait(1500);
 const kept = first.splitview?.tabs ?? [];
 const active = [...document.querySelectorAll("#tabbrowser-tabpanels > .split-view-panel-active")]

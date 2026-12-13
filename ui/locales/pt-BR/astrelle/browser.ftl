@@ -26,6 +26,10 @@ astrelle-split-pane-layout = Layouts
 astrelle-split-pane-add = Adicionar um painel
 astrelle-split-pane-close = Fechar este painel
 astrelle-split-pane-resize = Redimensionar os painéis
+astrelle-split-pane-search-label = Pesquisar
+astrelle-split-pane-search = Pesquise ou digite um endereço neste painel
+astrelle-split-take-out = Tirar esta página da visualização dividida
+astrelle-split-take-out-left = Falta escolher: { $count } · Esc para cancelar
 astrelle-peek-open-in-tab = Abrir em uma aba
 astrelle-peek-close = Fechar (Esc)
 

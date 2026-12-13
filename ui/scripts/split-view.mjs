@@ -758,6 +758,27 @@ export function init(win) {
     });
     button("aether-pane-add", "astrelle-split-pane-add").addEventListener("click", () => tab.splitview && addPane(tab.splitview));
     button("aether-pane-close", "astrelle-split-pane-close").addEventListener("click", () => gBrowser.removeTab(tab, { animate: true }));
+    // Search in this pane, first in its bar (away from ✕): the pane is made the tab you're on, and
+    // the address bar floats out of this button for it (scripts/floating-urlbar.mjs).
+    const search = button("aether-pane-search", "astrelle-split-pane-search");
+    search.textContent = tr("astrelle-split-pane-search-label");
+    bar.prepend(search);
+    search.addEventListener("click", () => {
+      const open = () => doc.getElementById("urlbar")?.dispatchEvent(new win.CustomEvent("AetherSearchFrom", { detail: search.getBoundingClientRect() }));
+      if (tab.selected) return open();
+      // Once Firefox has finished switching to it: it puts the focus in its page then, which
+      // would take it from the address bar again.
+      gBrowser.selectedTab = tab;
+      let opened = false;
+      const go = () => {
+        if (opened) return;
+        opened = true;
+        win.removeEventListener("TabSwitchDone", go);
+        open();
+      };
+      win.addEventListener("TabSwitchDone", go);
+      win.setTimeout(go, 300);
+    });
     // By keyboard (the grip focused): an arrow swaps it with the pane that way.
     grip.addEventListener("keydown", event => {
       const dir = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[event.key];
@@ -959,15 +980,83 @@ export function init(win) {
     } else if (fresh.length) {
       sv.addTabs(fresh);
     } else if (have > layout.count) {
-      const keep = sv.tabs.slice(0, layout.count);
-      if (!keep.includes(tab)) keep[keep.length - 1] = tab;
-      sv.unsplitTabs("menu_separate");
-      sv = gBrowser.addTabSplitView(keep, { insertBefore: keep[0], trigger: "keyboard_shortcut", aetherQuiet: true });
+      // Fewer panes: which pages leave is yours to choose. They stay open, as tabs of their own.
+      const was = sv;
+      takeOut(was, have - layout.count, leaving => {
+        const keep = was.tabs.filter(t => !leaving.includes(t) && t.isConnected);
+        if (!keep.length) return;
+        if (!keep.includes(gBrowser.selectedTab)) gBrowser.selectedTab = keep[0];
+        was.unsplitTabs("menu_separate");
+        const now = keep.length > 1 ? gBrowser.addTabSplitView(keep, { insertBefore: keep[0], trigger: "keyboard_shortcut", aetherQuiet: true }) : null;
+        if (!now) return;
+        if (wasPinned) keepPinned(now);
+        setLayout(now, id);
+      });
+      return;
     }
     if (!sv) return;
     if (wasPinned) keepPinned(sv);
     setLayout(sv, id);
     if (fresh.length) typeIn(fresh[0]);
+  };
+  // Choosing the pages that leave a split view, for a layout with fewer panes: each pane shows
+  // "Take this page out of Split View" over its page; a click picks it (again, unpicks it), and
+  // once enough are picked, the layout is made of the rest. Esc, another tab chosen outside it, or
+  // one of its tabs closing, and it's left as it was.
+  let choosing = null;
+  const takeOut = (sv, count, done) => {
+    choosing?.cancel();
+    const picked = new Set();
+    const covers = sv.tabs.map(tab => {
+      const stack = doc.getElementById(tab.linkedPanel)?.querySelector(".browserStack");
+      if (!stack) return null;
+      const cover = doc.createElement("button");
+      cover.className = "aether-pane-take-out";
+      const title = doc.createElement("span");
+      title.className = "aether-pane-take-out-title";
+      title.textContent = tr("astrelle-split-take-out");
+      const left = doc.createElement("span");
+      left.className = "aether-pane-take-out-left";
+      cover.append(title, left);
+      cover.addEventListener("click", event => {
+        event.stopPropagation();
+        if (picked.has(tab)) picked.delete(tab);
+        else picked.add(tab);
+        cover.toggleAttribute("aether-picked", picked.has(tab));
+        if (picked.size >= count) finish();
+        else update();
+      });
+      stack.append(cover);
+      return cover;
+    }).filter(Boolean);
+    const update = () => {
+      for (const cover of covers) cover.lastChild.textContent = tr("astrelle-split-take-out-left", { count: count - picked.size });
+    };
+    const onKey = event => {
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      event.stopPropagation();
+      end();
+    };
+    const onSelect = () => !sv.tabs.includes(gBrowser.selectedTab) && end();
+    const onClose = event => sv.tabs.includes(event.target) && end();
+    const end = () => {
+      for (const cover of covers) cover.remove();
+      win.removeEventListener("keydown", onKey, true);
+      gBrowser.tabContainer.removeEventListener("TabSelect", onSelect);
+      gBrowser.tabContainer.removeEventListener("TabClose", onClose);
+      choosing = null;
+    };
+    const finish = () => {
+      end();
+      done([...picked]);
+    };
+    win.addEventListener("keydown", onKey, true);
+    gBrowser.tabContainer.addEventListener("TabSelect", onSelect);
+    gBrowser.tabContainer.addEventListener("TabClose", onClose);
+    update();
+    covers[0]?.focus();
+    choosing = { cancel: end };
   };
   // A new pane: selected, and ready to type in: the address bar, floating over it
   // (scripts/floating-urlbar.mjs), goes where you type in it.

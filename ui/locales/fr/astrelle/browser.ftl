@@ -26,6 +26,10 @@ astrelle-split-pane-layout = Dispositions
 astrelle-split-pane-add = Ajouter un volet
 astrelle-split-pane-close = Fermer ce volet
 astrelle-split-pane-resize = Redimensionner les volets
+astrelle-split-pane-search-label = Rechercher
+astrelle-split-pane-search = Rechercher ou saisir une adresse dans ce volet
+astrelle-split-take-out = Retirer cette page de la vue partagée
+astrelle-split-take-out-left = Reste à choisir : { $count } · Échap pour annuler
 astrelle-peek-open-in-tab = Ouvrir dans un onglet
 astrelle-peek-close = Fermer (Échap)
 

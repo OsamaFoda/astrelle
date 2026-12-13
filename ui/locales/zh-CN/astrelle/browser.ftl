@@ -26,6 +26,10 @@ astrelle-split-pane-layout = 布局
 astrelle-split-pane-add = 添加窗格
 astrelle-split-pane-close = 关闭此窗格
 astrelle-split-pane-resize = 调整窗格大小
+astrelle-split-pane-search-label = 搜索
+astrelle-split-pane-search = 在此窗格中搜索或输入网址
+astrelle-split-take-out = 将此页面移出分屏视图
+astrelle-split-take-out-left = 还需选择：{ $count } · 按 Esc 取消
 astrelle-peek-open-in-tab = 在标签页中打开
 astrelle-peek-close = 关闭（Esc）
 

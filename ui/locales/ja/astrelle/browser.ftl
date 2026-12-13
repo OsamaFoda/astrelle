@@ -26,6 +26,10 @@ astrelle-split-pane-layout = レイアウト
 astrelle-split-pane-add = ペインを追加
 astrelle-split-pane-close = このペインを閉じる
 astrelle-split-pane-resize = ペインのサイズを変更
+astrelle-split-pane-search-label = 検索
+astrelle-split-pane-search = このペインで検索またはアドレスを入力
+astrelle-split-take-out = このページを分割ビューから外す
+astrelle-split-take-out-left = あと { $count } つ選んでください · Esc でキャンセル
 astrelle-peek-open-in-tab = タブで開く
 astrelle-peek-close = 閉じる (Esc)
 

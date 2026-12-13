@@ -26,6 +26,10 @@ astrelle-split-pane-layout = Disposizioni
 astrelle-split-pane-add = Aggiungi un riquadro
 astrelle-split-pane-close = Chiudi questo riquadro
 astrelle-split-pane-resize = Ridimensiona i riquadri
+astrelle-split-pane-search-label = Cerca
+astrelle-split-pane-search = Cerca o inserisci un indirizzo in questo riquadro
+astrelle-split-take-out = Togli questa pagina dalla vista divisa
+astrelle-split-take-out-left = Ancora da scegliere: { $count } · Esc per annullare
 astrelle-peek-open-in-tab = Apri in una scheda
 astrelle-peek-close = Chiudi (Esc)
 

@@ -26,6 +26,10 @@ astrelle-split-pane-layout = Düzenler
 astrelle-split-pane-add = Bölme ekle
 astrelle-split-pane-close = Bu bölmeyi kapat
 astrelle-split-pane-resize = Bölmeleri yeniden boyutlandır
+astrelle-split-pane-search-label = Ara
+astrelle-split-pane-search = Bu bölmede ara veya adres yaz
+astrelle-split-take-out = Bu sayfayı bölünmüş görünümden çıkar
+astrelle-split-take-out-left = Seçilecek: { $count } · İptal için Esc
 astrelle-peek-open-in-tab = Sekmede aç
 astrelle-peek-close = Kapat (Esc)
 

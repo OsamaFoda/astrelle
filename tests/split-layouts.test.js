@@ -1,7 +1,7 @@
 // timeout: 60
 // Split View's layouts: picked from the toolbar button's picker, the current tab is split that way
 // (new tabs for the panes it needs), its pages laid out on the page area as picked and its tabs in
-// the sidebar the same way; picking fewer panes lets the last tabs go; two side by side is
+// the sidebar the same way; picking fewer panes lets the tabs you choose go; two side by side is
 // Firefox's own, with its divider. The layout is kept with the tabs.
 const wait = ms => new Promise(r => setTimeout(r, ms));
 Services.prefs.setBoolPref("sidebar.verticalTabs", true);
@@ -44,9 +44,12 @@ if (sv) {
   const p = sv.tabs.map(t => r(panel(t)));
   out.grid = sv.tabs.length === 4 && near(p[0].top, p[1].top) && near(p[2].top, p[3].top) && near(p[0].left, p[2].left) && p[2].top > p[0].bottom;
 }
-// Back to two side by side: the last two let go, Firefox's own layout and divider.
+// Back to two side by side: the two you choose let go (the last two, here), Firefox's own
+// layout and divider.
 gBrowser.selectedTab = first;
 S.choose("side");
+await wait(300);
+for (const t of first.splitview.tabs.slice(2)) panel(t).querySelector(".aether-pane-take-out")?.click();
 await wait(1200);
 sv = first.splitview;
 out.side = sv?.tabs.length === 2 && !tp.hasAttribute("aether-layout")

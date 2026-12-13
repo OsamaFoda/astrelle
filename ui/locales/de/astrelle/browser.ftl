@@ -26,6 +26,10 @@ astrelle-split-pane-layout = Anordnungen
 astrelle-split-pane-add = Bereich hinzufügen
 astrelle-split-pane-close = Diesen Bereich schließen
 astrelle-split-pane-resize = Größe der Bereiche ändern
+astrelle-split-pane-search-label = Suchen
+astrelle-split-pane-search = In diesem Bereich suchen oder eine Adresse eingeben
+astrelle-split-take-out = Diese Seite aus der geteilten Ansicht nehmen
+astrelle-split-take-out-left = Noch zu wählen: { $count } · Esc zum Abbrechen
 astrelle-peek-open-in-tab = In Tab öffnen
 astrelle-peek-close = Schließen (Esc)
 

@@ -26,6 +26,10 @@ astrelle-split-pane-layout = Раскладки
 astrelle-split-pane-add = Добавить панель
 astrelle-split-pane-close = Закрыть эту панель
 astrelle-split-pane-resize = Изменить размер панелей
+astrelle-split-pane-search-label = Поиск
+astrelle-split-pane-search = Искать или ввести адрес в этой панели
+astrelle-split-take-out = Убрать эту страницу из разделённого вида
+astrelle-split-take-out-left = Осталось выбрать: { $count } · Esc — отмена
 astrelle-peek-open-in-tab = Открыть во вкладке
 astrelle-peek-close = Закрыть (Esc)
 

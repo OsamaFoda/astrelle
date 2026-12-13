@@ -1407,6 +1407,87 @@ notification-message::before {
   .aether-pane-close {
     background-image: url("chrome://global/skin/icons/close.svg");
   }
+
+  /* Search in this pane: a small pill with its name, first in the bar. */
+  .aether-pane-search {
+    width: auto;
+    padding-inline: 24px 9px;
+    margin-inline-end: 4px;
+    background-image: url("chrome://global/skin/icons/search-glass.svg");
+    background-position: left 8px center;
+    background-size: 12px;
+    background-color: color-mix(in srgb, currentColor 10%, transparent);
+    font: menu;
+    font-size: 12px;
+    line-height: 22px;
+
+    &:-moz-locale-dir(rtl) {
+      background-position: right 8px center;
+    }
+  }
+}
+
+/* Choosing the pages that leave a split view (a layout with fewer panes, scripts/split-view.mjs):
+ * each pane's page under a veil, a pill in its middle saying so, and how many are still to choose;
+ * picked, the veil darkens and the pill takes the theme's colour. */
+.aether-pane-take-out {
+  appearance: none;
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: 0;
+  border: none;
+  background: rgba(14, 16, 34, 0.32);
+  color: var(--aether-text);
+  font: menu;
+  cursor: pointer;
+  animation: aether-take-out-in 180ms ease-out;
+
+  > span {
+    padding: 9px 16px;
+    border-radius: 999px;
+    background: var(--aether-sheen), var(--aether-panel);
+    box-shadow: var(--aether-shadow);
+    transition: background-color 160ms, color 160ms, scale 160ms var(--aether-glide);
+  }
+
+  > .aether-pane-take-out-title {
+    font-size: 1.05em;
+    font-weight: 600;
+  }
+
+  > .aether-pane-take-out-left {
+    padding: 4px 12px;
+    font-size: 0.9em;
+  }
+
+  &:is(:hover, :focus-visible) > .aether-pane-take-out-title {
+    scale: 1.04;
+  }
+
+  &[aether-picked] {
+    background: rgba(14, 16, 34, 0.58);
+
+    > .aether-pane-take-out-title {
+      background: var(--aether-accent);
+      color: white;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+@keyframes aether-take-out-in {
+  from {
+    opacity: 0;
+  }
 }
 
 /* Dragging a pane: it dims; the pane it would swap with is outlined in the theme's colour. */
