@@ -13,8 +13,8 @@
 
 import { moveAndStretch } from "./motion.mjs";
 
-// Unhurried: it starts gently and comes to rest slowly, across most of the window.
-const CALM = "cubic-bezier(0.3, 0, 0, 1)";
+// Unhurried, and seen all the way: it gathers speed and slows evenly, never darting across.
+const CALM = "cubic-bezier(0.4, 0, 0.2, 1)";
 
 const PREF = "aether.urlbar.float";
 
@@ -68,7 +68,7 @@ export function init(win) {
     if (reducedMotion.matches || !from?.width || !to?.width) return;
     const [dx, dy] = [from.left - to.left, from.top + from.height / 2 - (to.top + to.height / 2)];
     row().animate([{ opacity: 0, transform: `translate(${dx / 3}px, ${dy / 3}px)` }, { opacity: 1, transform: "none" }],
-      { duration: duration * 0.6, delay: duration * 0.3, easing: CALM, fill: "backwards" });
+      { duration: duration * 0.55, delay: duration * 0.4, easing: CALM, fill: "backwards" });
   };
 
   const floatUp = () => {
@@ -76,21 +76,21 @@ export function init(win) {
     const [fromBox, fromRow] = [box()?.getBoundingClientRect(), row()?.getBoundingClientRect()];
     urlbar.setAttribute("aether-floating", "");
     scrim.hidden = false;
-    if (!reducedMotion.matches) scrim.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 320, easing: "ease-out" });
-    glideBox(fromBox, 500);
-    glideRow(fromRow, 500);
+    if (!reducedMotion.matches) scrim.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 450, easing: "ease-in-out" });
+    glideBox(fromBox, 700);
+    glideRow(fromRow, 700);
   };
   const settle = () => {
     if (!urlbar.hasAttribute("aether-floating")) return;
     const [fromBox, fromRow] = [box()?.getBoundingClientRect(), row()?.getBoundingClientRect()];
     urlbar.removeAttribute("aether-floating");
-    glideBox(fromBox, 420);
-    glideRow(fromRow, 420);
+    glideBox(fromBox, 520);
+    glideRow(fromRow, 520);
     if (reducedMotion.matches) {
       scrim.hidden = true;
       return;
     }
-    scrim.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300, easing: "ease-in-out" })
+    scrim.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 380, easing: "ease-in-out" })
       .finished.then(() => !urlbar.hasAttribute("aether-floating") && (scrim.hidden = true), () => {});
   };
 
@@ -105,10 +105,10 @@ export function init(win) {
       if (urlbar.hasAttribute("open")) floatUp();
       return;
     }
-    glideBox(boxSeen(), 320);
+    glideBox(boxSeen(), 380);
     if (urlbar.hasAttribute("open") && !reducedMotion.matches) {
       list()?.animate([{ opacity: 0, transform: "translateY(-6px)" }, { opacity: 1, transform: "none" }],
-        { duration: 240, delay: 140, easing: CALM, fill: "backwards" });
+        { duration: 280, delay: 200, easing: CALM, fill: "backwards" });
     }
   }).observe(urlbar, { attributes: true, attributeFilter: ["open"] });
   // (Ctrl+L, F6, Alt+D: after Firefox has put the cursor there.)
