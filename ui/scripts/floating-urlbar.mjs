@@ -1,17 +1,17 @@
 // One search, floating, as Zen has it: as soon as you go to search in the address bar (you type
 // or paste in it, click in it, open its suggestions, or ask for it: Ctrl+L), it leaves its place
 // in the sidebar (or on top) and glides to the middle of the window, wider, over the page, which
-// dims; Enter, Esc or a click on the page (which does what it would), and it glides back. Not when
+// dims; Enter, Esc or a click anywhere else (which does what it would), and it glides back. Not when
 // Firefox puts the cursor in it for you (a new tab, the start): it waits in its place till you type. It's Firefox's own address bar, so everything it finds comes with it: history,
 // bookmarks, open tabs, search suggestions, the search engines' shortcuts, quick actions. And in
 // compact mode the bars stay away while you type (styles/aether.css).
 //
-// The glide is the bar's own move and stretch, on the graphics card, on the tab highlight's
-// spring; with reduced motion, it's simply there. Off in Astrelle Settings ("Floating search",
-// aether.urlbar.float).
+// The glide, on the graphics card: its box moves and stretches from where it was to where it's
+// going, and what's in it (the words, the buttons) only moves and fades in as the box arrives,
+// never stretched; the suggestions under it fade in as the box grows down to them. With reduced
+// motion, it's simply there. Off in Astrelle Settings ("Floating search", aether.urlbar.float).
 
-import { SPRING } from "./tab-lens.mjs";
-import { moveAndStretch } from "./motion.mjs";
+import { GLIDE, moveAndStretch } from "./motion.mjs";
 
 const PREF = "aether.urlbar.float";
 
@@ -28,29 +28,55 @@ export function init(win) {
   // (A click outside it goes through to what's there, a shortcut on the New Tab page say: the
   // address bar loses the focus and glides back, styles/aether.css.)
 
-  // From where it was to where it is now: moved and stretched there, then let go.
-  const glide = (from, duration) => {
-    const to = urlbar.getBoundingClientRect();
-    if (reducedMotion.matches || !from.width || !to.width) return;
-    const dx = from.left - to.left, dy = from.top - to.top;
-    const sx = from.width / to.width, sy = from.height / to.height;
-    if (Math.abs(dx) < 1 && Math.abs(dy) < 1 && Math.abs(sx - 1) < 0.01) return;
-    urlbar.animate([{ transform: moveAndStretch(urlbar, dx, dy, sx, sy) }, { transform: "none" }], { duration, easing: SPRING });
+  const box = () => urlbar.querySelector(".urlbar-background");
+  const row = () => urlbar.querySelector(".urlbar-input-container");
+  const list = () => urlbar.querySelector(".urlbarView");
+
+  // The box's glide: from a rectangle to where it's laid out now, moved and stretched, then let
+  // go. Where it's seen meanwhile is between the two, as far as the glide has gone.
+  let boxGlide = null, boxFrom = null, boxTo = null;
+  const glideBox = (from, duration) => {
+    boxGlide?.cancel();
+    boxGlide = null;
+    boxTo = box()?.getBoundingClientRect();
+    if (reducedMotion.matches || !from?.width || !boxTo?.width) return;
+    const [dx, dy] = [from.left - boxTo.left, from.top - boxTo.top];
+    const [sx, sy] = [from.width / boxTo.width, from.height / boxTo.height];
+    if (Math.abs(dx) < 1 && Math.abs(dy) < 1 && Math.abs(sx - 1) < 0.01 && Math.abs(sy - 1) < 0.01) return;
+    boxFrom = from;
+    boxGlide = box().animate([{ transform: moveAndStretch(box(), dx, dy, sx, sy) }, { transform: "none" }], { duration, easing: GLIDE });
+  };
+  const boxSeen = () => {
+    const p = boxGlide?.playState === "running" ? boxGlide.effect.getComputedTiming().progress : null;
+    if (p === null || p === undefined) return boxTo;
+    const at = key => boxFrom[key] + (boxTo[key] - boxFrom[key]) * p;
+    return { left: at("left"), top: at("top"), width: at("width"), height: at("height") };
+  };
+  // What's in the box (the words, the buttons) only moves, a third of the way with it, fading in
+  // as the box arrives: never stretched.
+  const glideRow = (from, duration) => {
+    const to = row()?.getBoundingClientRect();
+    if (reducedMotion.matches || !from?.width || !to?.width) return;
+    const [dx, dy] = [from.left - to.left, from.top + from.height / 2 - (to.top + to.height / 2)];
+    row().animate([{ opacity: 0, transform: `translate(${dx / 3}px, ${dy / 3}px)` }, { opacity: 1, transform: "none" }],
+      { duration: duration * 0.7, delay: duration * 0.2, easing: GLIDE, fill: "backwards" });
   };
 
   const floatUp = () => {
     if (urlbar.hasAttribute("aether-floating") || !Services.prefs.getBoolPref(PREF, true)) return;
-    const from = urlbar.getBoundingClientRect();
+    const [fromBox, fromRow] = [box()?.getBoundingClientRect(), row()?.getBoundingClientRect()];
     urlbar.setAttribute("aether-floating", "");
     scrim.hidden = false;
     if (!reducedMotion.matches) scrim.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 220, easing: "ease-out" });
-    glide(from, 420);
+    glideBox(fromBox, 380);
+    glideRow(fromRow, 380);
   };
   const settle = () => {
     if (!urlbar.hasAttribute("aether-floating")) return;
-    const from = urlbar.getBoundingClientRect();
+    const [fromBox, fromRow] = [box()?.getBoundingClientRect(), row()?.getBoundingClientRect()];
     urlbar.removeAttribute("aether-floating");
-    glide(from, 340);
+    glideBox(fromBox, 320);
+    glideRow(fromRow, 320);
     if (reducedMotion.matches) {
       scrim.hidden = true;
       return;
@@ -63,8 +89,19 @@ export function init(win) {
   urlbar.addEventListener("mousedown", event => {
     if (event.button === 0 && event.target.closest?.(".urlbar-input-box")) floatUp();
   }, true);
-  new win.MutationObserver(() => urlbar.hasAttribute("open") && floatUp())
-    .observe(urlbar, { attributes: true, attributeFilter: ["open"] });
+  // Its suggestions opening or closing under it as it floats: the box goes on from where it's seen
+  // to its new size (it may still be on its way), and they fade in as it reaches them.
+  new win.MutationObserver(() => {
+    if (!urlbar.hasAttribute("aether-floating")) {
+      if (urlbar.hasAttribute("open")) floatUp();
+      return;
+    }
+    glideBox(boxSeen(), 260);
+    if (urlbar.hasAttribute("open") && !reducedMotion.matches) {
+      list()?.animate([{ opacity: 0, transform: "translateY(-6px)" }, { opacity: 1, transform: "none" }],
+        { duration: 200, delay: 120, easing: GLIDE, fill: "backwards" });
+    }
+  }).observe(urlbar, { attributes: true, attributeFilter: ["open"] });
   // (Ctrl+L, F6, Alt+D: after Firefox has put the cursor there.)
   doc.getElementById("Browser:OpenLocation")?.addEventListener("command", floatUp);
   // Back once the focus has left it altogether: not to its own parts (the search engine
@@ -74,6 +111,15 @@ export function init(win) {
         || urlbar.querySelector(".searchmode-switcher-panel-list[open]")) return;
     settle();
   }, 0), true);
+  // A click anywhere else puts it back: on the page (which then has the focus), and on the bars
+  // and sidebar around it too, which take no focus, so it had kept it and stayed. Not in its own
+  // menus and panels.
+  win.addEventListener("mousedown", event => {
+    if (!urlbar.hasAttribute("aether-floating")) return;
+    const path = event.composedPath();
+    if (path.includes(urlbar) || path.some(node => ["menupopup", "panel", "menu"].includes(node.localName))) return;
+    win.gBrowser.selectedBrowser.focus();
+  }, true);
   // Esc that has nothing else to do (no suggestions to close, nothing typed to undo): back to the
   // page, as in Zen. Firefox's own Escs first.
   urlbar.addEventListener("keydown", event => {
