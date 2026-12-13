@@ -147,6 +147,11 @@ export function init(win) {
       const drawing = next.getContext("2d");
       drawing.filter = `blur(${BLUR}px)`;
       drawing.drawImage(flat, -pad, -pad);
+      // Not while the bar slides: the picture waits till it's at rest (shown on its way in, it had
+      // the bar drawn again as it moved, which cost frames; it's solid till then).
+      const sliding = bar().getAnimations().filter(animation => animation.playState === "running");
+      if (sliding.length) await Promise.all(sliding.map(animation => animation.finished.catch(() => {})));
+      if (asked !== wipes) return;
       // The same as last time: nothing to redraw, and the next look can wait longer.
       const print = fingerprint(next);
       const same = print === last && !fadeWanted && root.hasAttribute("aether-hover-backdrop");
