@@ -127,7 +127,9 @@ jobs:
           ./mach --no-interactive configure
           # Astrelle's own profile folder (prepare.sh): checked here, minutes in, not after hours.
           grep -q "MOZ_APP_PROFILE.*astrelle" obj/config.status || { echo "MOZ_APP_PROFILE isn't astrelle" >&2; exit 1; }
-          ./mach --no-interactive build
+          # At a lower priority than the runner's own agent, which lost touch with GitHub once
+          # (Dec 13, 55 minutes in) with the build taking every core.
+          nice -n 10 ./mach --no-interactive build
           ./mach package
 
       - name: Publish
