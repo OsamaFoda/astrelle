@@ -347,10 +347,14 @@ export function init(win) {
     const { slide, duration } = glide(lens, start, end);
     // The name the glass arrives at takes the theme's colour as it gets there; the one it left
     // lets it go as it leaves.
+    // (At once, the one left as the glass leaves it and the other as it arrives: a colour can't
+    // change on the graphics card, and fading it had the window drawn on every frame of the slide.)
     if (left) {
-      const [on, off] = [win.getComputedStyle(to).color, win.getComputedStyle(left).color];
-      to.animate([{ color: off, offset: 0 }], { duration: duration * 0.6, easing: "ease-in-out" });
-      left.animate([{ color: on, offset: 0 }], { duration: duration * 0.4, easing: "ease-out" });
+      const [lit, unlit] = [win.getComputedStyle(to).color, win.getComputedStyle(left).color];
+      to.style.color = unlit;
+      left.style.color = lit;
+      win.setTimeout(() => left.style.removeProperty("color"), duration * 0.4);
+      win.setTimeout(() => to.style.removeProperty("color"), duration * 0.6);
     }
     slide.finished.catch(() => {}).finally(() => {
       lens.remove();

@@ -9,7 +9,8 @@ const trip = async to => {
   window.aetherWorkspaces.switchTo(to);
   const lens = document.querySelector(".aether-ws-lens");
   const target = document.querySelector(".aether-ws[active]");
-  const left = [...document.querySelectorAll(".aether-ws:not([active], .aether-ws-add)")].find(b => b.getAnimations().length);
+  // (The one you left: its colour held as it was, till the glass has left it.)
+  const left = [...document.querySelectorAll(".aether-ws:not([active], .aether-ws-add)")].find(b => b.style.color);
   const animations = [lens, target, left].flatMap(el => el?.getAnimations() ?? []);
   animations.forEach(a => a.pause());
   const edges = [];
@@ -29,9 +30,10 @@ const trip = async to => {
     noSecondGlass: style.backgroundImage === "none" && !target.getAnimations().some(a => a.transitionProperty),
   };
   animations.forEach(a => a.finish());
-  // At the start each name still has the other's colour: the one you left, the theme's.
-  result.colourWaits = !!left && atStart[0] === getComputedStyle(left).color && atStart[1] === style.color && atStart[0] !== atStart[1];
+  // At the start each name still has the other's colour: the one you left, the theme's; they
+  // change over as the glass leaves the one and reaches the other.
   await wait(700);
+  result.colourWaits = !!left && atStart[0] === getComputedStyle(left).color && atStart[1] === style.color && atStart[0] !== atStart[1];
   return result;
 };
 const out = { long: await trip("w2"), short: await trip("home") };

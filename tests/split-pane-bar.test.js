@@ -24,8 +24,8 @@ const panelOf = t => document.getElementById(t.linkedPanel);
 const leftOf = t => Math.round(panelOf(t).getBoundingClientRect().left);
 const aLeft = leftOf(a), cLeft = leftOf(c);
 // (The bar is unseen until the mouse comes near it.)
-const sliver = panelOf(a).querySelector(".aether-pane-bar").getBoundingClientRect();
-synthesizeMouseEvent("mousemove", sliver.left + sliver.width / 2, sliver.top + 2, {}, {});
+const edge = panelOf(a).getBoundingClientRect();
+synthesizeMouseEvent("mousemove", edge.left + edge.width / 2, edge.top + 2, {}, {});
 await wait(400);
 const grip = panelOf(a).querySelector(".aether-pane-grip");
 const g = grip.getBoundingClientRect(), target = panelOf(c).getBoundingClientRect();

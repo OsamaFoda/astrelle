@@ -1254,10 +1254,12 @@ notification-message::before {
   border-radius: 0 0 12px 12px;
   background: var(--aether-glass-strong, var(--arrowpanel-background));
   box-shadow: var(--aether-shadow);
-  clip-path: inset(0 30% 100% 30% round 0 0 4px 4px);
+  /* (It slides down out of the pane's top edge as it fades in: moving and fading, on the graphics
+   * card; unrolling it with a clip had it drawn again on every frame.) */
+  transform: translateY(-100%);
   opacity: 0;
   pointer-events: none;
-  transition: clip-path 260ms cubic-bezier(0.2, 0.8, 0.3, 1), opacity 200ms;
+  transition: transform 260ms cubic-bezier(0.2, 0.8, 0.3, 1), opacity 200ms;
 
   &:hover,
   &:focus-within,
@@ -1265,7 +1267,7 @@ notification-message::before {
   &[aether-picking],
   &[aether-hint],
   &:has(.aether-pane-grip:active) {
-    clip-path: inset(0 0 -20px 0 round 0 0 12px 12px);
+    transform: none;
     opacity: 1;
     pointer-events: auto;
   }
