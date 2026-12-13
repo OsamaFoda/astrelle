@@ -60,6 +60,7 @@ export function init(win) {
   // there (another tab's).
   const next = doc.createElementNS("http://www.w3.org/1999/xhtml", "canvas");
   const before = doc.createElementNS("http://www.w3.org/1999/xhtml", "canvas");
+  const flat = doc.createElementNS("http://www.w3.org/1999/xhtml", "canvas"); // the pages, before the blur
   let fadeWanted = false; // another tab is under the bar, and its picture should fade in
   let fading = 0; // the fade's frame, while one runs
   function show(faded) {
@@ -104,17 +105,21 @@ export function init(win) {
   async function snapshot() {
     if (busy || away || doc.hidden || !wanted()) return;
     if (fading) return; // the four-times-a-second picture waits for a fade to end
-    const browser = win.gBrowser.selectedBrowser;
-    // Another tab still loading: the last picture stays until it has something to show.
-    if (fadeWanted && browser?.webProgress?.isLoadingDocument) return;
-    const page = browser?.getBoundingClientRect();
-    const global = browser?.browsingContext?.currentWindowGlobal;
-    if (!page?.width || !global) return;
-    // The part of the page under the bar when it's out (its slide aside: both are fixed, so their
-    // offsets are where they rest), on the screen, and in the page's showing part.
+    // The pages under the bar when it's out (its slide aside: both are fixed, so their offsets are
+    // where they rest): the tab's, or in a split view every pane's it covers, which needn't be the
+    // one you're on (that one may be beside them, out from under it).
     const el = bar();
-    const x1 = Math.max(el.offsetLeft, page.left), y1 = Math.max(el.offsetTop, page.top);
-    const x2 = Math.min(el.offsetLeft + el.offsetWidth, page.right), y2 = Math.min(el.offsetTop + el.offsetHeight, page.bottom);
+    const [bx1, by1] = [el.offsetLeft, el.offsetTop], [bx2, by2] = [bx1 + el.offsetWidth, by1 + el.offsetHeight];
+    const tab = win.gBrowser.selectedTab;
+    const under = (tab?.splitview?.tabs ?? [tab]).map(t => t?.linkedBrowser).filter(b => b?.checkVisibility?.())
+      .map(browser => ({ browser, page: browser.getBoundingClientRect(), global: browser.browsingContext?.currentWindowGlobal }))
+      .filter(({ page, global }) => global && page.width && Math.min(bx2, page.right) > Math.max(bx1, page.left) && Math.min(by2, page.bottom) > Math.max(by1, page.top));
+    if (!under.length) return;
+    // Another tab still loading: the last picture stays until it has something to show.
+    if (fadeWanted && under.some(({ browser }) => browser.webProgress?.isLoadingDocument)) return;
+    // The part of the bar's place they cover, together.
+    const x1 = Math.max(bx1, Math.min(...under.map(u => u.page.left))), y1 = Math.max(by1, Math.min(...under.map(u => u.page.top)));
+    const x2 = Math.min(bx2, Math.max(...under.map(u => u.page.right))), y2 = Math.min(by2, Math.max(...under.map(u => u.page.bottom)));
     if (x2 <= x1 || y2 <= y1) return;
     el.style.setProperty("--aether-hover-at", `${x1 - el.offsetLeft}px ${y1 - el.offsetTop}px`);
     el.style.setProperty("--aether-hover-size", `${x2 - x1}px ${y2 - y1}px`);
@@ -122,20 +127,26 @@ export function init(win) {
     const asked = wipes;
     const giveUp = win.setTimeout(() => (busy = false), PATIENCE);
     try {
-      // The whole of what's showing (a region would be measured from the page's top, not from
-      // where it's scrolled to), then the strip cut out of it, blurred: a little past its edges,
-      // so the blur has the page to draw on there too.
-      const picture = await global.drawSnapshot(null, SCALE, "white");
-      if (asked !== wipes) return picture.close(); // the bar went while it was being taken
+      // The whole of what each shows (a region would be measured from the page's top, not from
+      // where it's scrolled to), each in its place, then the strip cut out of them, blurred: a
+      // little past its edges, so the blur has the page to draw on there too. (Between panes,
+      // nothing: the window shows there.)
+      const pictures = await Promise.all(under.map(({ global }) => global.drawSnapshot(null, SCALE, "white")));
+      if (asked !== wipes) return pictures.forEach(picture => picture.close()); // the bar went while they were being taken
       const w = Math.max(1, Math.round((x2 - x1) * SCALE)), h = Math.max(1, Math.round((y2 - y1) * SCALE));
+      const pad = BLUR * 3;
+      flat.width = w + 2 * pad;
+      flat.height = h + 2 * pad;
+      const pages = flat.getContext("2d");
+      under.forEach(({ page }, i) => {
+        pages.drawImage(pictures[i], (page.left - x1) * SCALE + pad, (page.top - y1) * SCALE + pad);
+        pictures[i].close();
+      });
       next.width = w;
       next.height = h;
-      const pad = BLUR * 3;
-      const sx = (x1 - page.left) * SCALE - pad, sy = (y1 - page.top) * SCALE - pad;
       const drawing = next.getContext("2d");
       drawing.filter = `blur(${BLUR}px)`;
-      drawing.drawImage(picture, sx, sy, w + 2 * pad, h + 2 * pad, -pad, -pad, w + 2 * pad, h + 2 * pad);
-      picture.close();
+      drawing.drawImage(flat, -pad, -pad);
       // The same as last time: nothing to redraw, and the next look can wait longer.
       const print = fingerprint(next);
       const same = print === last && !fadeWanted && root.hasAttribute("aether-hover-backdrop");

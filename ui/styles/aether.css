@@ -2544,9 +2544,15 @@ split-view-footer[aether-own-page] {
   }
 
   /* In Frosted Glass, what's behind it is the website: the strip of it under the sidebar, blurred
-   * (scripts/hover-glass.mjs), under the frost. Solid until the first picture comes. */
+   * (scripts/hover-glass.mjs), under the frost. Solid until the first picture comes (over a
+   * wallpaper, the frosted sidebar's own see-through frost had won, so without a picture the page
+   * showed through, sharp). */
   &[aether-liquid] #sidebar-container {
     backdrop-filter: none;
+  }
+
+  &[aether-liquid]:not([aether-hover-backdrop]) #sidebar-container {
+    background: var(--aether-sheen), var(--aether-panel) !important;
   }
 
   &[aether-liquid][aether-hover-backdrop] #sidebar-container {
