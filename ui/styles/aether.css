@@ -909,6 +909,31 @@ findbar {
   }
 }
 
+/* Notification bars ("Pop-up blocked", an update ready to restart into, Astrelle asking something)
+ * float over the page's top edge, pills of glass like the find bar at its foot, in either layout:
+ * their toolbar is moved into the page's card (scripts/notification-bars.mjs). Nothing else moves
+ * as one comes and goes: it fades in sliding down a little, and slides back up out of sight. The
+ * page around them takes clicks as ever. */
+#notifications-toolbar {
+  position: absolute;
+  inset-inline: 0;
+  top: 0;
+  z-index: 3;
+  pointer-events: none;
+
+  .notificationbox-stack {
+    /* (Firefox clips the bars to the stack, which here would cut off their shadows: the page's
+     * card clips them as they slide out of sight.) */
+    overflow: visible;
+    padding-top: 10px;
+  }
+}
+
+/* A video or a page in fullscreen has the screen to itself, as the toolbars it hides. */
+:root[inDOMFullscreen] #notifications-toolbar {
+  visibility: hidden;
+}
+
 notification-message {
   --message-bar-background-color: var(--aether-menu);
   --message-bar-border-color: var(--aether-edge);
@@ -916,6 +941,29 @@ notification-message {
   --info-bar-background-color: var(--aether-menu);
   --info-bar-text-color: var(--aether-text);
   border-radius: 12px !important;
+  pointer-events: auto;
+  width: min(900px, calc(100% - 24px));
+  margin-inline: auto;
+  margin-block: 0 6px;
+  box-shadow: var(--aether-shadow);
+
+  /* Firefox slides a bar in and out by its top margin, which has it laid out and the window drawn
+   * again on every frame: here it moves and fades on the graphics card, and the margin changes
+   * once it's out of sight (Firefox waits for that to take it away). */
+  &.animated {
+    transition: translate 240ms var(--aether-glide), opacity 200ms ease, margin-top 1ms linear 240ms !important;
+  }
+
+  /* Out of sight above the page's edge: as it's made, and as it's closed. */
+  &[style*="opacity: 0;"] {
+    translate: 0 calc(-100% - 12px);
+  }
+
+  /* As it's made, Firefox lays it out out of sight (to measure it) 15 pixels up, to slide down
+   * from there: it starts where it will be, so only its moving and fading show. */
+  &[style*="position: fixed;"] {
+    margin-top: 0 !important;
+  }
 }
 
 /* A bar's buttons wrap onto another line where they don't fit (the narrow sidebar, longer words

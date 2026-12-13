@@ -1,9 +1,22 @@
-// Notification bars ("Pop-up blocked", "Save password?", Astrelle's offer of a language) sit with
-// the toolbar, which in the sidebar layout is the narrow sidebar. Firefox lays a bar's buttons out
-// on one line, which then sets its width: with longer text or buttons (French "Pas maintenant")
-// the words ran past the sidebar's edge and its ✕ was out of sight. Inside each bar as it appears
-// (Firefox draws it in a shadow tree, where the page's styles don't reach), the buttons wrap onto
-// lines of their own and the words take only the room there is.
+// Notification bars ("Pop-up blocked", an update ready to restart into, Astrelle asking something)
+// float over the page's top edge (styles/aether.css), in either layout: their toolbar is moved
+// from Firefox's toolbars into the page's card as the window opens, before it's first drawn. In
+// the sidebar, of which only the top rows and the foot show, they were out of sight; with tabs
+// on top they pushed the page down and back up, laying it out again on every frame of the slide.
+// The global bars and every tab's go with it: Firefox finds them all by the toolbar's id.
+//
+// A bar lays its buttons out on one line, which then sets its width: in a narrow window or split
+// pane, with longer text or buttons (French "Pas maintenant"), the words ran past its edge and its
+// ✕ was out of sight. Inside each bar as it appears (Firefox draws it in a shadow tree, where the
+// page's styles don't reach), the buttons wrap onto lines of their own and the words take only the
+// room there is.
+
+export function early(win) {
+  const doc = win.document;
+  const bars = doc.getElementById("notifications-toolbar");
+  const card = doc.getElementById("tabbrowser-tabbox");
+  if (bars && card && bars.parentNode !== card) card.prepend(bars);
+}
 
 const RULES = `
   .content { min-width: 0; }
