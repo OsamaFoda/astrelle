@@ -11,7 +11,8 @@ const rand = n => { seed = (seed * 1103515245 + 12345) % 2147483648; return Math
 const pick = a => a.length ? a[rand(a.length)] : null;
 const { SessionStore } = ChromeUtils.importESModule("resource:///modules/sessionstore/SessionStore.sys.mjs");
 const errors = [];
-const listener = { observe(msg) { try { const e = msg.QueryInterface?.(Ci.nsIScriptError); const src = e?.sourceName || ""; if (e && !(e.flags & Ci.nsIScriptError.warningFlag) && /^(chrome|resource|moz-src):/.test(src)) errors.push(src.replace(/.*\//, "") + ":" + e.lineNumber + " " + String(e.errorMessage).slice(0, 120)); } catch {} } };
+// (Not Firefox's backup service, which finds no Documents folder on a machine without one: CI's.)
+const listener = { observe(msg) { try { const e = msg.QueryInterface?.(Ci.nsIScriptError); const src = e?.sourceName || ""; if (e && !(e.flags & Ci.nsIScriptError.warningFlag) && /^(chrome|resource|moz-src):/.test(src) && !/\/BackupService\.sys\.mjs$/.test(src)) errors.push(src.replace(/.*\//, "") + ":" + e.lineNumber + " " + String(e.errorMessage).slice(0, 120)); } catch {} } };
 Services.console.registerListener(listener);
 Services.prefs.setBoolPref("sidebar.verticalTabs", true);
 const ws = window.aetherWorkspaces;

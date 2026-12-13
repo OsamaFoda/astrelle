@@ -10,7 +10,8 @@ let seed = 5;
 const rand = n => { seed = (seed * 1103515245 + 12345) % 2147483648; return Math.floor(seed / 65536) % n; };
 const pick = a => a[rand(a.length)];
 const errors = [];
-const listener = { observe(msg) { try { const e = msg.QueryInterface?.(Ci.nsIScriptError); const src = e?.sourceName || ""; if (e && !(e.flags & Ci.nsIScriptError.warningFlag) && /^(chrome|resource|moz-src):/.test(src)) errors.push(src.replace(/.*\//, "") + ":" + e.lineNumber + " " + String(e.errorMessage).slice(0, 120)); } catch {} } };
+// (Not Firefox's backup service, which finds no Documents folder on a machine without one: CI's.)
+const listener = { observe(msg) { try { const e = msg.QueryInterface?.(Ci.nsIScriptError); const src = e?.sourceName || ""; if (e && !(e.flags & Ci.nsIScriptError.warningFlag) && /^(chrome|resource|moz-src):/.test(src) && !/\/BackupService\.sys\.mjs$/.test(src)) errors.push(src.replace(/.*\//, "") + ":" + e.lineNumber + " " + String(e.errorMessage).slice(0, 120)); } catch {} } };
 Services.console.registerListener(listener);
 const P = Services.prefs;
 for (const u of ["about:robots", "about:mozilla", "about:license"]) gBrowser.addTrustedTab(u);
