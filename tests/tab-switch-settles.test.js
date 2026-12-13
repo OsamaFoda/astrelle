@@ -1,6 +1,7 @@
 // timeout: 60
 // Switching tabs, the page you switch to settles in, on the graphics card: from below for a tab
-// further down the list, from above for one further up. Not between the panes of one split view.
+// further down the list, from above for one further up; to a split view, each of its pages, one
+// after another. Not between the pages of one split view.
 const wait = ms => new Promise(r => setTimeout(r, ms));
 Services.prefs.setBoolPref("sidebar.verticalTabs", true);
 await wait(1000);
@@ -30,4 +31,16 @@ await wait(1500);
 gBrowser.selectedTab = d;
 await wait(300);
 out.notBetweenPanes = !document.getElementById(d.linkedPanel).getAnimations().some(x => x.effect.getKeyframes().some(k => "translate" in k && k.opacity !== undefined));
+// From a page of its own to a split view (as from a pinned tab to a pinned split's tile): each of
+// its pages settles in, one after another.
+gBrowser.selectedTab = a;
+await wait(800);
+const into = new Promise(r => window.addEventListener("TabSwitchDone", r, { once: true }));
+gBrowser.selectedTab = c;
+await into;
+await wait(30);
+
+const settles = t => document.getElementById(t.linkedPanel).getAnimations().find(x => x.effect.getKeyframes().some(k => "translate" in k && k.opacity !== undefined));
+const [sc, sd] = [settles(c), settles(d)];
+out.everyPageOfTheSplit = !!sc && !!sd && sd.effect.getTiming().delay > sc.effect.getTiming().delay;
 return { ok: Object.values(out).every(Boolean), ...out };

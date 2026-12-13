@@ -78,19 +78,29 @@ export function init(win) {
 
   // Switching tabs: the page you switch to settles in, coming a little way from the side of the
   // list the tab is on (below, from below; above, from above) as it fades up, once Firefox shows
-  // it. Not between the panes of one split view, nor for the window's own switches as it starts.
-  let shown = gBrowser.selectedTab;
-  win.addEventListener("TabSwitchDone", () => {
-    const tab = gBrowser.selectedTab, was = shown;
-    shown = tab;
-    if (!tab || tab === was || quiet || reducedMotion.matches || !win.gBrowserInit?.delayedStartupFinished) return;
-    if (tab.splitview && tab.splitview === was?.splitview) return;
-    const panel = win.document.getElementById(tab.linkedPanel);
-    if (!panel || !was?.isConnected) return;
-    const below = gBrowser.tabs.indexOf(tab) > gBrowser.tabs.indexOf(was);
-    const [x, y] = tabs.verticalMode ? [0, below ? 14 : -14] : [(below ? 14 : -14) * (win.RTL_UI ? -1 : 1), 0];
-    panel.animate([{ opacity: 0.55, translate: `${x}px ${y}px` }, { opacity: 1, translate: "0 0" }],
-      { duration: 260, easing: "cubic-bezier(0.2, 0.8, 0.3, 1)" });
+  // it; to a split view (a pinned one's tile, say), each of its pages, one after another. Not
+  // between the pages of one split view, nor for the window's own switches as it starts.
+  // (Which tab it comes from, as each is chosen; when, as Firefox shows it, which it doesn't
+  // always say it has: between the pages of a split view, say. A moment later then.)
+  let current = gBrowser.selectedTab, token = 0;
+  tabs.addEventListener("TabSelect", () => {
+    const tab = gBrowser.selectedTab, was = current;
+    current = tab;
+    if (!tab || tab === was || !was?.isConnected || quiet || reducedMotion.matches || !win.gBrowserInit?.delayedStartupFinished) return;
+    if (tab.splitview && tab.splitview === was.splitview) return;
+    const mine = ++token;
+    const settle = () => {
+      win.removeEventListener("TabSwitchDone", settle);
+      if (mine !== token || !tab.selected) return;
+      token++;
+      const below = gBrowser.tabs.indexOf(tab) > gBrowser.tabs.indexOf(was);
+      const [x, y] = tabs.verticalMode ? [0, below ? 14 : -14] : [(below ? 14 : -14) * (win.RTL_UI ? -1 : 1), 0];
+      (tab.splitview?.tabs ?? [tab]).forEach((page, i) => win.document.getElementById(page.linkedPanel)?.animate(
+        [{ opacity: 0.55, translate: `${x}px ${y}px` }, { opacity: 1, translate: "0 0" }],
+        { duration: 260, delay: i * 45, easing: "cubic-bezier(0.2, 0.8, 0.3, 1)", fill: "backwards" }));
+    };
+    win.addEventListener("TabSwitchDone", settle);
+    win.setTimeout(settle, 150);
   });
 
   const Group = win.customElements.get("tab-group");
