@@ -892,7 +892,7 @@ findbar {
   margin: 0 auto !important;
   border: 1px solid var(--aether-edge) !important;
   border-radius: 14px;
-  background: var(--aether-sheen), var(--aether-menu) !important;
+  background: var(--aether-sheen), linear-gradient(var(--aether-menu), var(--aether-menu)) Canvas !important; /* solid, as a bar's */
   box-shadow: var(--aether-shadow);
   color: var(--aether-text) !important;
   transition: translate 240ms var(--aether-glide), opacity 160ms ease, visibility 0s !important;
@@ -919,20 +919,22 @@ findbar {
  * float over the page's top edge, pills of glass like the find bar at its foot, in either layout:
  * their toolbar is moved into the page's card (scripts/notification-bars.mjs). Nothing else moves
  * as one comes and goes: it fades in sliding down a little, and slides back up out of sight. The
- * page around them takes clicks as ever. */
-#notifications-toolbar {
-  position: absolute;
+ * page around them takes clicks as ever. In a split view, Firefox puts a pane's own bars in that
+ * pane, where they float over its page's top the same way. */
+#notifications-toolbar,
+.browserContainer > .notificationbox-stack {
+  position: absolute !important;
   inset-inline: 0;
   top: 0;
-  z-index: 3;
+  z-index: 3 !important;
   pointer-events: none;
+}
 
-  .notificationbox-stack {
-    /* (Firefox clips the bars to the stack, which here would cut off their shadows: the page's
-     * card clips them as they slide out of sight.) */
-    overflow: visible;
-    padding-top: 10px;
-  }
+.notificationbox-stack:is(#notifications-toolbar *, .browserContainer > *) {
+  /* (Firefox clips the bars to the stack, which here would cut off their shadows: the page's
+   * card clips them as they slide out of sight.) */
+  overflow: visible;
+  padding-top: 10px;
 }
 
 /* A video or a page in fullscreen has the screen to itself, as the toolbars it hides. */
@@ -947,6 +949,9 @@ notification-message {
   --info-bar-background-color: var(--aether-menu);
   --info-bar-text-color: var(--aether-text);
   border-radius: 12px !important;
+  /* Solid over the page (the glass can't blur a web page: see --aether-rim), its tint on the
+   * colour of the window's own surfaces. */
+  background: var(--aether-sheen), linear-gradient(var(--aether-menu), var(--aether-menu)) Canvas;
   pointer-events: auto;
   width: min(900px, calc(100% - 24px));
   margin-inline: auto;
@@ -988,7 +993,7 @@ notification-message::before {
 }
 
 .dialogBox {
-  background: var(--aether-sheen), var(--aether-menu) !important;
+  background: var(--aether-sheen), linear-gradient(var(--aether-menu), var(--aether-menu)) Canvas !important; /* solid over a page, as a bar's */
   border-radius: 16px !important;
   outline-color: var(--aether-edge) !important;
   box-shadow: var(--aether-shadow) !important;
