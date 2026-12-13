@@ -72,9 +72,37 @@ export function init(win) {
   };
 
   let origin = null; // where it floats out of, this once: a split pane's Search (below)
+  let returnTo = null; // and that Search, which it goes back into
+  // Back into a split pane's Search it came out of: its box shrinks into the button, fading as it
+  // gets there (the pane's bar out meanwhile, to be seen), then is back in its own place.
+  const shrinkInto = (from, button, duration) => {
+    const bar = button.closest(".aether-pane-bar");
+    if (bar) {
+      bar.setAttribute("aether-hint", "");
+      win.setTimeout(() => bar.removeAttribute("aether-hint"), duration + 500);
+    }
+    // Where the button will be, its bar out (it may be on its way, or still hidden).
+    const r = button.getBoundingClientRect();
+    const t = bar ? new win.DOMMatrix(win.getComputedStyle(bar).transform) : new win.DOMMatrix();
+    const into = { left: r.left - t.m41, top: r.top - t.m42, width: r.width, height: r.height };
+    boxGlide?.cancel();
+    boxGlide = null;
+    boxTo = box()?.getBoundingClientRect();
+    if (reducedMotion.matches || !from?.width || !boxTo?.width || !into.width) return;
+    const at = q => moveAndStretch(box(), q.left - boxTo.left, q.top - boxTo.top, q.width / boxTo.width, q.height / boxTo.height);
+    const end = duration / (duration + 220);
+    boxGlide = box().animate([
+      { transform: at(from), opacity: 1, easing: CALM },
+      { opacity: 1, offset: end * 0.6 },
+      { transform: at(into), opacity: 0, offset: end },
+      { transform: "none", opacity: 0, offset: end + 0.0001, easing: "ease-out" },
+      { transform: "none", opacity: 1 },
+    ], { duration: duration + 220 });
+  };
   const floatUp = () => {
     if (urlbar.hasAttribute("aether-floating") || !Services.prefs.getBoolPref(PREF, true)) return;
     const [fromBox, fromRow] = origin ? [origin, origin] : [box()?.getBoundingClientRect(), row()?.getBoundingClientRect()];
+    if (!origin) returnTo = null;
     origin = null;
     urlbar.setAttribute("aether-floating", "");
     scrim.hidden = false;
@@ -85,8 +113,11 @@ export function init(win) {
   const settle = () => {
     if (!urlbar.hasAttribute("aether-floating")) return;
     const [fromBox, fromRow] = [box()?.getBoundingClientRect(), row()?.getBoundingClientRect()];
+    const button = returnTo?.isConnected && returnTo.checkVisibility() ? returnTo : null;
+    returnTo = null;
     urlbar.removeAttribute("aether-floating");
-    glideBox(fromBox, 520);
+    if (button) shrinkInto(fromBox, button, 460);
+    else glideBox(fromBox, 520);
     glideRow(fromRow, 520);
     if (reducedMotion.matches) {
       scrim.hidden = true;
@@ -135,7 +166,9 @@ export function init(win) {
   // you're on: it floats out of that button, for that pane. (Not floating: the cursor goes to the
   // address bar, as Ctrl+L.)
   urlbar.addEventListener("AetherSearchFrom", event => {
-    origin = Services.prefs.getBoolPref(PREF, true) ? event.detail : null;
+    const button = event.detail;
+    origin = Services.prefs.getBoolPref(PREF, true) ? button.getBoundingClientRect() : null;
+    returnTo = origin ? button : null;
     win.gURLBar.select();
     floatUp();
   });

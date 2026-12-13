@@ -763,21 +763,17 @@ export function init(win) {
     const search = button("aether-pane-search", "astrelle-split-pane-search");
     search.textContent = tr("astrelle-split-pane-search-label");
     bar.prepend(search);
-    search.addEventListener("click", () => {
-      const open = () => doc.getElementById("urlbar")?.dispatchEvent(new win.CustomEvent("AetherSearchFrom", { detail: search.getBoundingClientRect() }));
-      if (tab.selected) return open();
-      // Once Firefox has finished switching to it: it puts the focus in its page then, which
-      // would take it from the address bar again.
-      gBrowser.selectedTab = tab;
-      let opened = false;
-      const go = () => {
-        if (opened) return;
-        opened = true;
-        win.removeEventListener("TabSwitchDone", go);
-        open();
-      };
-      win.addEventListener("TabSwitchDone", go);
-      win.setTimeout(go, 300);
+    // It never takes the focus itself (a click on it had the focus come back to it from the
+    // address bar, which then went back to its place), nor does the pane's own click see it.
+    search.addEventListener("mousedown", event => {
+      event.preventDefault();
+      event.stopPropagation();
+    });
+    search.addEventListener("click", event => {
+      event.stopPropagation();
+      if (!tab.selected) gBrowser.selectedTab = tab;
+      // Once Firefox has put the focus in the pane it switched to, which would take it back.
+      win.setTimeout(() => doc.getElementById("urlbar")?.dispatchEvent(new win.CustomEvent("AetherSearchFrom", { detail: search })), 0);
     });
     // By keyboard (the grip focused): an arrow swaps it with the pane that way.
     grip.addEventListener("keydown", event => {
