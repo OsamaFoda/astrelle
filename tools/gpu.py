@@ -27,9 +27,10 @@ def main():
     ap.add_argument("file")
     ap.add_argument("--timeout", type=float, default=60, help="seconds the script may run")
     ap.add_argument("--size", default="1280x800")
+    ap.add_argument("--rate", type=int, help="the display's refresh rate (Hz), as a 120 Hz laptop's")
     args = ap.parse_args()
     width, height = (int(n) for n in args.size.split("x"))
-    with wayland.Display(args.size):
+    with wayland.Display(f"{args.size}@{args.rate}" if args.rate else args.size):
         proc, m = dev.start(width, height, show=True)
         try:
             renderer = m.js("return window.windowUtils.layerManagerType;", 10)
