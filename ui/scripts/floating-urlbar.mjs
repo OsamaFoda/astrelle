@@ -191,4 +191,31 @@ export function init(win) {
   const switched = () => !Services.prefs.getBoolPref(PREF, true) && settle();
   Services.prefs.addObserver(PREF, switched);
   win.addEventListener("unload", () => Services.prefs.removeObserver(PREF, switched), { once: true });
+  warmFirstSearch(win);
+}
+
+// The address bar's first search loaded the code its results need as it floated out: frames lost,
+// once. Loaded beforehand instead, when the browser has nothing else to do: code only, no search is
+// made and nothing is sent.
+const FIRST_SEARCH = [
+  "moz-src:///browser/components/urlbar/UrlbarTokenizer.sys.mjs",
+  "chrome://browser/content/urlbar/UrlbarResult.mjs",
+  "moz-src:///browser/components/urlbar/QuickActionsLoaderDefault.sys.mjs",
+  "resource://gre/modules/KeywordUtils.sys.mjs",
+  "resource://gre/modules/UrlUtils.sys.mjs",
+  "resource://gre/modules/ExtensionSearchHandler.sys.mjs",
+  "resource://gre/modules/components-utils/JsonSchemaValidator.sys.mjs",
+];
+let warmed = false;
+
+function warmFirstSearch(win) {
+  if (warmed) return;
+  warmed = true;
+  win.setTimeout(() => ChromeUtils.idleDispatch(() => {
+    for (const url of FIRST_SEARCH) {
+      try {
+        ChromeUtils.importESModule(url);
+      } catch {} // (moved in a newer Firefox: its first search loads it, as before)
+    }
+  }, { timeout: 10000 }), 1000);
 }
