@@ -136,6 +136,49 @@ export function init(win) {
     attributeFilter: ["sidebar-launcher-expanded", "hidden"],
   });
 
+  // Hidden, the sidebar waits just past the window's edge, where Firefox's check of its tool
+  // buttons found none of them fitting: it hid them all, with copies in its "more tools" menu, and
+  // as the sidebar slid back showed them again one by one, buttons popping in mid-glide and the
+  // sidebar rebuilt on frames that came late. What that check sees while the sidebar is away or on
+  // its way is now left unsaid; once it's in its place, the check looks again and is told.
+  const tools = doc.querySelector("sidebar-main");
+  const firefoxToolsObservers = tools?.createToolsObservers;
+  if (firefoxToolsObservers) {
+    const away = () => {
+      const sliding = container.getAnimations().some(a => a.playState === "running" && /^(transform|translate)$/.test(a.transitionProperty));
+      const r = container.getBoundingClientRect();
+      return sliding || (r.width > 0 && (r.left < -0.5 || r.right > win.innerWidth + 0.5));
+    };
+    tools.createToolsObservers = function () {
+      const Observer = win.IntersectionObserver;
+      win.IntersectionObserver = class extends Observer {
+        constructor(tell, options) {
+          super((entries, observer) => away() || tell(entries, observer), options);
+        }
+      };
+      try {
+        return firefoxToolsObservers.call(this);
+      } finally {
+        win.IntersectionObserver = Observer;
+      }
+    };
+    const lookAgain = () => {
+      const observer = tools._toolsIntersectionObserver;
+      for (const button of tools.allButtons ?? []) {
+        if (!button.hasAttribute("view")) continue;
+        observer.unobserve(button);
+        observer.observe(button);
+      }
+    };
+    tools._toolsIntersectionObserver?.disconnect();
+    tools._toolsResizeObserver?.disconnect();
+    tools.createToolsObservers();
+    tools.requestUpdate(); // (which has the new check watch its buttons)
+    container.addEventListener("transitionend", event => {
+      if (event.target === container && /^(transform|translate)$/.test(event.propertyName) && !away()) lookAgain();
+    });
+  }
+
   for (const id of MENUS) {
     const menu = doc.getElementById(id);
     if (!menu) continue;

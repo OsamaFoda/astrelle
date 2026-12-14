@@ -127,6 +127,12 @@ export function init(win) {
     const asked = wipes;
     const giveUp = win.setTimeout(() => (busy = false), PATIENCE);
     try {
+      // Not while the bar slides: its picture is taken, and shown, once it's at rest (taken as it
+      // slid in, the page drawn for it held up a frame of the slide on the graphics card; shown,
+      // the bar was drawn again as it moved). It's solid till then.
+      const coming = el.getAnimations().filter(animation => animation.playState === "running");
+      if (coming.length) await Promise.all(coming.map(animation => animation.finished.catch(() => {})));
+      if (asked !== wipes) return;
       // The whole of what each shows (a region would be measured from the page's top, not from
       // where it's scrolled to), each in its place, then the strip cut out of them, blurred: a
       // little past its edges, so the blur has the page to draw on there too. (Between panes,
@@ -147,8 +153,7 @@ export function init(win) {
       const drawing = next.getContext("2d");
       drawing.filter = `blur(${BLUR}px)`;
       drawing.drawImage(flat, -pad, -pad);
-      // Not while the bar slides: the picture waits till it's at rest (shown on its way in, it had
-      // the bar drawn again as it moved, which cost frames; it's solid till then).
+      // (Set sliding again while it was being taken: shown once it's at rest, as above.)
       const sliding = bar().getAnimations().filter(animation => animation.playState === "running");
       if (sliding.length) await Promise.all(sliding.map(animation => animation.finished.catch(() => {})));
       if (asked !== wipes) return;
