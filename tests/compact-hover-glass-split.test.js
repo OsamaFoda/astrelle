@@ -18,7 +18,9 @@ await wait(2000);
 const sidebar = document.getElementById("sidebar-container");
 // (As rgb(), rgba() or color(srgb r g b / a), as a mix of colours comes out.)
 const alpha = colour => { const m = colour.match(/\/\s*([\d.]+)\s*\)$/) ?? colour.match(/^rgba\([^,]+,[^,]+,[^,]+,\s*([\d.]+)\)$/); return m ? Number(m[1]) : 1; };
-const solidBefore = !root.hasAttribute("aether-hover-backdrop") && alpha(getComputedStyle(sidebar).backgroundColor) === 1;
+// (Its picture may be taken already, in a quiet moment: without it, as before one comes.)
+root.removeAttribute("aether-hover-backdrop");
+const solidBefore = alpha(getComputedStyle(sidebar).backgroundColor) === 1;
 const rightPaneSelected = b.linkedBrowser.getBoundingClientRect().left > a.linkedBrowser.getBoundingClientRect().left;
 root.setAttribute("aether-kept", "");
 await wait(2500);
