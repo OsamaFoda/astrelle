@@ -3,8 +3,10 @@
 // of the page under it, it's solid (the wallpaper's see-through frost had won, so the page showed
 // through it, sharp). And in a split view with the pane beside it selected, it still gets its
 // picture: of the pane under it, which isn't the tab you're on (none was taken).
+// (Its pictures: aether.liveGlass is off here, as for a page that can't blur itself.)
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const root = document.documentElement;
+Services.prefs.setBoolPref("aether.liveGlass", false);
 Services.prefs.setBoolPref("sidebar.verticalTabs", true);
 Services.prefs.setBoolPref("aether.liquidGlass", true);
 Services.prefs.setStringPref("aether.compactReveal", "over");

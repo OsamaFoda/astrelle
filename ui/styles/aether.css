@@ -2625,8 +2625,31 @@ split-view-footer[aether-own-page] {
   &[aether-liquid][aether-hover-backdrop]:has(#sidebar-box:not([hidden])) {
     #sidebar-container::after {
       transform: none;
+      visibility: visible;
       transition: var(--aether-reveal);
     }
+
+    #sidebar-container[aether-hover-live]::after {
+      animation: aether-glass-bridge var(--aether-move) linear forwards;
+    }
+  }
+
+  /* Live (scripts/page-glass.mjs): the page under it blurs itself, every frame, so the sidebar is
+   * only its frost over it, from the moment it starts to come in. Its picture of the page covers its
+   * first frames, while the page puts its own glass in place under it, then fades, as it slides on
+   * (above: aether-glass-bridge). Otherwise hidden, and kept from sliding along unseen: Firefox
+   * slides what can't be seen on the window's own thread, frame by frame, not on the graphics card. */
+  &[aether-liquid] #sidebar-container[aether-hover-live] {
+    background: linear-gradient(var(--aether-page-frost, var(--aether-frost)), var(--aether-page-frost, var(--aether-frost))) !important;
+  }
+
+  &[aether-liquid] #sidebar-container[aether-hover-live]::after {
+    visibility: hidden;
+    transition: none;
+  }
+
+  &[aether-liquid] #sidebar-container:not([aether-hover-live])::after {
+    transition-property: transform, translate, margin !important;
   }
 }
 
@@ -2665,8 +2688,38 @@ split-view-footer[aether-own-page] {
         :not(:has(#urlbar[aether-floating])):has(#navigator-toolbox [open="true"]:not(tab), :is(#notification-popup, #identity-popup, #permission-popup, #protections-popup, #appMenu-popup, #downloadsPanel,
         #unified-extensions-panel, #widget-overflow, #customizationui-widget-panel, #editBookmarkPanel)[panelopen])) #navigator-toolbox::after {
     transform: none;
+    visibility: visible;
     transition: var(--aether-reveal);
   }
+
+  &:not([aether-dismissed]):is([aether-hold], [aether-kept], :has(#navigator-toolbox:hover):not(:has(#urlbar[aether-floating]:hover)), :has(#aether-edge:hover, #urlbar[focused]:not([aether-floating]):is([usertyping], [open], [aether-just-focused])),
+        :not(:has(#urlbar[aether-floating])):has(#navigator-toolbox [open="true"]:not(tab), :is(#notification-popup, #identity-popup, #permission-popup, #protections-popup, #appMenu-popup, #downloadsPanel,
+        #unified-extensions-panel, #widget-overflow, #customizationui-widget-panel, #editBookmarkPanel)[panelopen])) #navigator-toolbox[aether-hover-live]::after {
+    animation: aether-glass-bridge var(--aether-move) linear forwards;
+  }
+}
+
+/* Live, as the sidebar is (above). */
+:root[aether-compact][aether-over][aether-liquid]:not([aether-vertical], [inFullscreen], [inDOMFullscreen]) #navigator-toolbox[aether-hover-live] {
+  background: linear-gradient(var(--aether-page-frost, var(--aether-frost)), var(--aether-page-frost, var(--aether-frost))) !important;
+
+  &::after {
+    visibility: hidden;
+    transition: none;
+  }
+}
+
+/* The bar coming in live: its picture of the page covers its first frames (the page under it puts
+ * its own glass in place meanwhile, a frame or two), then fades as it slides on: gone a third of the
+ * way in, and held so, on the graphics card, till the slide's end. (Hidden at the end instead, the
+ * fade ran on the window's own thread, a frame held up.) */
+@keyframes aether-glass-bridge {
+  0%, 10% { opacity: 1; }
+  37%, 100% { opacity: 0; }
+}
+
+:root[aether-compact][aether-over][aether-liquid]:not([aether-vertical], [inFullscreen], [inDOMFullscreen]) #navigator-toolbox:not([aether-hover-live])::after {
+  transition-property: transform, translate, margin !important;
 }
 
 /* ---- Media controls in the sidebar (scripts/media-controls.mjs) ---- */

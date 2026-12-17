@@ -2,8 +2,10 @@
 // Frosted Glass, compact mode set to Hover: switching to another tab while the sidebar is out, the
 // glass's colour fades from the last page's to the new one's (scripts/hover-glass.mjs), not in a
 // blink.
+// (Its pictures: aether.liveGlass is off here, as for a page that can't blur itself.)
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const move = (x, y) => synthesizeMouseEvent("mousemove", x, y, {}, { isDOMEventSynthesized: true });
+Services.prefs.setBoolPref("aether.liveGlass", false);
 Services.prefs.setBoolPref("aether.liquidGlass", true);
 Services.prefs.setBoolPref("aether.compactMode", true);
 Services.prefs.setBoolPref("sidebar.verticalTabs", true);

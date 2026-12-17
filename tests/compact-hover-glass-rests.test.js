@@ -5,8 +5,11 @@
 // through. A key press looks again at once. And the loading star's shimmer ends (styles: a
 // shimmer that never stops keeps the graphics card drawing). Reports the CPU time the browser
 // and graphics processes used meanwhile.
+// (Its pictures: aether.liveGlass is off here, as for a page that can't blur itself. Live, no
+// pictures are taken at all: compact-live-glass.)
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const move = (x, y) => synthesizeMouseEvent("mousemove", x, y, {}, { isDOMEventSynthesized: true });
+Services.prefs.setBoolPref("aether.liveGlass", false);
 Services.prefs.setBoolPref("aether.liquidGlass", true);
 Services.prefs.setBoolPref("aether.compactMode", true);
 Services.prefs.setBoolPref("sidebar.verticalTabs", true);

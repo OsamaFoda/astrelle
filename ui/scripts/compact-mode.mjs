@@ -339,6 +339,14 @@ export function init(win) {
   win.addEventListener("dragend", () => {
     if (held.delete(DRAG)) hold();
   }, true);
+  // And a page whose glass hasn't heard they're leaving (scripts/hover-glass.mjs), a moment.
+  win.addEventListener("AstrelleBarsHold", event => {
+    held.add(event.detail);
+    hold();
+  });
+  win.addEventListener("AstrelleBarsRelease", event => {
+    if (held.delete(event.detail)) hold();
+  });
 
   new win.MutationObserver(update).observe(root, { attributes: true, attributeFilter: ["customizing"] });
   Services.prefs.addObserver(PREF, update);

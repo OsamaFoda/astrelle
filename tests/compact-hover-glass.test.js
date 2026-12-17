@@ -7,9 +7,12 @@
 // again frosted (not solid); another tab under it is wiped and its picture taken in a quiet moment;
 // Frosted Glass over the page turned off, the picture is wiped from memory. In a private window
 // none is taken (the hovering bar is solid).
+// (Its pictures: aether.liveGlass is off here, as for a page that can't blur itself; the pages'
+// own glass is checked in compact-live-glass.)
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const move = (x, y) => synthesizeMouseEvent("mousemove", x, y, {}, { isDOMEventSynthesized: true });
 const root = document.documentElement;
+Services.prefs.setBoolPref("aether.liveGlass", false);
 Services.prefs.setBoolPref("aether.liquidGlass", true);
 Services.prefs.setBoolPref("aether.compactMode", true);
 gBrowser.selectedTab = gBrowser.addTrustedTab("about:mozilla");
