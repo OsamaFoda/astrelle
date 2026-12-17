@@ -1757,16 +1757,17 @@ tab-group > tab-split-view-wrapper[aether-one] > .aether-split-group-line {
 }
 
 /* The tile: a pinned tab's size and glass (lit like the tab you're on while you're on it), its
- * pages' icons packed in: two side by side, three in a triangle; four side by side on a tile two
- * pinned tabs wide. A dot of the theme's colour under the pane you're on. */
+ * pages' icons packed in, centred: two side by side, three in a triangle, four in a square. A
+ * ring of the theme's colour round the icon of the page you're on (a dot under it would take room
+ * the rows haven't). */
 .aether-pinned-split {
+  --aether-tile-icon: 16px;
   appearance: none;
   flex: none;
   position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 3px;
   box-sizing: border-box;
   min-width: 0;
   margin: calc(3px + var(--tab-block-margin)) var(--tab-pinned-margin-inline-expanded, var(--space-xsmall, 3px)) calc(2px + var(--tab-block-margin));
@@ -1794,50 +1795,36 @@ tab-group > tab-split-view-wrapper[aether-one] > .aether-split-group-line {
     background: var(--aether-liquid-fill);
   }
 
-  &[aether-panes="4"] {
-    grid-column: span 2;
-    gap: 8px;
+  /* Two: side by side. */
+  &[aether-panes="2"] {
+    gap: 5px;
   }
 
-  /* Three: the first above the other two. */
-  &[aether-panes="3"] {
-    --aether-tile-icon: 13px;
+  /* Three and four: two rows, smaller icons. */
+  &:is([aether-panes="3"], [aether-panes="4"]) {
+    --aether-tile-icon: 12px;
     display: grid;
     grid-template-columns: repeat(2, var(--aether-tile-icon));
     grid-template-rows: repeat(2, var(--aether-tile-icon));
-    gap: 2px 4px;
+    gap: 4px;
     place-content: center;
-    /* (Centred with the dots under the two below.) */
-    padding-bottom: 5px;
+  }
 
-    > .aether-pinned-split-pane {
-      /* (The top one's dot between the two under it.) */
-      &::after {
-        bottom: -5px;
-      }
-
-      &:first-child {
-        grid-column: 1 / -1;
-        justify-self: center;
-      }
-    }
+  /* Three: the first above the other two. */
+  &[aether-panes="3"] > .aether-pinned-split-pane:first-child {
+    grid-column: 1 / -1;
+    justify-self: center;
   }
 
   /* On top: a pinned tab there is a square. */
   #tabbrowser-tabs[orient="horizontal"] & {
-    --aether-tile-icon: 14px;
     width: var(--tab-min-height);
     height: var(--tab-min-height);
     margin: var(--tab-block-margin) var(--tab-overflow-clip-margin, 2px);
-    gap: 2px;
 
-    &[aether-panes="4"] {
-      width: calc(2 * var(--tab-min-height) + 2 * var(--tab-overflow-clip-margin, 2px));
+    &[aether-panes="2"] {
+      --aether-tile-icon: 13px;
       gap: 4px;
-    }
-
-    &[aether-panes="3"] {
-      --aether-tile-icon: 12px;
     }
   }
 }
@@ -1852,33 +1839,21 @@ tab-group > tab-split-view-wrapper[aether-one] > .aether-split-group-line {
 .aether-pinned-split-pane {
   position: relative;
   display: flex;
+  border-radius: 4px;
+  outline: 1.5px solid transparent;
+  outline-offset: 1px;
+  transition: outline-color var(--aether-quick) ease;
 
   > img {
-    width: var(--aether-tile-icon, 16px);
-    height: var(--aether-tile-icon, 16px);
+    width: var(--aether-tile-icon);
+    height: var(--aether-tile-icon);
     /* (Firefox's own icons, the globe say, take the text's colour.) */
     -moz-context-properties: fill, fill-opacity;
     fill: currentColor;
   }
 
-  &::after {
-    content: "";
-    position: absolute;
-    left: 50%;
-    bottom: -7px;
-    width: 4px;
-    height: 4px;
-    margin-left: -2px;
-    border-radius: 50%;
-    background: var(--aether-accent);
-    opacity: 0;
-    scale: 0.4;
-    transition: opacity var(--aether-quick) ease, scale var(--aether-spring-time) var(--aether-spring);
-  }
-
-  &[selected]::after {
-    opacity: 1;
-    scale: 1;
+  &[selected] {
+    outline-color: var(--aether-accent);
   }
 }
 
