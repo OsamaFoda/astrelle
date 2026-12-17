@@ -30,8 +30,8 @@ were never made with that in mind. Astrelle was, by someone who lives with it.
 ## What it's like
 
 Astrelle is meant to feel like one smooth, connected thing: the highlight glides from tab to tab,
-workspaces slide into each other, the page you switch to settles in, and panels and the media
-player come and go from the edges.
+workspaces slide into each other, the page you switch to dissolves in over the last, and panels
+and the media player come and go from the edges.
 
 <p align="center"><img src="media/astrelle-motion.avif" width="800" alt="Astrelle in motion: the highlight gliding between tabs, music controls in the sidebar, switching workspaces, a page loading with the star, and a tab closing"></p>
 
