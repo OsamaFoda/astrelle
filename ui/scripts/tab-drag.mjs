@@ -6,11 +6,12 @@
 // in the list, as Firefox moves it. And the tab highlight's slide to a tab you've just clicked
 // (scripts/tab-lens.mjs) stops when you start dragging it, instead of sliding on behind it.
 //
-// Split views: a tab dragged from a split view is that tab, not the whole split view, and dropped
-// outside it, it leaves it (the others stay together); a tab dropped onto a split view's row (or
-// a pinned one's tile) joins it as one more pane, up to four. Tab groups are Firefox's own: a tab dragged into one
-// joins it, and out of it, leaves it. Shift-drag moves a whole split view, as Firefox does, and
-// over the pinned tabs, pins it.
+// Split views, one row in the list each (scripts/split-view.mjs): dragged by one of its pages'
+// icons, that page, and dropped outside it, it leaves it (the others stay together); by the rest of
+// the row (or Shift-dragged), the whole split view, as Firefox does, and over the pinned tabs, it's
+// pinned. A tab dropped onto a split view's row (or a pinned one's tile) joins it as one more pane,
+// up to four. Tab groups are Firefox's own: a tab dragged into one joins it, and out of it, leaves
+// it.
 
 const { AppConstants } = ChromeUtils.importESModule("resource://gre/modules/AppConstants.sys.mjs");
 
@@ -82,7 +83,7 @@ export function init(win) {
     if (rest.length >= 2) gBrowser.addTabSplitView(rest, { insertBefore: rest[0], aetherQuiet: true });
   };
 
-  // Starting: one tab of a split view is that tab; and the highlight stopped, no picture.
+  // Starting: a page's icon on a split view's row is that page; and the highlight stopped, no picture.
   tabs.addEventListener("dragstart", event => {
     const tab = at(event)?.closest("tab");
     if (!tab || tab.pinned || !tab.splitview || event.shiftKey || tabs._isCustomizing) return;
@@ -129,7 +130,7 @@ export function init(win) {
 
   tabs.addEventListener("drop", event => {
     const tab = dragged(event);
-    // A whole split view (Shift-drag) let go of over the pinned tabs: pinned, as a tab there is.
+    // A whole split view let go of over the pinned tabs: pinned, as a tab there is.
     if (tab?.localName === "tab-split-view-wrapper" && at(event)?.closest("#pinned-tabs-container, #aether-pinned-splits, #pinned-drop-indicator")) {
       event.preventDefault();
       event.stopPropagation();

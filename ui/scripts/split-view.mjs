@@ -306,6 +306,107 @@ export function init(win) {
     if (sv && tiles.has(sv)) drawTile(tiles.get(sv), sv);
   });
   gBrowser.tabContainer.addEventListener("TabPinned", () => win.setTimeout(tilesNow, 0));
+
+  // ----- A split view in the list: one row -----------------------------------------------------
+  // Its pages' icons in a row (each its tab's own), then the name of the page you're on in it, or
+  // were last on, and a ✕ that closes it (styles/aether.css). A click anywhere on it goes to it, to
+  // that page (its pages' sound buttons stay theirs); a middle click closes it; its menu is that
+  // page's tab menu. Dragged, it moves as one, or by a page's icon, that page out of it
+  // (scripts/tab-drag.mjs). In the sidebar and on top.
+  const shownIn = sv => {
+    const back = lastIn.get(sv);
+    return back?.splitview === sv ? back : ordered(sv)[0];
+  };
+  const drawRow = sv => {
+    if (!sv.isConnected || sv.hasAttribute("aether-pinned") || !sv.tabs.length) return;
+    let face = sv.querySelector(":scope > .aether-split-face");
+    if (!face) {
+      face = doc.createElement("div");
+      face.className = "aether-split-face";
+      const name = doc.createElement("span");
+      name.className = "aether-split-name";
+      const close = doc.createElement("button");
+      close.className = "aether-split-close";
+      close.title = tr("astrelle-split-close");
+      close.append(Object.assign(doc.createElement("img"), { src: "resource://content-accessible/close-12.svg", alt: "" }));
+      face.append(name, close);
+      // (In a tab group, the group's line runs by it, as by a tab: styles/aether.css.)
+      const line = doc.createElement("div");
+      line.className = "aether-split-group-line";
+      sv.append(line);
+      // Its menu: Firefox's tab menu, for the page it names (Firefox finds the tab from the part of
+      // the row it opened on).
+      for (const part of [face, name, close]) Object.defineProperty(part, "tab", { get: () => shownIn(sv) });
+      // Pointed at, it's as if the page it names were: its preview, as over a tab (Firefox's).
+      let pointed = null;
+      face.addEventListener("mouseenter", () => {
+        pointed = shownIn(sv);
+        if (!pointed?.visible || typeof pointed._mouseenter !== "function") return void (pointed = null);
+        gBrowser.warmupTab(pointed);
+        pointed._mouseenter();
+      });
+      face.addEventListener("mouseleave", () => {
+        pointed?._mouseleave();
+        pointed = null;
+      });
+      face.addEventListener("contextmenu", event => {
+        event.preventDefault();
+        event.stopPropagation();
+        doc.getElementById("tabContextMenu")?.openPopupAtScreen(event.screenX, event.screenY, true, event);
+      });
+      sv.append(face);
+    }
+    sv.setAttribute("aether-one", "");
+    const shown = shownIn(sv);
+    const name = face.firstChild;
+    if (name.textContent !== shown.label) name.textContent = shown.label;
+    // Another of its pages named (not a page's own name changing as it loads): the name comes in.
+    if (face.aetherShown && face.aetherShown !== shown && !reducedMotion.matches) {
+      name.animate([{ opacity: 0, translate: "0 3px" }, { opacity: 1, translate: "0 0" }], { duration: 200, easing: "cubic-bezier(0.2, 0.8, 0.3, 1)" });
+    }
+    face.aetherShown = shown;
+    // (Its pages' names, when there's no preview to show.)
+    face.title = Services.prefs.getBoolPref("browser.tabs.hoverPreview.enabled", false) ? "" : ordered(sv).map(t => t.label).join("  |  ");
+  };
+  const rowsNow = () => {
+    for (const sv of doc.querySelectorAll("tab-split-view-wrapper:not([aether-pinned])")) drawRow(sv);
+  };
+  const rowAt = target => {
+    const sv = target?.closest?.("tab-split-view-wrapper[aether-one]");
+    return sv && !sv.hasAttribute("aether-pinned") ? sv : null;
+  };
+  gBrowser.tabContainer.addEventListener("mousedown", event => {
+    const sv = rowAt(event.target);
+    // (With Shift or Ctrl, choosing tabs, or Alt, as Firefox has it.)
+    if (!sv || event.button !== 0 || event.shiftKey || event.altKey || event.getModifierState("Accel")) return;
+    if (event.target.closest(".tab-icon-overlay, .tab-audio-button, .aether-split-close")) return;
+    event.stopPropagation();
+    if (gBrowser.selectedTab?.splitview !== sv) gBrowser.selectedTab = shownIn(sv);
+  }, true);
+  gBrowser.tabContainer.addEventListener("click", event => {
+    const sv = rowAt(event.target);
+    if (!sv || !(event.button === 1 || (event.button === 0 && event.target.closest(".aether-split-close")))) return;
+    event.stopPropagation();
+    event.preventDefault();
+    if (sv.hasAttribute("aether-row-going")) return;
+    sv.setAttribute("aether-row-going", "");
+    // (Its pages close at once, as the row's gone: scripts/tab-close.mjs. One asking first whether
+    // to leave it, and told no, keeps the row.)
+    const close = () => {
+      gBrowser.removeTabs(sv.tabs.filter(tab => !tab.closing), { animate: false, isUserTriggered: true });
+      if (sv.isConnected) sv.removeAttribute("aether-row-going");
+    };
+    if (win.aetherCloseRow) win.aetherCloseRow(sv, close);
+    else close();
+  }, true);
+  win.addEventListener("TabSelect", event => {
+    const sv = event.target.splitview;
+    if (sv) drawRow(sv);
+  }, true);
+  gBrowser.tabContainer.addEventListener("TabAttrModified", event => {
+    const sv = event.target.splitview;
+    if (sv) drawRow(sv);
+  });
   // First in the list of tabs that aren't pinned, after any other pinned split views.
   const toTop = sv => {
     const target = [...gBrowser.tabs].find(t => !t.pinned && !isPinnedSplit(t) && !t.hidden);
@@ -508,8 +609,8 @@ export function init(win) {
   const tabpanels = doc.getElementById("tabbrowser-tabpanels");
   // Each split view's tabs, and the panes of the one showing, take their place in its layout.
   const arrange = () => {
-    // (A split view taking another shape in the list, a row more or fewer: the rows under it glide,
-    // unless it's flying to or from its tile, which glides them itself.)
+    // (A split view made or separated, or a tab joining or leaving one, a row more or fewer in the
+    // list: the rows under it glide, unless it's flying to or from its tile, which glides them itself.)
     // (With no split views at all, little to do: the list's rows aren't measured on every tab switch.)
     const anySplit = !!doc.querySelector("tab-split-view-wrapper, .aether-pinned-split, #tabbrowser-tabpanels[aether-layout]");
     const rowsBefore = !anySplit || flying || restoring || reducedMotion.matches ? null : listNow();
@@ -527,9 +628,6 @@ export function init(win) {
         const saved = sv.tabs[0] && SessionStore.getCustomTabValue(sv.tabs[0], KEY);
         if (saved) sv.setAttribute("aether-layout", saved);
       }
-      const layout = layoutOf(sv);
-      sv.setAttribute("aether-shape", layout?.id ?? "side");
-      sv.style.setProperty("--aether-split-areas", layout?.areas ?? "");
       sv.style.setProperty("--aether-split-count", sv.tabs.length);
       ordered(sv).forEach((tab, i) => {
         tab.setAttribute("aether-pane", PANES[i]);
@@ -540,6 +638,7 @@ export function init(win) {
     }
     bars();
     tilesNow();
+    rowsNow();
     const active = gBrowser.selectedTab?.splitview;
     const layout = active && layoutOf(active);
     // Only the panes of the split view you're on show: one left showing from another (or from a

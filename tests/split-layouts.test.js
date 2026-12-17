@@ -1,8 +1,9 @@
 // timeout: 60
 // Split View's layouts: picked from the toolbar button's picker, the current tab is split that way
-// (new tabs for the panes it needs), its pages laid out on the page area as picked and its tabs in
-// the sidebar the same way; picking fewer panes lets the tabs you choose go; two side by side is
-// Firefox's own, with its divider. The layout is kept with the tabs.
+// (new tabs for the panes it needs), its pages laid out on the page area as picked, and in the
+// sidebar it's one row, its pages' icons in their order (scripts/split-view.mjs); picking fewer panes
+// lets the tabs you choose go; two side by side is Firefox's own, with its divider. The layout is
+// kept with the tabs.
 const wait = ms => new Promise(r => setTimeout(r, ms));
 Services.prefs.setBoolPref("sidebar.verticalTabs", true);
 await wait(800);
@@ -30,9 +31,11 @@ out.three = sv?.tabs.length === 3 && tp.getAttribute("aether-layout") === "main-
 if (sv) {
   const [a, b, c] = sv.tabs.map(t => r(panel(t)));
   out.mainSide = a.height > b.height * 1.8 && near(a.top, b.top) && near(b.left, c.left) && c.top > b.bottom && a.right < b.left;
-  // In the sidebar, its tabs make the same shape: the first spans both rows.
-  const [ta, tb, tc] = sv.tabs.map(t => r(t));
-  out.sidebarMap = ta.height > tb.height * 1.5 && near(tb.left, tc.left) && tc.top > tb.top;
+  // In the sidebar, one row: its pages' icons side by side, in their order, all on it.
+  const row = r(sv);
+  const icons = sv.tabs.map(t => r(t.querySelector(".tab-icon-stack")));
+  out.sidebarRow = sv.hasAttribute("aether-one") && icons.every(i => near(i.top, icons[0].top) && i.top >= row.top && i.bottom <= row.bottom)
+    && icons[0].right < icons[1].left && icons[1].right < icons[2].left;
   out.kept = SessionStore.getCustomTabValue(sv.tabs[0], "aether-split-layout") === "main-side";
 }
 // Four in a grid: one more tab.

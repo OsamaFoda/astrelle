@@ -48,6 +48,33 @@ export function glide(moving, start, end, { stretchSize = true } = {}) {
   return { slide, duration };
 }
 
+// Where a tab's glass is: its own, or for a page of a split view the split view's, its row in the
+// list or, pinned, its tile (scripts/split-view.mjs).
+export function glassOf(tab) {
+  const sv = tab?.splitview;
+  if (sv?.hasAttribute("aether-pinned")) return [...tab.ownerDocument.querySelectorAll(".aether-pinned-split")].find(tile => tile.aetherSplit === sv) ?? null;
+  if (sv?.hasAttribute("aether-one")) return sv;
+  return tab?.querySelector(".tab-background") ?? null;
+}
+
+// The box of that glass, from the element's (`rect`): a row's glass is set in from its edges, as a
+// tab's (styles/aether.css). How far is asked once for each way the tabs run (asking has the window
+// laid out, which a tab switch shouldn't wait for).
+const insets = new WeakMap(); // window -> [the tabs' orient, top, right, bottom, left]
+export function glassBox(glass, rect) {
+  if (!rect || glass?.localName !== "tab-split-view-wrapper") return rect;
+  const win = glass.ownerDocument.defaultView;
+  const orient = win.gBrowser.tabContainer.getAttribute("orient");
+  let known = insets.get(win);
+  if (known?.[0] !== orient) {
+    const style = win.getComputedStyle(glass, "::before");
+    known = [orient, ...["top", "right", "bottom", "left"].map(side => parseFloat(style[side]) || 0)];
+    insets.set(win, known);
+  }
+  const [, top, right, bottom, left] = known;
+  return new win.DOMRect(rect.left + left, rect.top + top, rect.width - left - right, rect.height - top - bottom);
+}
+
 export function init(win) {
   const reducedMotion = win.matchMedia("(prefers-reduced-motion: reduce)");
   const tabs = win.gBrowser.tabContainer;
@@ -57,10 +84,9 @@ export function init(win) {
     standIn = null;
     for (const el of tabs.querySelectorAll("[aether-lens-across]")) el.removeAttribute("aether-lens-across");
   };
-  // A pinned split view is shown as a tile, its tabs out of the list (scripts/split-view.mjs): its
-  // glass is the tile's, and the trip is to and from there.
-  const tileOf = tab => tab?.splitview?.hasAttribute("aether-pinned")
-    ? [...win.document.querySelectorAll(".aether-pinned-split")].find(tile => tile.aetherSplit === tab.splitview) : null;
+  // A split view is one row in the list, or pinned a tile (scripts/split-view.mjs): its glass is
+  // the row's or the tile's, and the trip is to and from there.
+  const tileOf = tab => (tab?.splitview ? glassOf(tab) : null);
 
   win.gBrowser.tabContainer.addEventListener("TabSelect", event => {
     if (!Services.prefs.getBoolPref(PREF, true) || reducedMotion.matches) return;
@@ -79,7 +105,7 @@ export function init(win) {
     // (As last laid out: asking now would have the window laid out again in the middle of the
     // switch, a cost felt with many tabs; the tab left hasn't moved.)
     const glassFrom = fromTile ?? from.querySelector(".tab-background");
-    const start = before?.tab === from && before.rect ? before.rect : glassFrom && win.windowUtils.getBoundsWithoutFlushing(glassFrom);
+    const start = before?.tab === from && before.rect ? before.rect : glassFrom && glassBox(glassFrom, win.windowUtils.getBoundsWithoutFlushing(glassFrom));
     // A tab that's still opening (top tabs) keeps growing, and the scale would grow with it, so
     // its glass starts at its own size. Asked now, at the switch: Firefox marks the tab as opened
     // (fadein) in a frame or two, which can be before the slide below starts.
@@ -98,7 +124,7 @@ export function init(win) {
         if (running.id === "aether-lens") running.cancel();
       }
       land(); // a trip still under way ends where it is
-      const end = glass.getBoundingClientRect();
+      const end = glassBox(glass, glass.getBoundingClientRect());
       if (!end.width) return;
 
       // Centre to centre (the stretch is about the glass's centre), so tabs of different sizes
@@ -107,7 +133,7 @@ export function init(win) {
       if (distance < 1 || distance > 2000) return;
 
       // Between a pinned tab and the others, the stand-in travels, laid over where the glass rests;
-      // to and from a pinned split view's tile too.
+      // to and from a split view's row or tile too.
       let moving = glass;
       if (from.pinned !== to.pinned || fromTile || toTile) {
         const box = tabs.getBoundingClientRect();

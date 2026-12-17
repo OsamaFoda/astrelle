@@ -9,7 +9,7 @@ const { CustomizableUI } = ChromeUtils.importESModule("moz-src:///browser/compon
 const { SessionStore } = ChromeUtils.importESModule("resource:///modules/sessionstore/SessionStore.sys.mjs");
 import { tr } from "./l10n.mjs";
 import { commandById, shortcutsOf } from "./commands.mjs";
-import { SPRING, glide } from "./tab-lens.mjs";
+import { SPRING, glide, glassBox, glassOf } from "./tab-lens.mjs";
 
 const LIST = "aether.workspaces"; // [{ id, name }], shared by all windows
 // Where each deleted workspace's tabs went, { deletedId: heirId }, so every window sends them to
@@ -182,7 +182,8 @@ export function init(win) {
     // Where the tab you leave has its glass now, for the highlight to slide from (scripts/tab-lens.mjs):
     // the tabs about to show may sit above it in the list and push it down until they're hidden.
     const leaving = gBrowser.selectedTab;
-    win.aetherLensFrom = { tab: leaving, rect: leaving.querySelector(".tab-background")?.getBoundingClientRect() };
+    const glass = glassOf(leaving);
+    win.aetherLensFrom = { tab: leaving, rect: glass && glassBox(glass, glass.getBoundingClientRect()) };
     SessionStore.setCustomWindowValue(win, KEY, id);
     const tabs = tabsIn(id);
     tabs.forEach(t => gBrowser.showTab(t));

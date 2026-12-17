@@ -44,6 +44,7 @@ and the media player come and go from the edges.
   window, over the page, with everything it finds, like Zen. `Esc` or a click outside sends it
   back.
 - **Split view** for up to four pages: side by side, one above the other, three, or a grid of four.
+  In the sidebar (or on top) it's one tab: its pages' icons and the name of the one you're on.
   Each page has a small bar of its own to move it, search in it, or add or close a page; drag the
   gaps to resize, drag tabs in and out, and pin a whole split. `Ctrl` `Alt` `S` splits the tab
   you're on.

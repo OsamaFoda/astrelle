@@ -63,20 +63,8 @@ export function init(win) {
     const moves = tab?.aetherCloseMoves && tabs.verticalMode && !reducedMotion.matches && !tab.pinned
       && !closesWindow && !opensTab && tab.isConnected && tab.checkVisibility() && closing.size < 3;
     if (!moves) return firefoxEnd.call(this, tab, ...rest);
-    const rect = tab.getBoundingClientRect();
-    // What's under it in the list (tabs, group names, split views as one), and how far up they go:
-    // to where it starts. (A pane of a split view: its row stays, so nothing under it moves.)
-    const under = tab.splitview ? [] : [...new Set([...tabs.querySelectorAll(".tabbrowser-tab:not([pinned]), .tab-group-label-container")]
-      .map(el => el.closest("tab-split-view-wrapper") ?? el))]
-      .filter(el => el !== tab && !closing.has(el) && el.checkVisibility() && el.getBoundingClientRect().top >= rect.bottom - 1);
-    const distance = under.length ? Math.min(...under.map(el => el.getBoundingClientRect().top)) - rect.top : 0;
-    const duration = 340;
-    const animations = [
-      tab.animate([{ opacity: 0, translate: `${-14 * (win.RTL_UI ? -1 : 1)}px 0`, scale: "0.96" }],
-        { duration: 180, easing: "ease-in", fill: "forwards" }),
-      // Added to any other glide they're in (a pinned tab's, a workspace's), not in place of it.
-      ...under.map(el => el.animate([{ translate: `0 ${-distance}px` }], { duration, easing: SPRING, fill: "forwards", composite: "add" })),
-    ];
+    // (A pane of a split view: its row stays, so nothing under it moves.)
+    const animations = going(tab, !tab.splitview);
     closing.set(tab, animations);
     win.setTimeout(() => {
       if (!closing.has(tab)) return; // gone already
@@ -84,7 +72,35 @@ export function init(win) {
       // The tabs under it take its place in the list as their glide ends: the same spot.
       firefoxEnd.call(gBrowser, tab, ...rest);
       for (const animation of animations) animation.cancel();
-    }, duration);
+    }, DURATION);
     return undefined;
+  };
+
+  // A row of the list going: it fades out, drifting toward the sidebar's edge, while what's under it
+  // (tabs, group names, split views as one) glides up to where it starts. Its animations.
+  const DURATION = 340;
+  function going(row, makeWay = true) {
+    const rect = row.getBoundingClientRect();
+    const under = !makeWay ? [] : [...new Set([...tabs.querySelectorAll(".tabbrowser-tab:not([pinned]), .tab-group-label-container")]
+      .map(el => el.closest("tab-split-view-wrapper") ?? el))]
+      .filter(el => el !== row && !closing.has(el) && el.checkVisibility() && el.getBoundingClientRect().top >= rect.bottom - 1);
+    const distance = under.length ? Math.min(...under.map(el => el.getBoundingClientRect().top)) - rect.top : 0;
+    return [
+      row.animate([{ opacity: 0, translate: `${-14 * (win.RTL_UI ? -1 : 1)}px 0`, scale: "0.96" }],
+        { duration: 180, easing: "ease-in", fill: "forwards" }),
+      // Added to any other glide they're in (a pinned tab's, a workspace's), not in place of it.
+      ...under.map(el => el.animate([{ translate: `0 ${-distance}px` }], { duration: DURATION, easing: SPRING, fill: "forwards", composite: "add" })),
+    ];
+  }
+
+  // A split view's row closing whole (its ✕, a middle click: scripts/split-view.mjs) goes the same
+  // way, as one; as what's under it arrives, `close` closes its pages, at once.
+  win.aetherCloseRow = (row, close) => {
+    if (!tabs.verticalMode || reducedMotion.matches || !row.checkVisibility() || closing.size >= 3) return close();
+    const animations = going(row);
+    win.setTimeout(() => {
+      close();
+      for (const animation of animations) animation.cancel();
+    }, DURATION);
   };
 }
