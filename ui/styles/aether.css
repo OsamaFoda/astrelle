@@ -17,6 +17,8 @@
   --aether-glass: rgba(255, 255, 255, 0.55);
   --aether-glass-strong: color-mix(in srgb, var(--p-sky-2) 30%, rgba(255, 255, 255, 0.8));
   --aether-glass-hover: rgba(255, 255, 255, 0.7);
+  /* The tab you're on, and the highlight sliding to it: brighter than what's around it. */
+  --aether-lit: rgba(255, 255, 255, 0.55);
   --aether-glass-solid: rgba(250, 250, 255, 0.95);
   --aether-panel: color-mix(in srgb, var(--p-sky-2) 30%, rgb(250, 250, 253)); /* over web pages, where nothing blurs */
   --aether-menu: color-mix(in srgb, var(--p-sky-2) 35%, rgba(255, 255, 255, 0.88)); /* menus and popups */
@@ -54,6 +56,7 @@
     --aether-glass: rgba(28, 30, 52, 0.5);
     --aether-glass-strong: color-mix(in srgb, var(--p-sky-2), transparent 18%);
     --aether-glass-hover: rgba(52, 55, 90, 0.6);
+    --aether-lit: rgba(255, 255, 255, 0.1);
     --aether-glass-solid: rgba(30, 32, 56, 0.95);
     --aether-panel: color-mix(in srgb, var(--p-sky-2), white 4%);
     --aether-menu: color-mix(in srgb, var(--p-sky-2), transparent 8%);
@@ -258,10 +261,12 @@ sidebar-main,
   box-shadow: var(--aether-rim) !important;
 }
 
+/* (Lit, not shadowed: a shadow under it, sliding with it, looked as though it trailed it, and
+ * darkened the tabs round it.) */
 .tabbrowser-tab .tab-background[selected],
 #tabbrowser-tabs > .aether-lens {
-  background: var(--aether-sheen), var(--aether-glass) !important;
-  box-shadow: var(--aether-rim), var(--aether-shadow) !important;
+  background: var(--aether-sheen), var(--aether-lit) !important;
+  box-shadow: var(--aether-rim) !important;
   outline: none !important;
 }
 
@@ -1399,8 +1404,8 @@ notification-message::before {
   }
 
   &[hasactivetab]::before {
-    background: var(--aether-sheen), var(--aether-glass);
-    box-shadow: var(--aether-rim), var(--aether-shadow);
+    background: var(--aether-sheen), var(--aether-lit);
+    box-shadow: var(--aether-rim);
   }
 
   &:active::before {
@@ -1445,11 +1450,11 @@ notification-message::before {
 :root[aether-liquid] #tabbrowser-tabs tab-split-view-wrapper[aether-one] {
   &:is(:hover, [hasactivetab])::before {
     background: var(--aether-liquid-fill);
-    box-shadow: var(--aether-liquid-light), var(--aether-liquid-drop);
+    box-shadow: var(--aether-liquid-light);
   }
 
-  &:hover:not([hasactivetab])::before {
-    box-shadow: var(--aether-liquid-light);
+  &[hasactivetab]::before {
+    background: var(--aether-liquid-lit);
   }
 
   /* Touching it lifts it, as a tab. */
@@ -1790,12 +1795,12 @@ tab-group > tab-split-view-wrapper[aether-one] > .aether-split-group-line {
   }
 
   &[selected] {
-    background: var(--aether-sheen), var(--aether-glass);
-    box-shadow: var(--aether-rim), var(--aether-shadow);
+    background: var(--aether-sheen), var(--aether-lit);
+    box-shadow: var(--aether-rim);
   }
 
   :root[aether-liquid] &[selected] {
-    background: var(--aether-liquid-fill);
+    background: var(--aether-liquid-lit);
   }
 
   /* Two: side by side. */
@@ -2482,6 +2487,7 @@ tab-group > tab-split-view-wrapper[aether-one] > .aether-split-group-line {
 :root[aether-liquid] {
   --aether-liquid-tint: 45%;
   --aether-liquid-fill: rgba(255, 255, 255, 0.24);
+  --aether-liquid-lit: rgba(255, 255, 255, 0.36);
   --aether-liquid-edge: linear-gradient(135deg, rgba(255, 255, 255, 0.95), rgba(255, 255, 255, 0.25) 30%,
                         color-mix(in srgb, var(--aether-accent) 45%, transparent) 55%,
                         rgba(255, 255, 255, 0.1) 70%, rgba(255, 255, 255, 0.7));
@@ -2495,6 +2501,7 @@ tab-group > tab-split-view-wrapper[aether-one] > .aether-split-group-line {
   :root[aether-liquid] {
     --aether-liquid-tint: 55%;
     --aether-liquid-fill: rgba(255, 255, 255, 0.07);
+    --aether-liquid-lit: rgba(255, 255, 255, 0.14);
     --aether-liquid-edge: linear-gradient(135deg, rgba(255, 255, 255, 0.65), rgba(255, 255, 255, 0.14) 30%,
                           color-mix(in srgb, var(--aether-accent) 50%, transparent) 55%,
                           rgba(255, 255, 255, 0.05) 70%, rgba(255, 255, 255, 0.4));
@@ -2516,14 +2523,27 @@ tab-group > tab-split-view-wrapper[aether-one] > .aether-split-group-line {
   /* The pills (address bar, the open tab, a touched tab, the workspace): clear, with light
    * pooling inside and the bright edge drawn as a ring around them. */
   .urlbar-background,
-  .tabbrowser-tab .tab-background[selected],
-  #tabbrowser-tabs > .aether-lens,
-  .tabbrowser-tab:hover > .tab-stack > .tab-background,
   .aether-ws[active],
   .aether-ws-lens {
     border: none !important;
     background: var(--aether-liquid-fill) !important;
     box-shadow: var(--aether-liquid-light), var(--aether-liquid-drop) !important;
+  }
+
+  /* (The tab you're on and the highlight on its way lit brighter, and no shadow under them: as in
+   * Standard, above.) */
+  .tabbrowser-tab .tab-background[selected],
+  #tabbrowser-tabs > .aether-lens,
+  .tabbrowser-tab:hover > .tab-stack > .tab-background {
+    border: none !important;
+    background: var(--aether-liquid-fill) !important;
+    box-shadow: var(--aether-liquid-light) !important;
+  }
+
+  .tabbrowser-tab .tab-background[selected],
+  .tabbrowser-tab:hover > .tab-stack > .tab-background[selected],
+  #tabbrowser-tabs > .aether-lens {
+    background: var(--aether-liquid-lit) !important;
   }
 
   .tabbrowser-tab:hover > .tab-stack > .tab-background:not([selected]) {
