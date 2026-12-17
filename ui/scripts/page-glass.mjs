@@ -134,7 +134,11 @@ function pageSide() {
   addMessageListener("Astrelle:Glass:show", ({ data }) => {
     heard = true;
     wanted = data;
-    if (place(data.moves?.length > 0)) slide(data.moves);
+    if (place(data.moves?.length > 0)) {
+      slide(data.moves);
+      // Said at once: its slide is set to start with the bar's, drawn in this page's next frame.
+      if (data.moves?.length) sendAsyncMessage("Astrelle:Glass:sliding", { id: data.id });
+    }
     answer();
   });
   addMessageListener("Astrelle:Glass:hide", () => {
@@ -172,13 +176,15 @@ const share = () => {
 };
 // The glass of the pages in this window: show(browser, place) puts a pane in a browser's page (with
 // place.moves, the bar's slide to replay), hide(browser) takes it away, and answered(browser, {id,
-// ok}) hears once a page has drawn it, or can't.
-export function pageGlass(win, answered) {
+// ok}) hears once a page has drawn it, or can't; sliding(browser, {id}), as soon as its slide is
+// set (before it's drawn).
+export function pageGlass(win, answered, sliding = () => {}) {
   if (!started) {
     started = true;
     Services.mm.loadFrameScript("data:application/javascript;charset=utf-8," + encodeURIComponent(`(${pageSide})();`), true);
   }
   win.messageManager.addMessageListener(MSG + "shown", ({ target, data }) => answered(target, data));
+  win.messageManager.addMessageListener(MSG + "sliding", ({ target, data }) => sliding(target, data));
   return {
     show: (browser, place) => {
       // (Where its slide leaves it: kept, for a page made afresh meanwhile.)

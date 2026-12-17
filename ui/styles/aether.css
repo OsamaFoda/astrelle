@@ -521,6 +521,12 @@ toolbarbutton:hover:active .toolbarbutton-badge-stack {
 :root {
   --aether-reveal: transform var(--aether-move) var(--aether-glide), translate var(--aether-move) var(--aether-glide),
                    margin var(--aether-move) var(--aether-glide), opacity 200ms ease;
+  /* A bar that's live (Frosted Glass over the page, scripts/page-glass.mjs) waits a moment before it
+   * comes, for the page under it to have its glass ready to come with it: they start together. */
+  --aether-live-wait: 50ms;
+  --aether-reveal-live: transform var(--aether-move) var(--aether-glide) var(--aether-live-wait),
+                        translate var(--aether-move) var(--aether-glide) var(--aether-live-wait),
+                        margin var(--aether-move) var(--aether-glide) var(--aether-live-wait), opacity 200ms ease var(--aether-live-wait);
   /* Leaving after a short pause (150 ms), long enough to forgive the mouse slipping off them. */
   --aether-conceal: transform var(--aether-move-out) var(--aether-exit) var(--aether-pause),
                     translate var(--aether-move-out) var(--aether-exit) var(--aether-pause),
@@ -2875,17 +2881,29 @@ split-view-footer[aether-own-page] {
     }
 
     #sidebar-container[aether-hover-live]::after {
+      animation: aether-glass-unseen var(--aether-move) linear forwards;
+    }
+
+    #sidebar-container[aether-hover-live][aether-hover-bridge]::after {
       animation: aether-glass-bridge var(--aether-move) linear forwards;
     }
   }
 
   /* Live (scripts/page-glass.mjs): the page under it blurs itself, every frame, so the sidebar is
-   * only its frost over it, from the moment it starts to come in. Its picture of the page covers its
-   * first frames, while the page puts its own glass in place under it, then fades, as it slides on
-   * (above: aether-glass-bridge). Otherwise hidden, and kept from sliding along unseen: Firefox
-   * slides what can't be seen on the window's own thread, frame by frame, not on the graphics card. */
+   * only its frost over it, from the moment it starts to come in: it waits a moment to come
+   * (--aether-reveal-live, below), for the page to have its glass ready to come with it. A page
+   * that's too busy to by then: its picture of the page covers its first frames, then fades, as it
+   * slides on (above: aether-glass-bridge). Otherwise its picture is unseen (a picture taken as it
+   * last went, a playing video's, flashed as it came), and hidden at rest, kept from sliding along
+   * unseen: Firefox slides what can't be seen on the window's own thread, not the graphics card. */
   &[aether-liquid] #sidebar-container[aether-hover-live] {
+    --aether-reveal: var(--aether-reveal-live);
     background: linear-gradient(var(--aether-page-frost, var(--aether-frost)), var(--aether-page-frost, var(--aether-frost))) !important;
+  }
+
+  /* (The address bar riding on it waits with it.) */
+  &[aether-liquid][aether-urlbar-in-sidebar]:has(#sidebar-container[aether-hover-live]) #navigator-toolbox {
+    --aether-reveal: var(--aether-reveal-live);
   }
 
   &[aether-liquid] #sidebar-container[aether-hover-live]::after {
@@ -2940,12 +2958,19 @@ split-view-footer[aether-own-page] {
   &:not([aether-dismissed]):is([aether-hold], [aether-kept], :has(#navigator-toolbox:hover):not(:has(#urlbar[aether-floating]:hover)), :has(#aether-edge:hover, #urlbar[focused]:not([aether-floating]):is([usertyping], [open], [aether-just-focused])),
         :not(:has(#urlbar[aether-floating])):has(#navigator-toolbox [open="true"]:not(tab), :is(#notification-popup, #identity-popup, #permission-popup, #protections-popup, #appMenu-popup, #downloadsPanel,
         #unified-extensions-panel, #widget-overflow, #customizationui-widget-panel, #editBookmarkPanel)[panelopen])) #navigator-toolbox[aether-hover-live]::after {
-    animation: aether-glass-bridge var(--aether-move) linear forwards;
+    animation: aether-glass-unseen var(--aether-move) linear forwards;
   }
 }
 
-/* Live, as the sidebar is (above). */
+/* (Its picture shown as it comes only over a page too busy to have its glass ready, as the
+ * sidebar's: aether-glass-bridge, below.) */
+:root[aether-compact][aether-over][aether-liquid][aether-hover-backdrop]:not([aether-vertical], [inFullscreen], [inDOMFullscreen]) #navigator-toolbox[aether-hover-live][aether-hover-bridge]::after {
+  animation: aether-glass-bridge var(--aether-move) linear forwards !important;
+}
+
+/* Live, as the sidebar is (above): waiting a moment to come, with the page's glass. */
 :root[aether-compact][aether-over][aether-liquid]:not([aether-vertical], [inFullscreen], [inDOMFullscreen]) #navigator-toolbox[aether-hover-live] {
+  --aether-reveal: var(--aether-reveal-live);
   background: linear-gradient(var(--aether-page-frost, var(--aether-frost)), var(--aether-page-frost, var(--aether-frost))) !important;
 
   &::after {
@@ -2954,13 +2979,17 @@ split-view-footer[aether-own-page] {
   }
 }
 
-/* The bar coming in live: its picture of the page covers its first frames (the page under it puts
- * its own glass in place meanwhile, a frame or two), then fades as it slides on: gone a third of the
- * way in, and held so, on the graphics card, till the slide's end. (Hidden at the end instead, the
- * fade ran on the window's own thread, a frame held up.) */
+/* The bar coming in live over a page too busy to have its glass ready in time: its picture of the
+ * page covers its first frames, then fades as it slides on: gone a third of the way in, and held
+ * so, on the graphics card, till the slide's end. (Hidden at the end instead, the fade ran on the
+ * window's own thread, a frame held up.) Over any other page, held unseen the same way. */
 @keyframes aether-glass-bridge {
   0%, 10% { opacity: 1; }
   37%, 100% { opacity: 0; }
+}
+
+@keyframes aether-glass-unseen {
+  from, to { opacity: 0; }
 }
 
 :root[aether-compact][aether-over][aether-liquid]:not([aether-vertical], [inFullscreen], [inDOMFullscreen]) #navigator-toolbox:not([aether-hover-live])::after {
@@ -3190,6 +3219,8 @@ split-view-footer[aether-own-page] {
   :root {
     --aether-spring-time: 1ms;
     --aether-reveal: transform 1ms, translate 1ms, margin 1ms, opacity 200ms ease;
+    --aether-reveal-live: transform 1ms linear var(--aether-live-wait), translate 1ms linear var(--aether-live-wait),
+                          margin 1ms linear var(--aether-live-wait), opacity 200ms ease var(--aether-live-wait);
     --aether-conceal: transform 1ms linear 350ms, translate 1ms linear 350ms, margin 1ms linear 350ms,
                       opacity 200ms ease 150ms;
   }

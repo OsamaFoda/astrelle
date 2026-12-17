@@ -146,7 +146,7 @@ export function init(win) {
         browser.addEventListener("SwapDocShells", goingElsewhere);
       }
       panes.set(browser, { id, live: panes.has(browser) ? panes.get(browser).live : live, answered: false, at: win.performance.now() });
-      glass ??= pageGlass(win, answered);
+      glass ??= pageGlass(win, answered, sliding);
       glass.show(browser, { id, x: at.left - page.left, y: at.top - page.top, width: at.width, height: at.height, radius, blur: PANE_BLUR, zoom: browser.fullZoom || 1, moves });
     }
     lookLive();
@@ -200,6 +200,10 @@ export function init(win) {
       else if (!quiet) el.toggleAttribute("aether-hover-live", live);
     }
   }
+  function sliding(browser, { id }) {
+    const pane = panes.get(browser);
+    if (pane?.id === id) pane.sliding = true;
+  }
   function answered(browser, { id, ok }) {
     const pane = panes.get(browser);
     if (!pane || pane.id !== id) return;
@@ -242,12 +246,27 @@ export function init(win) {
       showPanes(); // (back where it rests, as the bar stays: the page hears that after the slide it missed)
     }, Math.max(0, begins - 30));
   };
+  // Coming in live, the bar waits a moment before it moves (aether.css: --aether-live-wait), for the
+  // pages under it to have their panes coming with it. Over one that hasn't said so by a frame
+  // before then (busy), its picture covers its first frames instead, fading as it slides on
+  // (aether-glass-bridge).
+  let bridging = 0;
+  const unbridge = () => {
+    win.clearTimeout(bridging);
+    for (const el of [sidebar, toolbox]) el.removeAttribute("aether-hover-bridge");
+  };
+  const bridgeIfLate = (el, moves) => {
+    unbridge();
+    const begins = Math.min(...moves.map(m => m.start + m.delay)) - (win.performance.timeOrigin + win.performance.now());
+    bridging = win.setTimeout(() => {
+      if (el === bar() && [...panes.values()].some(p => !p.answered && !p.sliding)) el.setAttribute("aether-hover-bridge", "");
+    }, Math.max(0, begins - 12));
+  };
   // Asked again (another tab under it, say): sliding with the bar if it's sliding.
   const ask = async () => showPanes(moving() ? await slideOf(bar()) : []);
-  // The bar starts to slide. Away: the pages under it slide their panes away with it. In: it comes
-  // with its picture, and the pages under it are asked for their panes once it's at rest (drawn as
-  // it slid, under the picture, the page's first frame with one held up the slide's). Pictures,
-  // where they're wanted, once it's at rest.
+  // The bar starts to slide. Away: the pages under it slide their panes away with it. In: they
+  // slide theirs in with it (live, it waits a moment for them: bridgeIfLate). Pictures, where
+  // they're wanted, once it's at rest.
   let slides = 0;
   const moved = async el => {
     stop();
@@ -257,12 +276,15 @@ export function init(win) {
     const coming = moves.find(m => "transform" in m.keyframes[0])?.keyframes.at(-1).transform === "none";
     if (coming && liveWanted()) {
       showPanes(moves);
+      bridgeIfLate(el, moves);
     } else if (!coming && liveWanted() && panes.size) {
+      unbridge();
       showPanes(moves);
       guard(moves);
     }
     await Promise.all(el.getAnimations().filter(a => a.transitionProperty).map(a => a.finished.catch(() => {})));
     if (mine !== slides) return;
+    if (coming) unbridge();
     every = EVERY;
     due = 0;
     returning = root.hasAttribute("aether-hover-backdrop");
@@ -287,6 +309,7 @@ export function init(win) {
   function hidden() {
     wipes++;
     returning = false;
+    unbridge();
     const wasLive = panes.size > 0;
     hold(false);
     if (wasLive || !root.hasAttribute("aether-hover-backdrop")) takeQuietly(wasLive);
