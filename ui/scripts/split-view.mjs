@@ -485,9 +485,12 @@ export function init(win) {
     if (tab?.splitview && !tab.pinned) return pinSplit(tab.splitview);
     return firefoxPin.call(this, tab, ...rest);
   };
+  // (Not as Firefox restores a tab, its page made at last, after a restart or as it's gone to: it
+  // unpins every tab saved not pinned, as a pinned split view's tabs are, which isn't asking to
+  // unpin it. It came out of its tile into the list as you went to it.)
   const firefoxUnpin = gBrowser.unpinTab;
   gBrowser.unpinTab = function (tab, ...rest) {
-    if (tab?.splitview && isPinnedSplit(tab)) return unpinSplit(tab.splitview);
+    if (tab?.splitview && isPinnedSplit(tab) && !SessionStore.isTabRestoring(tab)) return unpinSplit(tab.splitview);
     return firefoxUnpin.call(this, tab, ...rest);
   };
   // Its tabs' menu offers to unpin it, not to pin it.
