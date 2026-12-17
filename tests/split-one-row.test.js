@@ -112,14 +112,16 @@ const rowHeight = r(sv).height, belowTop = r(below).top;
 const isBelow = near(belowTop, r(sv).bottom);
 press(sv.querySelector(".aether-split-name"), 1);
 const tops = [];
-for (let i = 0; i < 40; i++) {
+const began = performance.now();
+while (performance.now() - began < 700) {
   await frame();
   tops.push(r(below).top);
 }
-await wait(300);
 const steps = tops.map((top, i) => Math.abs(top - (i ? tops[i - 1] : belowTop)));
 out.middleCloses = !a.isConnected && !b.isConnected && plain.isConnected && other.isConnected;
-out.closesGliding = isBelow && Math.max(...steps) < rowHeight * 0.6 && near(r(below).top, belowTop - rowHeight);
+// (As tab-close-glides: no one step most of the way, and seen in between at least twice.)
+out.closesGliding = isBelow && Math.max(...steps) < rowHeight * 0.7 && tops.filter(t => t < belowTop - 1 && t > belowTop - rowHeight + 1).length >= 2
+  && near(r(below).top, belowTop - rowHeight);
 
 // Another: its ✕ shows as the mouse comes over the row, and closes it.
 const c = add("Gamma"), d = add("Delta");
