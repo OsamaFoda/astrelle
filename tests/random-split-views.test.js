@@ -63,6 +63,11 @@ for (let i = 0; i < 70; i++) {
   trace.push(op);
   try { ops[op](); } catch (e) { problems.push(`${i}:${op} threw ${e}`); }
   await wait(450);
+  // (A switch still dissolving, scripts/tab-open.mjs: the pages it left show till it's done.)
+  if (document.querySelector("#tabbrowser-tabpanels > .aether-going")) {
+    await Promise.race([new Promise(r => window.addEventListener("AstrelleDissolved", r, { once: true })), wait(1500)]);
+    await wait(100);
+  }
   check(`${i}:${op}`);
   if (problems.length > 6) break;
 }

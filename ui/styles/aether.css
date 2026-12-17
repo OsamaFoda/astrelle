@@ -2543,6 +2543,18 @@ notification-message::before {
   }
 }
 
+/* Switching tabs, the new page dissolves in over the one you were on, kept under it till then
+ * (scripts/tab-open.mjs, styles/agent.css): above it, and above a split view's pages. */
+#tabbrowser-tabpanels > .aether-coming {
+  z-index: 3 !important;
+
+  /* (Not painted yet, a part of it shows the page under it, not the dark behind every page:
+   * Firefox draws a page bit by bit as it's shown, a split view's pages especially.) */
+  .browserContainer {
+    background-color: transparent !important;
+  }
+}
+
 /* Split view: the address strip under a pane is left off Astrelle's own pages (scripts/split-view.mjs). */
 split-view-footer[aether-own-page] {
   display: none !important;

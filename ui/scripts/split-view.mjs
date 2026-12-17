@@ -210,6 +210,38 @@ export function init(win) {
   win.addEventListener("TabSelect", event => {
     if (event.target.splitview) lastIn.set(event.target.splitview, event.target);
   }, true);
+  // Leaving a split view for a page on its own, Firefox put the split view's pages away at once but
+  // shows the new page only once it's ready, a frame or more later: in between, no page at all, a
+  // blank flash. They stay until it's shown and they've dissolved away into it (scripts/tab-open.mjs),
+  // then go. Back in the split view meanwhile, they just stay.
+  const deck = gBrowser.tabpanels;
+  const suspendPanels = deck?.suspendSplitViewPanels;
+  if (suspendPanels) {
+    let pending = null;
+    const ready = () => pending && doc.getElementById(gBrowser.selectedTab?.linkedPanel)?.classList.contains("deck-selected")
+      && !pending.away.some(tab => doc.getElementById(tab.linkedPanel)?.classList.contains("aether-going"));
+    const putAway = (now = false) => {
+      if (!pending || (!now && !ready())) return;
+      const { away, watch, late } = pending;
+      pending = null;
+      watch.disconnect();
+      win.clearTimeout(late);
+      const still = away.filter(tab => tab.isConnected && !(tab.splitview && tab.splitview === gBrowser.activeSplitView));
+      if (still.length) suspendPanels.call(deck, still);
+    };
+    deck.suspendSplitViewPanels = function (away) {
+      putAway(true);
+      const watch = new win.MutationObserver(() => putAway());
+      for (const tab of [gBrowser.selectedTab, ...away]) {
+        const panel = doc.getElementById(tab?.linkedPanel);
+        if (panel) watch.observe(panel, { attributes: true, attributeFilter: ["class"] });
+      }
+      pending = { away, watch, late: win.setTimeout(() => putAway(true), 1500) };
+      putAway();
+    };
+  }
+  // A dissolve over: the pages it kept are put away now, as they would have been.
+  win.addEventListener("AstrelleDissolved", () => win.setTimeout(() => (update(), tidyFooters()), 0));
   // A tile dragged along its row goes before or after the one it's let go of over, as pinned tabs
   // do (its split view moves in the list, and the tiles follow, gliding).
   const dragTile = (event, tile, sv) => {
@@ -513,10 +545,12 @@ export function init(win) {
     // Only the panes of the split view you're on show: one left showing from another (or from a
     // split view since rebuilt) goes, and one of this split view's missing comes (with Firefox's
     // own handling of a click in it).
+    // (Pages dissolving away as you switch, scripts/tab-open.mjs, stay as they are till they've gone.)
     const showing = new Set(active?.tabs ?? []);
+    const going = panel => panel?.classList.contains("aether-going");
     for (const panel of tabpanels.querySelectorAll(":scope > .split-view-panel-active")) {
       const tab = gBrowser.getTabForBrowser(panel.querySelector("browser"));
-      if (!showing.has(tab)) panel.classList.remove("split-view-panel-active");
+      if (!showing.has(tab) && !going(panel)) panel.classList.remove("split-view-panel-active");
     }
     if (active && active.tabs.some(tab => !doc.getElementById(tab.linkedPanel)?.classList.contains("split-view-panel-active"))) {
       gBrowser.showSplitViewPanels(active.tabs);
@@ -526,7 +560,7 @@ export function init(win) {
     // a video there couldn't go to the video dock). Coming back, Firefox brings them back.
     for (const tab of anySplit ? gBrowser.tabs : []) {
       const browser = tab.linkedBrowser;
-      if (!tab.splitview || showing.has(tab) || tab.selected || !browser?.docShellIsActive) continue;
+      if (!tab.splitview || showing.has(tab) || tab.selected || !browser?.docShellIsActive || going(doc.getElementById(tab.linkedPanel))) continue;
       if (PictureInPicture.isOriginatingBrowser(browser) || gBrowser._printPreviewBrowsers?.has(browser)) continue;
       browser.docShellIsActive = false;
     }

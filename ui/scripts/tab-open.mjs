@@ -5,11 +5,35 @@
 // and fading, on the graphics card. Not for pinned tabs, a session being restored, the window
 // starting, several tabs opening at once, or with reduced motion.
 //
-// Switching tabs, the page settles in (below). A tab group closing or opening in the sidebar the same way: Firefox hides or shows its tabs at
+// Switching tabs, the old page dissolves into the new one (below). A tab group closing or opening in the sidebar the same way: Firefox hides or shows its tabs at
 // once, and what's under it glides up or down into place (with tabs on top, Firefox narrows and
 // widens them itself); an opened group's tabs fade in as the rest slides off them.
 
 import { SPRING } from "./tab-lens.mjs";
+
+// The pages being dissolved away as you switch (below) go on being drawn till they've gone: Firefox
+// stops drawing a tab's page the moment you leave it (a split view's, a print preview's and a
+// picture-in-picture page it keeps drawing, by asking this).
+const dissolving = new WeakSet();
+let kept = false;
+function keepDrawing() {
+  if (kept) return;
+  kept = true;
+  try {
+    const { AsyncTabSwitcher } = ChromeUtils.importESModule("moz-src:///browser/components/tabbrowser/AsyncTabSwitcher.sys.mjs");
+    const should = AsyncTabSwitcher.prototype.shouldDeactivateDocShell;
+    AsyncTabSwitcher.prototype.shouldDeactivateDocShell = function (browser) {
+      return !dissolving.has(browser) && should.call(this, browser);
+    };
+  } catch {} // (moved, in another Firefox: the old page goes at once, as before)
+}
+// In the page: says once it has drawn (the frame after the one it's in).
+function pageSide() {
+  addMessageListener("Astrelle:Drawn?", ({ data }) => {
+    content.requestAnimationFrame(() => content.requestAnimationFrame(() => sendAsyncMessage("Astrelle:Drawn", data)));
+  });
+}
+let listening = false;
 
 export function init(win) {
   const gBrowser = win.gBrowser;
@@ -76,31 +100,87 @@ export function init(win) {
       .filter(el => el && el.checkVisibility() && el.getBoundingClientRect().top >= top);
   }
 
-  // Switching tabs: the page you switch to settles in, coming a little way from the side of the
-  // list the tab is on (below, from below; above, from above) as it fades up, once Firefox shows
-  // it; to a split view (a pinned one's tile, say), each of its pages, one after another. Not
-  // between the pages of one split view, nor for the window's own switches as it starts.
-  // (Which tab it comes from, as each is chosen; when, as Firefox shows it, which it doesn't
-  // always say it has: between the pages of a split view, say. A moment later then.)
-  let current = gBrowser.selectedTab, token = 0;
+  // Switching tabs, the page you were on dissolves into the new one: it stays, under the new one,
+  // until that one has drawn, and the new one fades in over it. Nothing moves, so two pages alike
+  // (two new tabs) show no change at all (the new page used to come a little way from the side of
+  // the list its tab was on: between two alike, a jump), and nothing is ever blank (Firefox shows
+  // some pages before they've drawn, a split view's always, and the space was empty till they had).
+  // To and from a split view (a pinned one's tile, say) the same, all its pages at once. Not between
+  // the pages of one split view, nor for a tab closing or the window's own switches as it starts.
+  // (From one split view to another, its pages can't stay: they'd share the row with the new ones.
+  // The new ones fade in by themselves.)
+  const doc = win.document;
+  keepDrawing();
+  win.windowUtils.loadSheetUsingURIString("chrome://aether/content/styles/agent.css", win.windowUtils.AGENT_SHEET);
+  if (!listening) {
+    listening = true;
+    Services.mm.loadFrameScript("data:application/javascript;charset=utf-8," + encodeURIComponent(`(${pageSide})();`), true);
+  }
+  const drawn = new Map();
+  win.messageManager.addMessageListener("Astrelle:Drawn", ({ data }) => drawn.get(data)?.());
+  const panelsOf = tab => (tab.splitview?.tabs ?? [tab]).map(t => doc.getElementById(t.linkedPanel)).filter(Boolean);
+  let current = gBrowser.selectedTab, running = null, asks = 0;
+  // Done: the old pages go (and stop being drawn), the new ones are just the pages on show.
+  const end = () => {
+    if (!running) return;
+    const { going, coming, fades, asked, timer } = running;
+    running = null;
+    win.clearTimeout(timer);
+    for (const id of asked) drawn.delete(id);
+    for (const fade of fades) fade.finish();
+    for (const panel of going) {
+      panel.classList.remove("aether-going");
+      const browser = panel.querySelector("browser");
+      if (!browser) continue;
+      dissolving.delete(browser);
+      browser.docShellIsActive = gBrowser.shouldActivateDocShell(browser);
+    }
+    for (const panel of coming) panel.classList.remove("aether-coming");
+    win.dispatchEvent(new win.CustomEvent("AstrelleDissolved"));
+  };
   tabs.addEventListener("TabSelect", () => {
     const tab = gBrowser.selectedTab, was = current;
     current = tab;
-    if (!tab || tab === was || !was?.isConnected || quiet || reducedMotion.matches || !win.gBrowserInit?.delayedStartupFinished) return;
+    // (Switched again before it was done: it's done at once, and this one starts from there.)
+    end();
+    if (!tab || tab === was || !was?.isConnected || was.closing || quiet || !win.gBrowserInit?.delayedStartupFinished) return;
     if (tab.splitview && tab.splitview === was.splitview) return;
-    const mine = ++token;
-    const settle = () => {
-      win.removeEventListener("TabSwitchDone", settle);
-      if (mine !== token || !tab.selected) return;
-      token++;
-      const below = gBrowser.tabs.indexOf(tab) > gBrowser.tabs.indexOf(was);
-      const [x, y] = tabs.verticalMode ? [0, below ? 14 : -14] : [(below ? 14 : -14) * (win.RTL_UI ? -1 : 1), 0];
-      (tab.splitview?.tabs ?? [tab]).forEach((page, i) => win.document.getElementById(page.linkedPanel)?.animate(
-        [{ opacity: 0.55, translate: `${x}px ${y}px` }, { opacity: 1, translate: "0 0" }],
-        { duration: 260, delay: i * 45, easing: "cubic-bezier(0.2, 0.8, 0.3, 1)", fill: "backwards" }));
+    const going = was.splitview && tab.splitview ? [] : panelsOf(was);
+    const coming = panelsOf(tab);
+    if (coming.some(panel => going.includes(panel))) return;
+    // The new pages, from nothing: held there till they've all drawn (400 ms at most), then faded in.
+    const fades = coming.map(panel => panel.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 180, easing: "cubic-bezier(0.2, 0.8, 0.3, 1)" }));
+    for (const fade of fades) fade.pause();
+    for (const panel of going) {
+      panel.classList.add("aether-going");
+      const browser = panel.querySelector("browser");
+      if (browser) dissolving.add(browser);
+    }
+    for (const panel of coming) panel.classList.add("aether-coming");
+    const mine = running = { going, coming, fades, asked: [], timer: 0 };
+    let waiting = coming.length;
+    const go = () => {
+      if (running !== mine) return;
+      win.clearTimeout(mine.timer);
+      for (const fade of fades) fade.play();
+      Promise.all(fades.map(fade => fade.finished)).then(() => running === mine && end(), () => {});
     };
-    win.addEventListener("TabSwitchDone", settle);
-    win.setTimeout(settle, 150);
+    mine.timer = win.setTimeout(go, 400);
+    for (const panel of coming) {
+      const mm = panel.querySelector("browser")?.messageManager;
+      if (!mm) {
+        waiting--;
+        continue;
+      }
+      const id = `${++asks}`;
+      mine.asked.push(id);
+      drawn.set(id, () => {
+        drawn.delete(id);
+        if (--waiting <= 0) go();
+      });
+      mm.sendAsyncMessage("Astrelle:Drawn?", id);
+    }
+    if (waiting <= 0) go();
   });
 
   const Group = win.customElements.get("tab-group");
