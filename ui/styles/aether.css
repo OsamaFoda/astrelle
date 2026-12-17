@@ -306,6 +306,12 @@ sidebar-main,
   opacity: 0 !important;
 }
 
+/* (A pinned split view's tile the same: unlit till the glass gets there.) */
+.aether-pinned-split[selected][aether-lens-across] {
+  background: color-mix(in srgb, currentColor 5%, transparent) !important;
+  box-shadow: none !important;
+}
+
 /* ---- Address bar: a glass pill ---- */
 
 .urlbar-background {

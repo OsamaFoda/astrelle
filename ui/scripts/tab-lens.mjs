@@ -55,8 +55,12 @@ export function init(win) {
   const land = () => {
     standIn?.remove();
     standIn = null;
-    for (const tab of tabs.querySelectorAll("[aether-lens-across]")) tab.removeAttribute("aether-lens-across");
+    for (const el of tabs.querySelectorAll("[aether-lens-across]")) el.removeAttribute("aether-lens-across");
   };
+  // A pinned split view is shown as a tile, its tabs out of the list (scripts/split-view.mjs): its
+  // glass is the tile's, and the trip is to and from there.
+  const tileOf = tab => tab?.splitview?.hasAttribute("aether-pinned")
+    ? [...win.document.querySelectorAll(".aether-pinned-split")].find(tile => tile.aetherSplit === tab.splitview) : null;
 
   win.gBrowser.tabContainer.addEventListener("TabSelect", event => {
     if (!Services.prefs.getBoolPref(PREF, true) || reducedMotion.matches) return;
@@ -66,12 +70,15 @@ export function init(win) {
     // its tab is still in sight for an instant, so the glass slides from it into the new list
     // (whose tabs glide in meanwhile, scripts/workspaces.mjs).
     if (!from?.isConnected || from.hidden || from === to) return;
+    const fromTile = tileOf(from), toTile = tileOf(to);
+    // (Between the pages of one: its tile stays lit, nothing moves.)
+    if (fromTile && fromTile === toTile) return;
     // Measured where it was before a workspace switch showed the new workspace's tabs, which can
     // push it down the list for an instant (scripts/workspaces.mjs); else measured now.
     const before = win.aetherLensFrom;
     // (As last laid out: asking now would have the window laid out again in the middle of the
     // switch, a cost felt with many tabs; the tab left hasn't moved.)
-    const glassFrom = from.querySelector(".tab-background");
+    const glassFrom = fromTile ?? from.querySelector(".tab-background");
     const start = before?.tab === from && before.rect ? before.rect : glassFrom && win.windowUtils.getBoundsWithoutFlushing(glassFrom);
     // A tab that's still opening (top tabs) keeps growing, and the scale would grow with it, so
     // its glass starts at its own size. Asked now, at the switch: Firefox marks the tab as opened
@@ -84,7 +91,7 @@ export function init(win) {
     // you closed still takes up its row.
     win.requestAnimationFrame(() => {
       if (!to.selected || !to.isConnected) return;
-      const glass = to.querySelector(".tab-background");
+      const glass = toTile ?? to.querySelector(".tab-background");
       if (!glass) return;
       // Back to a tab whose glass is still on its way: measured where it rests, not mid-slide.
       for (const running of glass.getAnimations()) {
@@ -99,19 +106,20 @@ export function init(win) {
       const distance = Math.hypot(start.left + start.width / 2 - (end.left + end.width / 2), start.top + start.height / 2 - (end.top + end.height / 2));
       if (distance < 1 || distance > 2000) return;
 
-      // Between a pinned tab and the others, the stand-in travels, laid over where the glass rests.
+      // Between a pinned tab and the others, the stand-in travels, laid over where the glass rests;
+      // to and from a pinned split view's tile too.
       let moving = glass;
-      if (from.pinned !== to.pinned) {
+      if (from.pinned !== to.pinned || fromTile || toTile) {
         const box = tabs.getBoundingClientRect();
         standIn = win.document.createXULElement("box");
         standIn.className = "aether-lens";
         Object.assign(standIn.style, { left: `${end.left - box.left}px`, top: `${end.top - box.top}px`, width: `${end.width}px`, height: `${end.height}px` });
         tabs.append(standIn);
-        to.setAttribute("aether-lens-across", "");
+        (toTile ?? to).setAttribute("aether-lens-across", "");
         moving = standIn;
       }
 
-      to.setAttribute("aether-lens-moving", "");
+      if (!toTile) to.setAttribute("aether-lens-moving", "");
       // A tab that's still opening grows on, and a stretch would grow with it: no change of size.
       const { slide } = glide(moving, start, end, { stretchSize: !opening });
       slide.finished.catch(() => {}).finally(() => {
