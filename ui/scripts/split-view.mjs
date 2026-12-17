@@ -104,8 +104,9 @@ export function init(win) {
     for (const tab of sv.tabs) tab.toggleAttribute("aether-pinned", pinned);
   };
 
-  // Its tile, right after the pinned tabs: the split view's tabs' icons in a row, a dot under the
-  // pane you're on; lit while you're on it. A click goes to it (the pane you were last on); its
+  // Its tile, right after the pinned tabs, the size of one (of two, for four pages): the split
+  // view's tabs' icons packed in, a dot under the pane you're on; lit while you're on it
+  // (styles/aether.css). A click goes to it (the pane you were last on); its
   // menu unpins it, separates its tabs or closes them; dragged, it goes elsewhere in the row, or,
   // let go of over the tab list, is unpinned there. The split view itself leaves the tab list
   // (styles/aether.css).
@@ -148,6 +149,7 @@ export function init(win) {
       if (pane.firstChild.getAttribute("src") !== src) pane.firstChild.setAttribute("src", src);
       pane.toggleAttribute("selected", tab.selected);
     });
+    tile.setAttribute("aether-panes", tabsNow.length);
     tile.toggleAttribute("selected", sv.tabs.some(t => t.selected));
     tile.title = sv.tabs.map(t => t.label).join("  |  ");
     tile.setAttribute("aria-label", tile.title);

@@ -1729,19 +1729,20 @@ tab-group > tab-split-view-wrapper[aether-one] > .aether-split-group-line {
   display: none !important;
 }
 
+/* (On the pinned tabs' grid, after them: in the sidebar four to a row, on top side by side.) */
 #aether-pinned-splits {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  padding: 4px var(--space-small, 6px);
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-auto-rows: 44px;
+  padding: 0 var(--tab-pinned-container-margin-inline-expanded, var(--space-small, 6px));
 
   &[hidden] {
     display: none;
   }
 
   #tabbrowser-tabs[orient="horizontal"] & {
-    flex-wrap: nowrap;
-    padding: 0 4px;
+    display: flex;
+    padding: 0;
   }
 }
 
@@ -1755,23 +1756,24 @@ tab-group > tab-split-view-wrapper[aether-one] > .aether-split-group-line {
   -moz-window-dragging: no-drag;
 }
 
-/* The tile: as tall as a pinned tab, the split view's icons in a row, glass like a pinned tab's
- * (lit like the tab you're on while you're on it), a dot of the theme's colour under the pane
- * you're on. */
+/* The tile: a pinned tab's size and glass (lit like the tab you're on while you're on it), its
+ * pages' icons packed in: two side by side, three in a triangle; four side by side on a tile two
+ * pinned tabs wide. A dot of the theme's colour under the pane you're on. */
 .aether-pinned-split {
   appearance: none;
   flex: none;
   position: relative;
   display: flex;
   align-items: center;
-  gap: 10px;
+  justify-content: center;
+  gap: 3px;
   box-sizing: border-box;
-  height: 44px;
-  margin: 0;
-  padding: 0 12px;
+  min-width: 0;
+  margin: calc(3px + var(--tab-block-margin)) var(--tab-pinned-margin-inline-expanded, var(--space-xsmall, 3px)) calc(2px + var(--tab-block-margin));
+  padding: 0;
   border: none;
   border-radius: var(--aether-tile-radius);
-  background: color-mix(in srgb, currentColor 5%, transparent);
+  background: color-mix(in srgb, currentColor 7%, transparent);
   color: inherit;
   transition: background-color var(--aether-quick) ease, scale var(--aether-spring-time) var(--aether-spring);
 
@@ -1792,11 +1794,51 @@ tab-group > tab-split-view-wrapper[aether-one] > .aether-split-group-line {
     background: var(--aether-liquid-fill);
   }
 
-  #tabbrowser-tabs[orient="horizontal"] & {
-    height: 32px;
-    margin-block: auto;
-    padding: 0 9px;
+  &[aether-panes="4"] {
+    grid-column: span 2;
     gap: 8px;
+  }
+
+  /* Three: the first above the other two. */
+  &[aether-panes="3"] {
+    --aether-tile-icon: 13px;
+    display: grid;
+    grid-template-columns: repeat(2, var(--aether-tile-icon));
+    grid-template-rows: repeat(2, var(--aether-tile-icon));
+    gap: 2px 4px;
+    place-content: center;
+    /* (Centred with the dots under the two below.) */
+    padding-bottom: 5px;
+
+    > .aether-pinned-split-pane {
+      /* (The top one's dot between the two under it.) */
+      &::after {
+        bottom: -5px;
+      }
+
+      &:first-child {
+        grid-column: 1 / -1;
+        justify-self: center;
+      }
+    }
+  }
+
+  /* On top: a pinned tab there is a square. */
+  #tabbrowser-tabs[orient="horizontal"] & {
+    --aether-tile-icon: 14px;
+    width: var(--tab-min-height);
+    height: var(--tab-min-height);
+    margin: var(--tab-block-margin) var(--tab-overflow-clip-margin, 2px);
+    gap: 2px;
+
+    &[aether-panes="4"] {
+      width: calc(2 * var(--tab-min-height) + 2 * var(--tab-overflow-clip-margin, 2px));
+      gap: 4px;
+    }
+
+    &[aether-panes="3"] {
+      --aether-tile-icon: 12px;
+    }
   }
 }
 
@@ -1812,8 +1854,8 @@ tab-group > tab-split-view-wrapper[aether-one] > .aether-split-group-line {
   display: flex;
 
   > img {
-    width: 16px;
-    height: 16px;
+    width: var(--aether-tile-icon, 16px);
+    height: var(--aether-tile-icon, 16px);
     /* (Firefox's own icons, the globe say, take the text's colour.) */
     -moz-context-properties: fill, fill-opacity;
     fill: currentColor;
