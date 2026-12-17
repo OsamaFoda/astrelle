@@ -5,7 +5,8 @@
 // last on in it; going to its other page there, the name follows. Its tab menu is that page's. The
 // tab highlight travels to it, the row unlit till it's there. A middle click closes it, all its
 // pages, the row going as a closing tab does, and so does its ✕, shown as the mouse comes over it.
-// On top it's one tab's shape, and its pages all hidden (in another workspace), there's no row.
+// On top it's one tab's shape, and its pages all hidden (in another workspace), there's no row. A
+// long name doesn't make it, or the tab list, wider than the sidebar.
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const frame = () => new Promise(r => requestAnimationFrame(r));
 const r = el => el.getBoundingClientRect();
@@ -136,4 +137,12 @@ out.closeShowsOnHover = getComputedStyle(x).opacity === "1";
 press(x);
 await wait(1000);
 out.closeCloses = !c.isConnected && !d.isConnected;
+
+// A long name (a video's, an article's): the row still a tab's width, and the tab list no wider
+// than the sidebar (it took the whole list past the sidebar's edge with it, cut off there).
+const long = "A very long page title, as a video's or an article's has, going on and on past the sidebar's edge - Some Site";
+const e = gBrowser.addTrustedTab(`data:text/html,<title>${encodeURIComponent(long)}</title>x`), f = add("Short");
+gBrowser.addTabSplitView([e, f]);
+await wait(800);
+out.longName = near(r(e.splitview).width, r(plain).width) && r(gBrowser.tabContainer).width <= r(document.getElementById("sidebar-container")).width + 1;
 return { ok: Object.values(out).every(Boolean), ...out };

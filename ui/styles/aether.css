@@ -1530,6 +1530,9 @@ tab-group > tab-split-view-wrapper[aether-one] > .aether-split-group-line {
   display: flex;
   align-items: center;
   line-height: var(--tab-label-line-height);
+  /* (A long name doesn't widen the row, nor so the tab list, past the sidebar: it took the whole
+   * list with it and was cut off at the sidebar's edge, or the sidebar grew to fit. As a tab's.) */
+  contain: inline-size;
 
   tab-split-view-wrapper[hasactivetab] > & {
     color: var(--tab-selected-textcolor, inherit);
