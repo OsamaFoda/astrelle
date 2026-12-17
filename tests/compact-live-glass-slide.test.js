@@ -46,7 +46,10 @@ async function slide(to) {
     const scale = img.width / innerWidth;
     c.getContext("2d").drawImage(img, 0, Math.round(y * scale), img.width, 1, 0, 0, img.width, 1);
     const row = c.getContext("2d").getImageData(0, 0, img.width, 1).data;
-    const frosted = x => Math.abs(row[x * 4] + row[x * 4 + 1] + row[x * 4 + 2] - 255) > 45;
+    // The page is red, blue and their blends (sharp or blurred): no green, adding up to full red.
+    // The sidebar's frost is brighter or darker than that, and its words and icons have green in
+    // them (grey text adds up the same).
+    const frosted = x => Math.abs(row[x * 4] + row[x * 4 + 1] + row[x * 4 + 2] - 255) > 45 || row[x * 4 + 1] >= 16;
     const blurred = x => row[x * 4] - row[x * 4 + 2] < 128;
     // (From a little inside the page: at its very edge, a frame as the slide starts or settles can
     // show one column of pixels less blurred, where the blur meets the page's edge.)

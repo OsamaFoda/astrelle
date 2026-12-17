@@ -33,6 +33,10 @@ async function way(name) {
   const edge = topBar ? [innerWidth / 2, 2] : rtl ? [innerWidth - 2, innerHeight / 2] : [2, innerHeight / 2];
   const on = topBar ? [innerWidth / 2, 40] : rtl ? [innerWidth - 100, innerHeight / 2] : [100, innerHeight / 2];
   const away = [innerWidth / 2, innerHeight / 2];
+  // The page is red, blue and their blends (sharp or blurred): no green, adding up to full red. The
+  // bar's frost is brighter or darker than that, and its words and icons have green in them (grey
+  // text adds up the same, and on a machine with other fonts it can be where the line runs).
+  const pageColour = p => Math.abs(p[0] + p[1] + p[2] - 255) <= 45 && p[1] < 16;
   // Frame by frame while `run` runs: how far from the window's edge the frost reaches, and the blur.
   const frames = async run => {
     Services.profiler.StartProfiler(1 << 23, 1, ["screenshots"], ["GeckoMain", "Compositor", "Renderer"]);
@@ -69,8 +73,7 @@ async function way(name) {
       const at = ([x, y]) => ctx.getImageData(Math.round(x * scale), Math.round(y * scale), 1, 1).data;
       let frost = 0, blur = 0;
       for (let i = 0; i < line.length; i++) {
-        const p = at(line[i]);
-        if (Math.abs(p[0] + p[1] + p[2] - 255) > 45) frost = i + 1;
+        if (!pageColour(at(line[i]))) frost = i + 1;
         else break;
       }
       for (let i = 0; i < line.length; i++) {
