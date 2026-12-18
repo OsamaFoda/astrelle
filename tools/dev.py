@@ -118,6 +118,14 @@ def start(width=1280, height=800, dark=None, show=False):
         f.write(f'user_pref("marionette.port", {port});\n')
         # No asking GitHub for a newer Astrelle (scripts/updates.mjs): tests reach no real sites.
         f.write('user_pref("aether.updates.check", false);\n')
+        # Nor Firefox for its video plug-ins: each fresh profile fetched Widevine (Google's, 10 MB and
+        # more) and OpenH264 (Cisco's) 20 s after it started, on a connection paid by the gigabyte.
+        # (Widevine also straight from Google's own update service, from a list Firefox carries.)
+        for name in ("media.gmp-provider.enabled", "media.gmp-widevinecdm.autoupdate", "media.gmp-gmpopenh264.autoupdate",
+                     "media.gmp-widevinecdm.enabled", "media.gmp-gmpopenh264.enabled", "media.gmp-manager.allowLocalSources",
+                     "media.gmp-widevinecdm.allow-chromium-update", "media.eme.enabled"):
+            f.write(f'user_pref("{name}", false);\n')
+        f.write('user_pref("media.gmp-manager.url", "");\n')
         if dark is not None:
             f.write(f'user_pref("ui.systemUsesDarkTheme", {1 if dark else 0});\n')
         # Extra prefs for a run, e.g. ASTRELLE_DEV_PREFS='{"intl.locale.requested": "ar"}'.
