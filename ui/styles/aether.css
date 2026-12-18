@@ -313,8 +313,13 @@ sidebar-main,
 
 /* (A pinned split view's tile the same: unlit till the glass gets there.) */
 .aether-pinned-split[selected][aether-lens-across] {
-  background: color-mix(in srgb, currentColor 5%, transparent) !important;
+  background: color-mix(in srgb, currentColor 7%, transparent) !important;
   box-shadow: none !important;
+
+  &::before,
+  &::after {
+    content: none !important;
+  }
 }
 
 /* ---- Address bar: a glass pill ---- */
@@ -1454,7 +1459,9 @@ notification-message::before {
   }
 
   &[hasactivetab]::before {
-    background: var(--aether-liquid-lit);
+    background: var(--aether-lit-glass);
+    box-shadow: var(--aether-lit-light);
+    backdrop-filter: var(--aether-lit-vivid);
   }
 
   /* Touching it lifts it, as a tab. */
@@ -1474,6 +1481,10 @@ notification-message::before {
     mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
     mask-composite: exclude;
     pointer-events: none;
+  }
+
+  &[hasactivetab]::after {
+    background: var(--aether-lit-edge);
   }
 }
 
@@ -1800,7 +1811,30 @@ tab-group > tab-split-view-wrapper[aether-one] > .aether-split-group-line {
   }
 
   :root[aether-liquid] &[selected] {
-    background: var(--aether-liquid-lit);
+    background: none;
+    box-shadow: none;
+
+    &::before,
+    &::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      pointer-events: none;
+    }
+
+    &::before {
+      background: var(--aether-lit-glass);
+      box-shadow: var(--aether-lit-light);
+      backdrop-filter: var(--aether-lit-vivid);
+    }
+
+    &::after {
+      padding: 1.5px;
+      background: var(--aether-lit-edge);
+      mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+      mask-composite: exclude;
+    }
   }
 
   /* Two: side by side. */
@@ -2488,6 +2522,21 @@ tab-group > tab-split-view-wrapper[aether-one] > .aether-split-group-line {
   --aether-liquid-tint: 45%;
   --aether-liquid-fill: rgba(255, 255, 255, 0.24);
   --aether-liquid-lit: rgba(255, 255, 255, 0.36);
+  /* The tab you're on as clear glass (and the highlight sliding to it, a split's row, a pinned
+   * split's tile): the light caught on its rounded top in a thin streak, and fainter where it
+   * leaves at the bottom right; light gathered along the inside of its bottom edge; an inner rim,
+   * its thickness; a bright rim, faintly pink and blue where it catches the light; and what's behind
+   * it seen a little brighter and more vivid through it. No shadow. */
+  --aether-lit-glass: radial-gradient(20px 2.5px at 16% 3px, rgba(255, 255, 255, 0.95), rgba(255, 255, 255, 0.35) 50%, rgba(255, 255, 255, 0) 100%),
+                      radial-gradient(12px 2px at 86% calc(100% - 3px), rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0)),
+                      radial-gradient(55% 62% at 50% 128%, rgba(255, 255, 255, 0.5), rgba(255, 255, 255, 0) 70%),
+                      linear-gradient(rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0.07));
+  --aether-lit-light: inset 0 1px 0 rgba(255, 255, 255, 0.9), inset 0 -1.5px 0 rgba(255, 255, 255, 0.45),
+                      inset 0 0 0 1px rgba(255, 255, 255, 0.16), inset 0 0 0 2.5px rgba(255, 255, 255, 0.05),
+                      inset 0 3px 7px -2px rgba(255, 255, 255, 0.14);
+  --aether-lit-edge: linear-gradient(125deg, rgba(255, 255, 255, 1), rgba(255, 218, 238, 0.6) 10%, rgba(255, 255, 255, 0.14) 30%,
+                     rgba(255, 255, 255, 0.05) 55%, rgba(196, 236, 255, 0.6) 88%, rgba(255, 255, 255, 1));
+  --aether-lit-vivid: saturate(1.8) brightness(1.15);
   --aether-liquid-edge: linear-gradient(135deg, rgba(255, 255, 255, 0.95), rgba(255, 255, 255, 0.25) 30%,
                         color-mix(in srgb, var(--aether-accent) 45%, transparent) 55%,
                         rgba(255, 255, 255, 0.1) 70%, rgba(255, 255, 255, 0.7));
@@ -2540,10 +2589,14 @@ tab-group > tab-split-view-wrapper[aether-one] > .aether-split-group-line {
     box-shadow: var(--aether-liquid-light) !important;
   }
 
+  /* The tab you're on and the highlight on its way: clear glass (--aether-lit-glass, above), drawn
+   * on a layer of its own (below), as Firefox won't slide on the graphics card what sees what's
+   * behind it itself. */
   .tabbrowser-tab .tab-background[selected],
   .tabbrowser-tab:hover > .tab-stack > .tab-background[selected],
   #tabbrowser-tabs > .aether-lens {
-    background: var(--aether-liquid-lit) !important;
+    background: none !important;
+    box-shadow: none !important;
   }
 
   .tabbrowser-tab:hover > .tab-stack > .tab-background:not([selected]) {
@@ -2568,6 +2621,30 @@ tab-group > tab-split-view-wrapper[aether-one] > .aether-split-group-line {
     padding: 1.5px;
     border-radius: inherit;
     background: var(--aether-liquid-edge);
+    mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    mask-composite: exclude;
+    pointer-events: none;
+  }
+
+  /* Its glass, and its rim over it. */
+  .tabbrowser-tab .tab-background[selected]::before,
+  .tabbrowser-tab:hover > .tab-stack > .tab-background[selected]::before,
+  #tabbrowser-tabs > .aether-lens::before {
+    padding: 0;
+    mask: none;
+    background: var(--aether-lit-glass);
+    box-shadow: var(--aether-lit-light);
+    backdrop-filter: var(--aether-lit-vivid);
+  }
+
+  .tabbrowser-tab .tab-background[selected]::after,
+  #tabbrowser-tabs > .aether-lens::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    padding: 1.5px;
+    border-radius: inherit;
+    background: var(--aether-lit-edge);
     mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
     mask-composite: exclude;
     pointer-events: none;
