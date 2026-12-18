@@ -10,6 +10,7 @@
 // widens them itself); an opened group's tabs fade in as the rest slides off them.
 
 import { SPRING } from "./tab-lens.mjs";
+import { whenStill } from "./motion.mjs";
 
 // The pages being dissolved away as you switch (below) go on being drawn till they've gone: Firefox
 // stops drawing a tab's page the moment you leave it (a split view's, a print preview's and a
@@ -120,10 +121,53 @@ export function init(win) {
   win.messageManager.addMessageListener("Astrelle:Drawn", ({ data }) => drawn.get(data)?.());
   const panelsOf = tab => (tab.splitview?.tabs ?? [tab]).map(t => doc.getElementById(t.linkedPanel)).filter(Boolean);
   let current = gBrowser.selectedTab, running = null, asks = 0;
+  // Asks the page in `browser` to say once it has drawn (the frame after it's drawn in), and calls
+  // `answered` then. A page still loading (a new tab's, opening) is asked once it has loaded: asked
+  // before, the question went with the page that heard it, never answered, and what waited for it
+  // waited the most it may (a second new tab's page came 0.4 s late). One drawn with the window
+  // itself (Astrelle's own, a new tab's) has drawn the frame after it's loaded. The questions asked
+  // are added to `asked`.
+  const askDrawn = (browser, answered, asked = []) => {
+    const tab = gBrowser.getTabForBrowser(browser);
+    const ask = () => {
+      if (!browser.isRemoteBrowser) return win.requestAnimationFrame(() => win.requestAnimationFrame(answered));
+      const mm = browser.messageManager;
+      if (!mm) return answered();
+      const id = `${++asks}`;
+      asked.push(id);
+      drawn.set(id, () => {
+        drawn.delete(id);
+        answered();
+      });
+      mm.sendAsyncMessage("Astrelle:Drawn?", id);
+    };
+    if (!tab?.hasAttribute("busy")) return ask();
+    const loaded = new win.MutationObserver(() => {
+      if (tab.hasAttribute("busy")) return;
+      loaded.disconnect();
+      ask();
+    });
+    loaded.observe(tab, { attributes: true, attributeFilter: ["busy"] });
+  };
+  // Once each of `browsers` has drawn, `most` ms on at the latest: a split view's pages laid out
+  // anew, for their panes to glide once they show their new size; a page joining one, to slide in.
+  win.aetherWhenDrawn = (browsers, most = 150) => new Promise(resolve => {
+    const all = browsers.filter(Boolean);
+    let waiting = all.length;
+    const timer = win.setTimeout(resolve, most);
+    for (const browser of all) {
+      askDrawn(browser, () => {
+        if (--waiting > 0) return;
+        win.clearTimeout(timer);
+        resolve();
+      });
+    }
+    if (!waiting) resolve();
+  });
   // Done: the old pages go (and stop being drawn), the new ones are just the pages on show.
   const end = () => {
     if (!running) return;
-    const { going, coming, fades, asked, timer } = running;
+    const { going, coming, fades, outs, asked, timer } = running;
     running = null;
     win.clearTimeout(timer);
     for (const id of asked) drawn.delete(id);
@@ -135,6 +179,8 @@ export function init(win) {
       dissolving.delete(browser);
       browser.docShellIsActive = gBrowser.shouldActivateDocShell(browser);
     }
+    // (Hidden now, back to as they were.)
+    for (const out of outs) out.cancel();
     for (const panel of coming) panel.classList.remove("aether-coming");
     win.dispatchEvent(new win.CustomEvent("AstrelleDissolved"));
   };
@@ -157,28 +203,31 @@ export function init(win) {
       if (browser) dissolving.add(browser);
     }
     for (const panel of coming) panel.classList.add("aether-coming");
-    const mine = running = { going, coming, fades, asked: [], timer: 0 };
+    const mine = running = { going, coming, fades, outs: [], asked: [], timer: 0 };
     let waiting = coming.length;
     const go = () => {
       if (running !== mine) return;
       win.clearTimeout(mine.timer);
       for (const fade of fades) fade.play();
-      Promise.all(fades.map(fade => fade.finished)).then(() => running === mine && end(), () => {});
+      Promise.all(fades.map(fade => fade.finished)).then(() => {
+        if (running !== mine) return;
+        // Into a split view, the page you left showed between its pages, then went at once: it
+        // fades away from there. And it's put away once nothing moves: done with the tab
+        // highlight still on its way (200 ms in), it cost that frame.
+        if (coming.length > 1) {
+          mine.outs = going.map(panel => panel.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160, easing: "ease-out", fill: "forwards" }));
+        }
+        return Promise.all(mine.outs.map(out => out.finished)).then(() => whenStill(win)).then(() => running === mine && end());
+      }).catch(() => {});
     };
     mine.timer = win.setTimeout(go, 400);
     for (const panel of coming) {
-      const mm = panel.querySelector("browser")?.messageManager;
-      if (!mm) {
+      const browser = panel.querySelector("browser");
+      if (!browser) {
         waiting--;
         continue;
       }
-      const id = `${++asks}`;
-      mine.asked.push(id);
-      drawn.set(id, () => {
-        drawn.delete(id);
-        if (--waiting <= 0) go();
-      });
-      mm.sendAsyncMessage("Astrelle:Drawn?", id);
+      askDrawn(browser, () => --waiting <= 0 && go(), mine.asked);
     }
     if (waiting <= 0) go();
   });

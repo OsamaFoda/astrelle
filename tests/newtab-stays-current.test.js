@@ -32,7 +32,8 @@ const inA = titles(a);
 
 await addVisits([{ url: "https://fresh.example/", title: "Fresh", n: 80 }]);
 gBrowser.selectedTab = gBrowser.tabs[0];
-await wait(300);
+// (Out of view once it's put away, when nothing moves: scripts/tab-open.mjs.)
+await wait(1300);
 gBrowser.selectedTab = tabA;
 await wait(800);
 const afterVisits = titles(a);

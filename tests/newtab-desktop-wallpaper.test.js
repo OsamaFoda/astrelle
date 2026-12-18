@@ -57,7 +57,8 @@ Services.prefs.setStringPref("aether.wallpaper", "desktop");
 await wait(1500);
 const newTab = gBrowser.selectedTab;
 gBrowser.selectedTab = gBrowser.addTab("about:blank", { triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal() });
-await wait(500);
+// (Behind once it's put away, when nothing moves: scripts/tab-open.mjs.)
+await wait(1500);
 await answer("picture-uri", url("light.svg"));
 window.dispatchEvent(new Event("deactivate"));
 window.dispatchEvent(new Event("activate"));

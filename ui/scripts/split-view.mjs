@@ -364,7 +364,7 @@ export function init(win) {
     if (name.textContent !== shown.label) name.textContent = shown.label;
     // Another of its pages named (not a page's own name changing as it loads): the name comes in.
     if (face.aetherShown && face.aetherShown !== shown && !reducedMotion.matches) {
-      startWhenDrawn(name.animate([{ opacity: 0, translate: "0 3px" }, { opacity: 1, translate: "0 0" }], { duration: 200, easing: "cubic-bezier(0.2, 0.8, 0.3, 1)" }));
+      startWhenDrawn(name.animate([{ opacity: 0, translate: "0 3px" }, { opacity: 1, translate: "0 0" }], { id: "aether-split-name", duration: 200, easing: "cubic-bezier(0.2, 0.8, 0.3, 1)" }));
     }
     face.aetherShown = shown;
     // (Its pages' names, when there's no preview to show.)

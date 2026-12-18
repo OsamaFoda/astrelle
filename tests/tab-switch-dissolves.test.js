@@ -1,7 +1,8 @@
 // timeout: 90
 // Switching tabs, the page you were on dissolves into the new one (scripts/tab-open.mjs): as Firefox
 // shows the new page, it's still invisible and the old one is still shown, and still drawn, under
-// it; a moment later the new one is fully there and the old one is hidden and no longer drawn.
+// it; a moment later the new one is fully there, and once the tab highlight has landed the old one
+// is hidden and no longer drawn (putting it away costs a frame, which mustn't be in its way).
 // Nothing moves (two new tabs alike showed a jump). The same to a pinned split view (all its pages
 // at once) and from it (its pages kept, in their places, till the new one is there).
 const wait = ms => new Promise(r => setTimeout(r, ms));
@@ -20,7 +21,7 @@ const panelOf = tab => document.getElementById(tab.linkedPanel);
 const pagesOf = tab => tab.splitview?.tabs ?? [tab];
 const moving = () => [...gBrowser.tabpanels.children].some(p => p.getAnimations().some(a => a.effect.getKeyframes().some(k => "translate" in k || "transform" in k)));
 // As the new page is shown: the new pages' opacity, and the old ones still shown and drawn; then,
-// 600 ms on, the old ones gone and asleep and the new ones whole.
+// 1.3 s on, the old ones gone and asleep and the new ones whole.
 async function switchTo(to) {
   const from = gBrowser.selectedTab;
   const shownPanel = panelOf(to);
@@ -42,7 +43,7 @@ async function switchTo(to) {
       resolve(look());
     }
   });
-  await wait(600);
+  await wait(1300);
   const after = {
     coming: pagesOf(to).map(t => Math.round(parseFloat(getComputedStyle(panelOf(t)).opacity) * 100) / 100),
     oldAsleep: pagesOf(from).every(t => !panelOf(t).classList.contains("aether-going") && !t.linkedBrowser.docShellIsActive),

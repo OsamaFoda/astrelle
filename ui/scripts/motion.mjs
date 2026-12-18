@@ -41,3 +41,18 @@ export function startWhenDrawn(...animations) {
     }
   }));
 }
+
+// Once nothing of Astrelle's is moving in `win`'s window (the tab highlight on its way, a split
+// view's panes gliding, a split's row's name coming in: its animations named "aether-..."), on the
+// frame after, `most` ms on at the latest: for work that costs the frame it's done in (a page put
+// away), so it isn't seen as a stumble in the middle of a movement.
+export async function whenStill(win, most = 1000) {
+  const until = win.performance.now() + most;
+  for (;;) {
+    const moving = win.document.getAnimations().filter(a => a.id?.startsWith("aether-") && a.playState === "running");
+    const left = until - win.performance.now();
+    if (!moving.length || left <= 0) break;
+    await Promise.race([Promise.allSettled(moving.map(a => a.finished)), new Promise(r => win.setTimeout(r, left))]);
+  }
+  await new Promise(r => win.requestAnimationFrame(r));
+}
