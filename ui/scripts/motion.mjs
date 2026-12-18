@@ -23,3 +23,21 @@ export function moveAndStretch(el, dx, dy, sx, sy) {
   const [ox, oy] = el.ownerDocument.defaultView.getComputedStyle(el).transformOrigin.split(" ").map(parseFloat);
   return `translate(${dx + (sx - 1) * ox}px, ${dy + (sy - 1) * oy}px) scale(${sx}, ${sy})`;
 }
+
+// Starts `animations` together on the frame after the one they're first drawn in, held at their
+// first frame till then. One made in the middle of heavy work (switching tabs, a split view's pages
+// laid out anew) took the time that work's frame was due as its start, and by the time it was
+// first drawn, with the work done, it was that far into its way: its first frames were never seen.
+// (Two frames later, then, at most: and whole.)
+export function startWhenDrawn(...animations) {
+  const held = animations.filter(Boolean);
+  const win = held[0]?.effect?.target?.ownerDocument?.defaultView;
+  if (!win) return;
+  for (const animation of held) animation.pause();
+  win.requestAnimationFrame(() => win.requestAnimationFrame(() => {
+    const now = win.document.timeline.currentTime;
+    for (const animation of held) {
+      if (animation.playState === "paused") animation.startTime = now;
+    }
+  }));
+}

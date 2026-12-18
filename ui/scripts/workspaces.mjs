@@ -345,7 +345,7 @@ export function init(win) {
     const handOver = () => to.getAnimations().forEach(a => a.transitionProperty && a.finish());
     to.setAttribute("aether-lens-moving", "");
     handOver();
-    const { slide, duration } = flow(lens, start, end);
+    const { slide, duration } = flow(lens, start, end, { hold: true });
     // The name the glass arrives at takes the theme's colour as it gets there; the one it left
     // lets it go as it leaves.
     // (At once, the one left as the glass leaves it and the other as it arrives: a colour can't

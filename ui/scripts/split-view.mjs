@@ -25,7 +25,7 @@ const { PictureInPicture } = ChromeUtils.importESModule("resource://gre/modules/
 const { CustomizableUI } = ChromeUtils.importESModule("moz-src:///browser/components/customizableui/CustomizableUI.sys.mjs");
 import { tr } from "./l10n.mjs";
 import { SPRING } from "./tab-lens.mjs";
-import { moveAndStretch } from "./motion.mjs";
+import { moveAndStretch, startWhenDrawn } from "./motion.mjs";
 import { commandById, shortcutsOf } from "./commands.mjs";
 
 const WIDGET = "aether-split-view";
@@ -364,7 +364,7 @@ export function init(win) {
     if (name.textContent !== shown.label) name.textContent = shown.label;
     // Another of its pages named (not a page's own name changing as it loads): the name comes in.
     if (face.aetherShown && face.aetherShown !== shown && !reducedMotion.matches) {
-      name.animate([{ opacity: 0, translate: "0 3px" }, { opacity: 1, translate: "0 0" }], { duration: 200, easing: "cubic-bezier(0.2, 0.8, 0.3, 1)" });
+      startWhenDrawn(name.animate([{ opacity: 0, translate: "0 3px" }, { opacity: 1, translate: "0 0" }], { duration: 200, easing: "cubic-bezier(0.2, 0.8, 0.3, 1)" }));
     }
     face.aetherShown = shown;
     // (Its pages' names, when there's no preview to show.)
@@ -719,8 +719,10 @@ export function init(win) {
     const glide = (panel, from, to) => {
       for (const running of panel.getAnimations()) if (running.id === GLIDE) running.cancel();
       if (!to.width || !to.height || same(from, to)) return;
-      panel.animate([{ transform: moveAndStretch(panel, (from.left - to.left) * area.width, (from.top - to.top) * area.height, from.width / to.width, from.height / to.height) },
-                     { transform: "none" }], { id: GLIDE, duration: 400, easing: SPRING });
+      // (Started once drawn: made as the pages are laid out anew, it was a frame or two on its way
+      // before it was first seen. scripts/motion.mjs.)
+      startWhenDrawn(panel.animate([{ transform: moveAndStretch(panel, (from.left - to.left) * area.width, (from.top - to.top) * area.height, from.width / to.width, from.height / to.height) },
+                     { transform: "none" }], { id: GLIDE, duration: 400, easing: SPRING }));
     };
     const moving = !reducedMotion.matches && !doc.documentElement.hasAttribute("inDOMFullscreen");
     const panels = sv ? sv.tabs.map(tab => [tab, doc.getElementById(tab.linkedPanel)]).filter(([, p]) => p) : [];

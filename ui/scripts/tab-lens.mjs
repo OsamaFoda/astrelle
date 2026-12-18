@@ -2,9 +2,8 @@
 // tab you left like a drop of liquid, reaching ahead and drawing itself after (flow, below), and
 // settles. It glides beneath the names of the tabs in between. Switched off with the aether.tabLens
 // pref (in Astrelle Settings), and still when the computer asks for reduced motion.
-//
-// (glide, a slide and a stretch as two animations that end on the element's own style, is how the
-// panes of a split view move.)
+
+import { startWhenDrawn } from "./motion.mjs";
 
 const PREF = "aether.tabLens";
 // A soft spring: glides in, overshoots by about 1% and settles (damping 0.82).
@@ -32,7 +31,7 @@ const springAt = (damping, settle) => {
 // goes from where it was to where it rests, so between boxes of different sizes (a pinned tab and
 // a row) it changes shape on the way. One animation of moving and stretching, on the graphics card,
 // its frames worked out from the two springs; it ends on the element's own style.
-export function flow(moving, start, end, { stretchSize = true } = {}) {
+export function flow(moving, start, end, { stretchSize = true, hold = false } = {}) {
   const from = stretchSize ? start : { left: start.left + (start.width - end.width) / 2, top: start.top + (start.height - end.height) / 2, width: end.width, height: end.height };
   const centre = box => [box.left + box.width / 2, box.top + box.height / 2];
   const [fx, fy] = centre(from), [ex, ey] = centre(end);
@@ -76,39 +75,14 @@ export function flow(moving, start, end, { stretchSize = true } = {}) {
       : { translate: `${tx.toFixed(2)}px ${ty.toFixed(2)}px`, scale: `${sx.toFixed(4)} ${sy.toFixed(4)}`, offset: i / steps });
   }
   const slide = moving.animate(keyframes, { id: "aether-lens", duration, fill: "backwards" });
-  // Its trip starts now, where it was till then. (Made in a frame that switching tabs had held up,
-  // 20 ms and more, it took the time that frame was due as its start, and set off that far into
-  // its way: its first frames were never seen.)
-  slide.startTime = moving.ownerDocument.defaultView.performance.now();
-  return { slide, duration };
-}
-
-// A glass's trip to where `moving` rests (`end`) from `start` (both boxes on screen): a slide on
-// the spring, and a stretch. Longer trips stretch more, along the way the glass travels, and thin
-// out across it. Between boxes of very different sizes (a pinned tab and a row; a short name and a
-// long one) the change of size is the stretch: it grows or shrinks in step with the slide, on the
-// same spring, so both its edges move steadily one way. Neither names an end value: each ends on
-// the element's own style. The tab highlight, the workspaces' glass, and so the same rhythm.
-export function glide(moving, start, end, { stretchSize = true } = {}) {
-  const dx = start.left + start.width / 2 - (end.left + end.width / 2);
-  const dy = start.top + start.height / 2 - (end.top + end.height / 2);
-  const distance = Math.hypot(dx, dy);
-  const duration = glideTime(distance);
-  const stretch = Math.min(1 + distance / 1200, 1.15);
-  const [midX, midY] = Math.abs(dy) > Math.abs(dx) ? [1 / Math.sqrt(stretch), stretch] : [stretch, 1 / Math.sqrt(stretch)];
-  const slide = moving.animate([{ translate: `${dx}px ${dy}px`, offset: 0 }], { id: "aether-lens", duration, easing: SPRING });
-  const [sx, sy] = stretchSize ? [start.width / end.width, start.height / end.height] : [1, 1];
-  if (Math.abs(sx - 1) > 0.25 || Math.abs(sy - 1) > 0.25) {
-    moving.animate([{ scale: `${sx} ${sy}`, offset: 0 }], { id: "aether-lens", duration, easing: SPRING });
-  } else {
-    // (It's relaxed by nine tenths of the way, and holds still to the end: a separate, shorter
-    // animation would finish on its own, and each finishing has the window drawn once more.)
-    moving.animate([
-      { scale: `${sx} ${sy}`, easing: SWELL },
-      { scale: `${midX} ${midY}`, offset: 0.36, easing: SWELL },
-      { scale: "1 1", offset: 0.9 },
-    ], { id: "aether-lens", duration });
-  }
+  // Its trip starts whole. (Made in the frame after switching tabs had held the window up, it took
+  // the time that frame was due as its start and set off 20 ms and more into its way, its first
+  // frames never seen.) A glass that rests in its own place (`hold`: a stand-in in the list, the
+  // workspaces') waits for the frame it's first drawn in (scripts/motion.mjs); a tab's own starts
+  // now (by its first frame, a frame on, it's barely begun: it eases out), as the tab it's in may be
+  // moving meanwhile (the tabs under one you've closed gliding up), and it would ride along.
+  if (hold) startWhenDrawn(slide);
+  else slide.startTime = moving.ownerDocument.defaultView.performance.now();
   return { slide, duration };
 }
 
@@ -211,7 +185,7 @@ export function init(win) {
 
       if (!toTile) to.setAttribute("aether-lens-moving", "");
       // A tab that's still opening grows on, and a stretch would grow with it: no change of size.
-      const { slide } = flow(moving, start, end, { stretchSize: !opening });
+      const { slide } = flow(moving, start, end, { stretchSize: !opening, hold: moving === standIn });
       slide.finished.catch(() => {}).finally(() => {
         if (moving === standIn) land();
         if (!glass.getAnimations().some(a => a.id === "aether-lens" && a.playState === "running")) {
