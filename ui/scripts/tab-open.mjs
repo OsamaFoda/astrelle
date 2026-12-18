@@ -16,6 +16,8 @@ import { whenStill } from "./motion.mjs";
 // stops drawing a tab's page the moment you leave it (a split view's, a print preview's and a
 // picture-in-picture page it keeps drawing, by asking this).
 const dissolving = new WeakSet();
+const FADE = 180; // ms the new page takes to fade in
+const HOLD = 1500; // ms a fade may hold where it ends, waiting to be put away
 let kept = false;
 function keepDrawing() {
   if (kept) return;
@@ -195,7 +197,10 @@ export function init(win) {
     const coming = panelsOf(tab);
     if (coming.some(panel => going.includes(panel))) return;
     // The new pages, from nothing: held there till they've all drawn (400 ms at most), then faded in.
-    const fades = coming.map(panel => panel.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 180, easing: "cubic-bezier(0.2, 0.8, 0.3, 1)" }));
+    // (Each fade then holds where it ends till it's put away, below, once nothing moves: an end of a
+    // fade on a whole page has the window's picture made anew, and that cost a frame, 220 ms in,
+    // with the highlight still on its way.)
+    const fades = coming.map(panel => panel.animate([{ opacity: 0, easing: "cubic-bezier(0.2, 0.8, 0.3, 1)" }, { opacity: 1, offset: FADE / HOLD }, { opacity: 1 }], HOLD));
     for (const fade of fades) fade.pause();
     for (const panel of going) {
       panel.classList.add("aether-going");
@@ -209,16 +214,14 @@ export function init(win) {
       if (running !== mine) return;
       win.clearTimeout(mine.timer);
       for (const fade of fades) fade.play();
-      Promise.all(fades.map(fade => fade.finished)).then(() => {
-        if (running !== mine) return;
-        // Into a split view, the page you left showed between its pages, then went at once: it
-        // fades away from there. And it's put away once nothing moves: done with the tab
-        // highlight still on its way (200 ms in), it cost that frame.
-        if (coming.length > 1) {
-          mine.outs = going.map(panel => panel.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160, easing: "ease-out", fill: "forwards" }));
-        }
-        return Promise.all(mine.outs.map(out => out.finished)).then(() => whenStill(win)).then(() => running === mine && end());
-      }).catch(() => {});
+      // Into a split view, the page you left showed between its pages, then went at once: it fades
+      // away from there as they come in. (Made with their fades, in a frame that's busy anyway:
+      // made once they'd come, its start cost a frame of its own.) And it's put away once nothing
+      // moves: done with the tab highlight still on its way (200 ms in), it cost that frame.
+      if (coming.length > 1) {
+        mine.outs = going.map(panel => panel.animate([{ opacity: 1 }, { opacity: 1, offset: 90 / HOLD, easing: "ease-out" }, { opacity: 0, offset: 240 / HOLD }, { opacity: 0 }], HOLD));
+      }
+      new Promise(r => win.setTimeout(r, 240)).then(() => whenStill(win)).then(() => running === mine && end());
     };
     mine.timer = win.setTimeout(go, 400);
     for (const panel of coming) {
