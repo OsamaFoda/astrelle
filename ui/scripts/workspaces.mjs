@@ -326,15 +326,23 @@ export function init(win) {
   // short one and a long one, the change of length is the stretch, in step with the slide, so both
   // its ends move steadily one way. The names' colours change as it goes, not before it leaves. A
   // stand-in makes the trip, as the buttons are new each time; the button's own glass waits.
-  function slideGlass(item, start, to, left) {
+  // (The trip the glass is on, or was last: switching again on its way, it sets off from where it
+  // is, at its speed, as the tabs' does.)
+  let trip = null;
+  function slideGlass(item, rested, to, left) {
     if (!Services.prefs.getBoolPref("aether.tabLens", true) || win.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    if (!start.width) return;
+    const now = win.performance.now();
+    const going = trip?.at(now);
+    trip?.slide.cancel();
+    trip = null;
+    const start = going ?? { box: rested };
+    if (!start.box.width) return;
     const end = to.getBoundingClientRect();
     const box = item.getBoundingClientRect();
-    const dx = start.left + start.width / 2 - (end.left + end.width / 2);
-    const dy = start.top + start.height / 2 - (end.top + end.height / 2);
+    const dx = start.box.left + start.box.width / 2 - (end.left + end.width / 2);
+    const dy = start.box.top + start.box.height / 2 - (end.top + end.height / 2);
     const distance = Math.hypot(dx, dy);
-    if (!end.width || distance < 1 || distance > 2000) return;
+    if (!end.width || (distance < 1 && !going) || distance > 2000) return;
     item.querySelector(".aether-ws-lens")?.remove();
     const lens = doc.createElement("div");
     lens.className = "aether-ws-lens";
@@ -345,7 +353,9 @@ export function init(win) {
     const handOver = () => to.getAnimations().forEach(a => a.transitionProperty && a.finish());
     to.setAttribute("aether-lens-moving", "");
     handOver();
-    const { slide, duration } = flow(lens, start, end, { hold: true });
+    const made = flow(lens, start, end, { hold: true, at: now });
+    const { slide, duration } = made;
+    trip = made.trip;
     // The name the glass arrives at takes the theme's colour as it gets there; the one it left
     // lets it go as it leaves.
     // (At once, the one left as the glass leaves it and the other as it arrives: a colour can't

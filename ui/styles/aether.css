@@ -2119,9 +2119,11 @@ tab-group > tab-split-view-wrapper[aether-one] > .aether-split-group-line {
   transform: scale(0.94);
 }
 
+/* (No shadow under it, nor under the glass sliding to it: as the tabs' highlight, a shadow sliding
+ * with it looked as though it trailed it.) */
 .aether-ws[active] {
   background: var(--aether-sheen), var(--aether-glass);
-  box-shadow: var(--aether-rim), var(--aether-shadow);
+  box-shadow: var(--aether-rim);
   color: var(--aether-accent);
   font-weight: 600;
 }
@@ -2137,7 +2139,7 @@ tab-group > tab-split-view-wrapper[aether-one] > .aether-split-group-line {
   z-index: -1;
   border-radius: 8px;
   background: var(--aether-sheen), var(--aether-glass);
-  box-shadow: var(--aether-rim), var(--aether-shadow);
+  box-shadow: var(--aether-rim);
   pointer-events: none;
 }
 
@@ -2577,6 +2579,12 @@ tab-group > tab-split-view-wrapper[aether-one] > .aether-split-group-line {
     border: none !important;
     background: var(--aether-liquid-fill) !important;
     box-shadow: var(--aether-liquid-light), var(--aether-liquid-drop) !important;
+  }
+
+  /* (The workspace's without the drop: as in Standard, above.) */
+  .aether-ws[active],
+  .aether-ws-lens {
+    box-shadow: var(--aether-liquid-light) !important;
   }
 
   /* (The tab you're on and the highlight on its way lit brighter, and no shadow under them: as in
