@@ -1,21 +1,29 @@
-// The sliding tab highlight: when you switch tabs, the selected tab's glass flows over from the
-// tab you left like a drop of liquid, reaching ahead and drawing itself after (flow, below), and
-// settles. It's one thing that moves, with a place and a speed at every moment: switching again on
-// its way, it sets off from where it is at the speed it has, bending toward the new tab (it used to
-// jump back to where its last trip had begun, the place Firefox still had for it). It glides
-// beneath the names of the tabs in between, and over the list when the list scrolls to show the
-// tab. Switched off with the aether.tabLens pref (in Astrelle Settings), and still when the
+// The sliding tab highlight: when you switch tabs, the selected tab's glass slides over from the
+// tab you left on a soft spring, swelling a little along the way like a drop of liquid, and settles
+// (flow, below). It's one thing that moves, with a place and a speed at every moment: switching
+// again on its way, it sets off from where it is at the speed it has, bending toward the new tab
+// (it used to jump back to where its last trip had begun, the place Firefox still had for it). It
+// glides beneath the names of the tabs in between, and over the list when the list scrolls to show
+// the tab. Switched off with the aether.tabLens pref (in Astrelle Settings), and still when the
 // computer asks for reduced motion.
 
 import { startWhenDrawn } from "./motion.mjs";
 
 const PREF = "aether.tabLens";
 // A soft spring: glides in, overshoots by about 1% and settles (damping 0.82).
-export const SPRING = `linear(${Array.from({ length: 41 }, (_, i) => {
+const SPRING_AT = Array.from({ length: 41 }, (_, i) => {
   const t = i / 40, damping = 0.82, stiffness = 6.1, wobble = stiffness * Math.sqrt(1 - damping ** 2);
   const x = 1 - Math.exp(-damping * stiffness * t) * (Math.cos(wobble * t) + (damping * stiffness / wobble) * Math.sin(wobble * t));
-  return i === 40 ? 1 : x.toFixed(4);
-}).join(", ")})`;
+  return i === 40 ? 1 : +x.toFixed(4);
+});
+export const SPRING = `linear(${SPRING_AT.join(", ")})`;
+// How far along the spring is (0 to 1) at p of its way, as SPRING has it.
+const springAt = p => {
+  if (p <= 0) return 0;
+  if (p >= 1) return 1;
+  const i = Math.floor(p * 40), f = p * 40 - i;
+  return SPRING_AT[i] + (SPRING_AT[i + 1] - SPRING_AT[i]) * f;
+};
 export const SWELL = "cubic-bezier(0.45, 0, 0.55, 1)";
 
 // How long a glide takes: longer trips a little longer.
@@ -33,45 +41,49 @@ export const spring = (x0, v0, x1, damping, settle) => {
   };
 };
 
-const TRAIL = 1.32; // how much longer the edge behind takes to settle than the one ahead
 const FRAME = 1000 / 120; // a frame of a 120 Hz screen, ms
 
-// One way the glass goes (across, or down): its two edges, the one ahead on a quicker, livelier
-// spring that overshoots a little, the one behind on a slower one, both setting off at once from
-// where they are at the speed they have; and the size it would have still, settling on a calm one.
-// The edges' gap beyond that size is its stretch, no more than about half that size (36 px at
-// most), easing into it; not at all into a tab that's still opening, growing as it goes (the
-// stretch would grow with it). At t ms: its middle, its size, and how stretched it is.
-const way = (lo0, hi0, vlo, vhi, lo1, hi1, settle, stretchSize) => {
-  const moves = (lo1 + hi1 - lo0 - hi0) / 2;
-  const ahead = (x0, v0, x1) => spring(x0, v0, x1, 0.7, settle);
-  const behind = (x0, v0, x1) => spring(x0, v0, x1, 0.92, settle * TRAIL);
-  const lo = moves < -0.5 ? ahead(lo0, vlo, lo1) : behind(lo0, vlo, lo1);
-  const hi = moves > 0.5 ? ahead(hi0, vhi, hi1) : behind(hi0, vhi, hi1);
-  const own = spring(hi0 - lo0, vhi - vlo, hi1 - lo1, 0.98, settle * TRAIL);
-  return t => {
-    const [l] = lo(t), [h] = hi(t), [n] = own(t);
-    const most = stretchSize ? Math.min(n * 0.55, 36) : 0;
-    const size = most ? n + most * Math.tanh((h - l - n) / most) : n;
-    return [(l + h) / 2, size, size / n];
-  };
+// SWELL's curve, cubic-bezier(0.45, 0, 0.55, 1): how far along (0 to 1) at p of the way.
+const swellAt = p => {
+  const curve = (a, b, u) => 3 * a * u * (1 - u) ** 2 + 3 * b * u * u * (1 - u) + u ** 3;
+  let lo = 0, hi = 1;
+  for (let i = 0; i < 20; i++) {
+    const mid = (lo + hi) / 2;
+    if (curve(0.45, 0.55, mid) < p) lo = mid;
+    else hi = mid;
+  }
+  return curve(0, 1, (lo + hi) / 2);
 };
 
 // The glass's box at each moment of a trip from `from` (its edges moving at `speed`) to `end`,
-// whose springs settle in about `settle` ms: thinner across as it stretches along (a little); what's
-// left of its way at the end faded out over its last quarter, so it lands without a snap. Also
-// how far it gets between two frames at most, against its own length then (over 1, a frame's
-// picture of it wouldn't touch the last one's: copies, not one thing moving).
-const plan = (from, speed, end, settle, stretchSize) => {
-  const across = way(from.left, from.left + from.width, speed.left, speed.right, end.left, end.left + end.width, settle, stretchSize);
-  const down = way(from.top, from.top + from.height, speed.top, speed.bottom, end.top, end.top + end.height, settle, stretchSize);
-  const duration = Math.round(settle * TRAIL * 1.18);
+// over `duration` ms: it slides on the soft spring (SPRING's, damping 0.82), and on the way it
+// swells along the way it travels, longer trips more (15% at most), thinning across, relaxed by
+// nine tenths of the way; between boxes of very different sizes (a pinned tab and a row; a short
+// name and a long one) the change of size is the swell, on the same spring, so both its edges move
+// steadily one way. Not at all for a tab still opening, growing as it goes (the swell would grow
+// with it). What's left of its way at the end fades out over its last quarter, so it lands without
+// a snap. Also how far it gets between two frames at most, against its own length then (over 1, a
+// frame's picture of it wouldn't touch the last one's: copies, not one thing moving).
+const plan = (from, speed, end, duration, stretchSize) => {
+  const settle = duration * 0.8; // (SPRING's settling, within 2%, over a glide of `duration`)
+  const along = (x0, v0, x1) => spring(x0, v0, x1, 0.82, settle);
+  const cx = along(from.left + from.width / 2, (speed.left + speed.right) / 2, end.left + end.width / 2);
+  const cy = along(from.top + from.height / 2, (speed.top + speed.bottom) / 2, end.top + end.height / 2);
+  const w = along(from.width, speed.right - speed.left, end.width), h = along(from.height, speed.bottom - speed.top, end.height);
+  const dx = end.left + end.width / 2 - (from.left + from.width / 2), dy = end.top + end.height / 2 - (from.top + from.height / 2);
+  const alike = Math.abs(from.width / end.width - 1) <= 0.25 && Math.abs(from.height / end.height - 1) <= 0.25;
+  const stretch = stretchSize && alike ? Math.min(1 + Math.hypot(dx, dy) / 1200, 1.15) : 1;
+  const down = Math.abs(dy) > Math.abs(dx);
+  const swell = t => {
+    const p = t / duration;
+    return 1 + (stretch - 1) * (p <= 0 ? 0 : p < 0.36 ? swellAt(p / 0.36) : p < 0.9 ? 1 - swellAt((p - 0.36) / 0.54) : 0);
+  };
   const fade = duration / 4;
   const at = t => {
     if (t >= duration) return { left: end.left, top: end.top, width: end.width, height: end.height };
-    const [cx, w, stretchedX] = across(t), [cy, h, stretchedY] = down(t);
-    const width = w / Math.pow(Math.max(stretchedY, 1), 0.12), height = h / Math.pow(Math.max(stretchedX, 1), 0.12);
-    const box = { left: cx - width / 2, top: cy - height / 2, width, height };
+    const k1 = swell(t), [x] = cx(t), [y] = cy(t);
+    const width = w(t)[0] * (down ? 1 / Math.sqrt(k1) : k1), height = h(t)[0] * (down ? k1 : 1 / Math.sqrt(k1));
+    const box = { left: x - width / 2, top: y - height / 2, width, height };
     const u = (t - (duration - fade)) / fade;
     if (u <= 0) return box;
     const k = 1 - u * u * (3 - 2 * u);
@@ -81,49 +93,96 @@ const plan = (from, speed, end, settle, stretchSize) => {
   let apart = 0;
   for (let t = FRAME; t <= duration; t += 4) {
     const a = at(t - FRAME), b = at(t);
-    const dx = b.left + b.width / 2 - a.left - a.width / 2, dy = b.top + b.height / 2 - a.top - a.height / 2;
-    const length = Math.abs(dy) >= Math.abs(dx) ? Math.min(a.height, b.height) : Math.min(a.width, b.width);
-    apart = Math.max(apart, Math.hypot(dx, dy) / length);
+    const ddx = b.left + b.width / 2 - a.left - a.width / 2, ddy = b.top + b.height / 2 - a.top - a.height / 2;
+    const length = Math.abs(ddy) >= Math.abs(ddx) ? Math.min(a.height, b.height) : Math.min(a.width, b.width);
+    apart = Math.max(apart, Math.hypot(ddx, ddy) / length);
   }
   return { at, duration, apart };
 };
 
+// The trip from rest, as it's drawn (flow, below): a slide on SPRING and, as its own animation, the
+// swell along the way it travels, longer trips more (15% at most), thinning across, relaxed by nine
+// tenths of the way; between boxes of very different sizes (a pinned tab and a row; a short name
+// and a long one) the change of size instead, on the same spring, so both its edges move steadily
+// one way. Its box at each moment, and how far it gets between two frames (as plan's).
+const glidePlan = (from, end, duration, stretchSize) => {
+  const dx = from.left + from.width / 2 - (end.left + end.width / 2), dy = from.top + from.height / 2 - (end.top + end.height / 2);
+  const stretch = Math.min(1 + Math.hypot(dx, dy) / 1200, 1.15);
+  const [midX, midY] = Math.abs(dy) > Math.abs(dx) ? [1 / Math.sqrt(stretch), stretch] : [stretch, 1 / Math.sqrt(stretch)];
+  const [sx, sy] = stretchSize ? [from.width / end.width, from.height / end.height] : [1, 1];
+  const alike = Math.abs(sx - 1) <= 0.25 && Math.abs(sy - 1) <= 0.25;
+  const lerp = (a, b, f) => a + (b - a) * f;
+  const scale = (s0, mid, p) => (!alike ? lerp(s0, 1, springAt(p))
+    : p < 0.36 ? lerp(s0, mid, swellAt(p / 0.36)) : p < 0.9 ? lerp(mid, 1, swellAt((p - 0.36) / 0.54)) : 1);
+  const at = t => {
+    const p = Math.min(1, Math.max(0, t / duration)), k = 1 - springAt(p);
+    const width = end.width * scale(sx, midX, p), height = end.height * scale(sy, midY, p);
+    const x = end.left + end.width / 2 + dx * k, y = end.top + end.height / 2 + dy * k;
+    return { left: x - width / 2, top: y - height / 2, width, height };
+  };
+  const draw = (moving, fill) => [
+    moving.animate([{ translate: `${dx}px ${dy}px`, offset: 0 }], { id: "aether-lens", duration, easing: SPRING, fill }),
+    alike
+      ? moving.animate([{ scale: `${sx} ${sy}`, easing: SWELL }, { scale: `${midX} ${midY}`, offset: 0.36, easing: SWELL }, { scale: "1 1", offset: 0.9 }], { id: "aether-lens", duration, fill })
+      : moving.animate([{ scale: `${sx} ${sy}`, offset: 0 }], { id: "aether-lens", duration, easing: SPRING, fill }),
+  ];
+  let apart = 0;
+  for (let t = FRAME; t <= duration; t += 4) {
+    const a = at(t - FRAME), b = at(t);
+    const ddx = b.left + b.width / 2 - a.left - a.width / 2, ddy = b.top + b.height / 2 - a.top - a.height / 2;
+    const length = Math.abs(ddy) >= Math.abs(ddx) ? Math.min(a.height, b.height) : Math.min(a.width, b.width);
+    apart = Math.max(apart, Math.hypot(ddx, ddy) / length);
+  }
+  return { at, apart, draw };
+};
+
 const still = { left: 0, top: 0, right: 0, bottom: 0 };
 
-// The highlight's glass flowing from where it is (`start`: a box it rests in, or { box, speed } on
-// its way, each edge's speed in px a ms) to where `moving` rests (`end`), as a drop would: its
-// leading edge reaches for where it's going first, its trailing edge follows, so on the way it
-// stretches out along its path, then gathers itself there; between boxes of different sizes (a
-// pinned tab and a row) it changes shape on the way. Longer trips take a little longer, more so the
-// longer they are, so that between one frame and the next it never moves further than its own
+// The highlight's glass sliding from where it is (`start`: a box it rests in, or { box, speed } on
+// its way, each edge's speed in px a ms) to where `moving` rests (`end`), swelling a little on the
+// way (plan, above). Longer trips take a little longer; past that, the longest a little longer
+// still, if need be, so that between one frame and the next it never moves further than its own
 // length. One animation of moving and stretching, on the graphics card, its frames worked out from
-// the springs; it ends on the element's own style. With it, the trip: where its glass is at any
+// the spring; it ends on the element's own style. With it, the trip: where its glass is at any
 // moment, and how fast it's going (`at`), for the next trip to set off from. `anchor`: the list
 // `moving` is in, which may scroll meanwhile ({ scroller, vertical }); `at`: the moment `start` is
 // where the glass was (performance.now's clock), now if not given.
 export function flow(moving, start, end, { stretchSize = true, hold = false, anchor = null, at: when = null } = {}) {
   const win = moving.ownerDocument.defaultView;
   const box0 = start.box ?? start, speed = start.speed ?? still;
-  const from = stretchSize ? box0 : { left: box0.left + (box0.width - end.width) / 2, top: box0.top + (box0.height - end.height) / 2, width: end.width, height: end.height };
+  const going = Math.abs(speed.left) + Math.abs(speed.top) + Math.abs(speed.right) + Math.abs(speed.bottom) > 0.01;
   const centre = box => [box.left + box.width / 2, box.top + box.height / 2];
-  const [fx, fy] = centre(from), [ex, ey] = centre(end);
-  let settle = Math.min(230 + 10 * Math.sqrt(Math.hypot(ex - fx, ey - fy)), 640);
-  let path = plan(from, speed, end, settle, stretchSize);
-  for (let tries = 0; path.apart > 0.9 && tries < 4; tries++) path = plan(from, speed, end, (settle *= 1.15), stretchSize);
-  const { at, duration } = path;
-  const keyframes = [];
-  // (A frame of its way every 4 ms: between them it moves on straight lines, which at 120 frames a
-  // second, worked out every 16 ms, had its speed change in steps.)
-  const [rx, ry] = centre(end);
-  const steps = Math.max(24, Math.round(duration / 4));
-  for (let i = 0; i <= steps; i++) {
-    const box = at((duration * i) / steps);
-    const [cx, cy] = centre(box);
-    keyframes.push(i === steps
-      ? { translate: "0px 0px", scale: "1 1", offset: 1 }
-      : { translate: `${(cx - rx).toFixed(2)}px ${(cy - ry).toFixed(2)}px`, scale: `${(box.width / end.width).toFixed(4)} ${(box.height / end.height).toFixed(4)}`, offset: i / steps });
+  const [fx, fy] = centre(box0), [ex, ey] = centre(end);
+  let duration = glideTime(Math.hypot(ex - fx, ey - fy));
+  // From rest, the slide and the swell (glidePlan), each an animation of a few keyframes: worked
+  // out as one every 4 ms, a trip was drawn in costlier frames, and on a screen of twice the pixels
+  // missed twice as many. On its way already, its way worked out from the spring with the speed it
+  // has (plan), a frame of it every 4 ms (between them it moves on straight lines: every 16 ms, its
+  // speed changed in steps). (A tab that's still opening grows on, and a stretch would grow with
+  // it: its glass keeps its own size.)
+  const from = stretchSize || !going ? box0 : { left: box0.left + (box0.width - end.width) / 2, top: box0.top + (box0.height - end.height) / 2, width: end.width, height: end.height };
+  const planned = () => (going ? plan(from, speed, end, duration, stretchSize) : glidePlan(from, end, duration, stretchSize));
+  let path = planned();
+  for (let tries = 0; path.apart > 0.9 && tries < 8; tries++) {
+    duration *= 1.15;
+    path = planned();
   }
-  const slide = moving.animate(keyframes, { id: "aether-lens", duration, fill: "backwards" });
+  let slides;
+  if (going) {
+    const [rx, ry] = centre(end), keyframes = [];
+    const steps = Math.max(24, Math.round(duration / 4));
+    for (let i = 0; i <= steps; i++) {
+      const box = path.at((duration * i) / steps);
+      const [cx, cy] = centre(box);
+      keyframes.push(i === steps
+        ? { translate: "0px 0px", scale: "1 1", offset: 1 }
+        : { translate: `${(cx - rx).toFixed(2)}px ${(cy - ry).toFixed(2)}px`, scale: `${(box.width / end.width).toFixed(4)} ${(box.height / end.height).toFixed(4)}`, offset: i / steps });
+    }
+    slides = [moving.animate(keyframes, { id: "aether-lens", duration, fill: "backwards" })];
+  } else {
+    slides = path.draw(moving, "backwards");
+  }
+  const [slide] = slides;
   // Its trip starts whole. (Made in the frame after switching tabs had held the window up, it took
   // the time that frame was due as its start and set off 20 ms and more into its way, its first
   // frames never seen.) A glass that rests in its own place (`hold`: a stand-in in the list, the
@@ -132,9 +191,8 @@ export function flow(moving, start, end, { stretchSize = true, hold = false, anc
   // moving meanwhile (the tabs under one you've closed gliding up), and it would ride along. So
   // does one already on its way: it mustn't stop for those frames, and sets off from that moment,
   // not once its way is worked out (by then it would be a little further on).
-  const going = Math.abs(speed.left) + Math.abs(speed.top) + Math.abs(speed.right) + Math.abs(speed.bottom) > 0.01;
-  if (hold && !going) startWhenDrawn(slide);
-  else slide.startTime = when ?? win.performance.now();
+  if (hold && !going) startWhenDrawn(...slides);
+  else for (const animation of slides) animation.startTime = when ?? win.performance.now();
   // Where the list it's in has scrolled since (the glass with it).
   const scrolled = () => {
     if (!anchor) return [0, 0];
@@ -143,7 +201,8 @@ export function flow(moving, start, end, { stretchSize = true, hold = false, anc
   };
   if (anchor) anchor.from = anchor.scroller[anchor.vertical ? "scrollTop" : "scrollLeft"];
   const trip = {
-    slide, duration,
+    slide, slides, duration,
+    cancel: () => slides.forEach(animation => animation.cancel()),
     // At t (on performance.now's clock), while it's on its way: where its glass is (in the
     // window), and each edge's speed (px a ms). Null once it's there, or called off.
     at(t) {
@@ -152,7 +211,7 @@ export function flow(moving, start, end, { stretchSize = true, hold = false, anc
       const t0 = slide.startTime === null ? -1 : t - slide.startTime;
       if (t0 >= duration) return null;
       const [dx, dy] = scrolled();
-      const now = Math.max(t0, 0), a = at(Math.max(now - 1, 0)), b = at(now), c = at(now + 1), per = now + 1 - Math.max(now - 1, 0);
+      const now = Math.max(t0, 0), a = path.at(Math.max(now - 1, 0)), b = path.at(now), c = path.at(now + 1), per = now + 1 - Math.max(now - 1, 0);
       return {
         box: { left: b.left + dx, top: b.top + dy, width: b.width, height: b.height },
         speed: t0 < 0 ? still : {
@@ -162,7 +221,7 @@ export function flow(moving, start, end, { stretchSize = true, hold = false, anc
       };
     },
   };
-  return { slide, duration, trip };
+  return { slide, slides, duration, trip };
 }
 
 // Where a tab's glass is: its own, or for a page of a split view the split view's, its row in the
@@ -274,7 +333,7 @@ export function init(win) {
       // was going to isn't the one you're on now); or resting on the tab you left.
       const now = win.performance.now();
       const going = trip?.at(now);
-      trip?.slide.cancel();
+      trip?.cancel();
       trip = null;
       // Back to a tab whose glass is still on its way: measured where it rests, not mid-slide.
       for (const running of glass.getAnimations()) {
@@ -327,7 +386,7 @@ export function init(win) {
       // A tab that's still opening grows on, and a stretch would grow with it: no change of size.
       const made = flow(moving, start, end, { stretchSize: !opening, hold: moving === standIn, anchor: moving === glass && inList(glass) ? { scroller, vertical } : null, at: now });
       trip = made.trip;
-      made.slide.finished.catch(() => {}).finally(() => {
+      Promise.all(made.slides.map(a => a.finished)).catch(() => {}).finally(() => {
         // (Over a list still scrolling: once it's stopped, the tab is where the glass landed.)
         if (moving === standIn) {
           if (scrollBy) whenScrolled(scroller, vertical, () => moving === standIn && land());

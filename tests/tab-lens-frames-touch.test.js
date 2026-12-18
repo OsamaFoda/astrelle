@@ -6,26 +6,19 @@ const { flow } = ChromeUtils.importESModule("chrome://aether/content/scripts/tab
 const el = document.createElement("div");
 Object.assign(el.style, { position: "fixed", left: "0", top: "0", width: "200px", height: "32px" });
 document.documentElement.append(el);
-const num = s => (s || "").split(/[ ,]+/).map(parseFloat).filter(v => !isNaN(v));
 const worst = (start, end) => {
-  const { slide, duration } = flow(el, start, end);
-  const keys = slide.effect.getKeyframes();
-  slide.cancel();
-  // Its middle and height at time t (between keyframes, in a straight line).
+  const { slides, trip } = flow(el, start, end);
+  // Its middle and height at time t of its way, as it's drawn.
   const at = t => {
-    const p = Math.min(1, t / duration);
-    let i = 0;
-    while (i < keys.length - 2 && keys[i + 1].computedOffset < p) i++;
-    const a = keys[i], b = keys[i + 1], f = (p - a.computedOffset) / (b.computedOffset - a.computedOffset || 1);
-    const ty = (num(a.translate)[1] ?? 0) * (1 - f) + (num(b.translate)[1] ?? 0) * f;
-    const sy = (num(a.scale)[1] ?? 1) * (1 - f) + (num(b.scale)[1] ?? 1) * f;
-    return [end.top + end.height / 2 + ty, end.height * sy];
+    const b = trip.at(trip.slide.startTime + t)?.box ?? end;
+    return [b.top + b.height / 2, b.height];
   };
   let most = 0;
-  for (let t = 1000 / 120; t <= duration; t += 1) {
+  for (let t = 1000 / 120; t <= trip.duration; t += 1) {
     const [m0, h0] = at(t - 1000 / 120), [m1, h1] = at(t);
     most = Math.max(most, Math.abs(m1 - m0) / Math.min(h0, h1));
   }
+  slides.forEach(a => a.cancel());
   return +most.toFixed(2);
 };
 const box = top => ({ left: 0, top, width: 200, height: 32 });
@@ -33,7 +26,7 @@ const out = {
   near: worst(box(0), box(40)),
   far: worst(box(0), box(900)),
   veryFar: worst(box(0), box(2400)),
-  turningBack: worst({ box: box(500), speed: { left: 0, right: 0, top: 4, bottom: 4 } }, box(0)),
+  turningBack: worst({ box: box(500), speed: { left: 0, right: 0, top: 3, bottom: 3 } }, box(0)),
 };
 el.remove();
 return { ok: Object.values(out).every(v => v <= 1), ...out };

@@ -29,7 +29,7 @@ async function trip(to, toWhat, fromWhat) {
   const [fx, fy] = centre(boxOf(fromWhat));
   gBrowser.selectedTab = tabs[to];
   // (A few frames on: the glass travelling there waits for the frame it's first drawn in.)
-  for (let i = 0; i < 8; i++) await frame();
+  for (let i = 0; i < 5; i++) await frame();
   const standIn = gBrowser.tabContainer.querySelector(":scope > .aether-lens");
   const target = boxOf(toWhat);
   const [tx, ty] = centre(target);

@@ -11,14 +11,17 @@ const tabs = Array.from({ length: 11 }, (_, i) => add("T" + i));
 gBrowser.selectedTab = tabs[0];
 await wait(1200);
 const num = s => (s || "").split(/[ ,]+/).map(parseFloat).filter(v => !isNaN(v));
-// A trip, from its own keyframes: where its glass's middle is (down the list) at time t.
-const record = a => ({ start: a.startTime, d: a.effect.getComputedTiming().duration, k: a.effect.getKeyframes().map(f => ({ o: f.computedOffset, ty: num(f.translate)[1] ?? 0 })) });
+// A trip: its own keyframes and timing, to see where its glass's middle is (down the list) at time t.
+const record = a => ({ start: a.startTime, keys: a.effect.getKeyframes().map(({ offset, easing, translate }) => ({ offset, easing, translate })), timing: a.effect.getTiming() });
+const probe = document.createElement("div");
+document.documentElement.append(probe);
 const middleAt = (trip, rest, t) => {
-  const p = Math.min(1, Math.max(0, (t - trip.start) / trip.d));
-  let i = 0;
-  while (i < trip.k.length - 2 && trip.k[i + 1].o < p) i++;
-  const a = trip.k[i], b = trip.k[i + 1], f = (p - a.o) / (b.o - a.o || 1);
-  return rest.top + rest.height / 2 + a.ty + (b.ty - a.ty) * f;
+  const copy = probe.animate(trip.keys, trip.timing);
+  copy.pause();
+  copy.currentTime = Math.max(0, Math.min(t - trip.start, trip.timing.duration));
+  const ty = num(getComputedStyle(probe).translate)[1] ?? 0;
+  copy.cancel();
+  return rest.top + rest.height / 2 + ty;
 };
 const lens = () => document.getAnimations().find(a => a.id === "aether-lens" && a.playState === "running");
 gBrowser.selectedTab = tabs[10];

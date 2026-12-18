@@ -333,7 +333,7 @@ export function init(win) {
     if (!Services.prefs.getBoolPref("aether.tabLens", true) || win.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const now = win.performance.now();
     const going = trip?.at(now);
-    trip?.slide.cancel();
+    trip?.cancel();
     trip = null;
     const start = going ?? { box: rested };
     if (!start.box.width) return;
