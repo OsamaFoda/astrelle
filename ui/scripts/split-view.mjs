@@ -253,7 +253,8 @@ export function init(win) {
     const others = () => [...tile.parentNode.children].filter(el => el !== tile && el.classList.contains("aether-pinned-split"));
     const move = e => {
       const dx = e.clientX - x0, dy = e.clientY - y0;
-      if (!moving && Math.hypot(dx, dy) < 6) return;
+      // (A drag once the mouse has gone 10 px: a click on a tile whose hand slipped a little is a click.)
+      if (!moving && Math.hypot(dx, dy) < 10) return;
       if (!moving) {
         moving = true;
         tile.setPointerCapture(e.pointerId);
