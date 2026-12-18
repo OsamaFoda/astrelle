@@ -252,8 +252,9 @@ function placeWallpaper() {
   if (!placing) return;
   const top = chromeWindow();
   // The window's pixels in this page's, which are bigger when the page is zoomed.
+  // (Scrolled, the page moves it along, its layer the page's own, newtab.css: put back by as much.)
   const k = top.devicePixelRatio / window.devicePixelRatio;
-  const at = [top.mozInnerScreenX * k - window.mozInnerScreenX, top.mozInnerScreenY * k - window.mozInnerScreenY,
+  const at = [top.mozInnerScreenX * k - window.mozInnerScreenX + window.scrollX, top.mozInnerScreenY * k - window.mozInnerScreenY + window.scrollY,
     top.innerWidth * k, top.innerHeight * k].map(n => `${Math.round(n)}px`);
   if (at.join() !== placed) {
     placed = at.join();
@@ -301,6 +302,7 @@ window.addEventListener("unload", () => {
 }, { once: true });
 document.addEventListener("visibilitychange", startPlacing);
 window.addEventListener("resize", startPlacing);
+window.addEventListener("scroll", startPlacing, { passive: true });
 windowAround.addEventListener("resize", startPlacing);
 windowAround.addEventListener("transitionrun", startPlacing, true);
 document.addEventListener("visibilitychange", () => {

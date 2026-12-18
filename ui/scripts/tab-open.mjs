@@ -5,19 +5,20 @@
 // and fading, on the graphics card. Not for pinned tabs, a session being restored, the window
 // starting, several tabs opening at once, or with reduced motion.
 //
-// Switching tabs, the old page dissolves into the new one (below). A tab group closing or opening in the sidebar the same way: Firefox hides or shows its tabs at
+// Switching tabs, the old page stays till the new one is ready (below). A tab group closing or opening in the sidebar the same way: Firefox hides or shows its tabs at
 // once, and what's under it glides up or down into place (with tabs on top, Firefox narrows and
 // widens them itself); an opened group's tabs fade in as the rest slides off them.
 
 import { SPRING } from "./tab-lens.mjs";
-import { whenStill } from "./motion.mjs";
 
-// The pages being dissolved away as you switch (below) go on being drawn till they've gone: Firefox
-// stops drawing a tab's page the moment you leave it (a split view's, a print preview's and a
-// picture-in-picture page it keeps drawing, by asking this).
+// The pages left as you switch, kept under the new ones (below), go on being drawn till they've
+// gone: Firefox stops drawing a tab's page the moment you leave it (a split view's, a print
+// preview's and a picture-in-picture page it keeps drawing, by asking this).
 const dissolving = new WeakSet();
-const FADE = 180; // ms the new page takes to fade in
-const HOLD = 1500; // ms a fade may hold where it ends, waiting to be put away
+// The new page comes in at once, whole: faded in, both pages were drawn anew on every frame of the
+// fade, whole (on a screen of twice the density, five to twelve screens' worth of pixels a frame,
+// for a fifth of a second), and the tab highlight on its way missed frames just then.
+const UNSEEN = 1500; // ms at most a page switched to is held unseen (it's shown well before)
 let kept = false;
 function keepDrawing() {
   if (kept) return;
@@ -103,15 +104,15 @@ export function init(win) {
       .filter(el => el && el.checkVisibility() && el.getBoundingClientRect().top >= top);
   }
 
-  // Switching tabs, the page you were on dissolves into the new one: it stays, under the new one,
-  // until that one has drawn, and the new one fades in over it. Nothing moves, so two pages alike
+  // Switching tabs, the page you were on stays, under the new one, until that one has drawn, and
+  // the new one then shows, at once (UNSEEN, above). Nothing moves, so two pages alike
   // (two new tabs) show no change at all (the new page used to come a little way from the side of
   // the list its tab was on: between two alike, a jump), and nothing is ever blank (Firefox shows
   // some pages before they've drawn, a split view's always, and the space was empty till they had).
   // To and from a split view (a pinned one's tile, say) the same, all its pages at once. Not between
   // the pages of one split view, nor for a tab closing or the window's own switches as it starts.
   // (From one split view to another, its pages can't stay: they'd share the row with the new ones.
-  // The new ones fade in by themselves.)
+  // The new ones come in by themselves.)
   const doc = win.document;
   keepDrawing();
   win.windowUtils.loadSheetUsingURIString("chrome://aether/content/styles/agent.css", win.windowUtils.AGENT_SHEET);
@@ -176,37 +177,44 @@ export function init(win) {
       browser.docShellIsActive = gBrowser.shouldActivateDocShell(browser);
     }
   };
-  // Done: the old pages go, the new ones are just the pages on show. Or (`keep`: switched again
-  // before the new ones had begun to come in) those are left out, hidden again as Firefox hides
+  // Pages switched to, held unseen: panel → its hold.
+  const holds = new Map();
+  const hold = panel => {
+    holds.get(panel)?.cancel();
+    holds.set(panel, panel.animate({ opacity: [0, 0] }, UNSEEN));
+  };
+  // Let go of: shown, or hidden by Firefox as tabs you've left.
+  const letGo = () => {
+    for (const held of holds.values()) held.cancel();
+    holds.clear();
+  };
+  // Done: the new pages are shown, whole, and the old ones put away, in the same frame. (Kept under
+  // a new page shown, an old one was drawn again on every frame till it went: the new one's hold on
+  // its opacity, kept till then, kept it from being seen as covering it.) Or (`keep`: switched
+  // again before the new ones had come in) those are left out, still unseen till Firefox hides
   // them, and the old ones stay, still showing, for the next to come in over. (Done at once then, a
   // page that hadn't drawn yet, or hadn't its glass under compact mode's sidebar, was shown as it
   // was, again and again, opening tabs quickly.) The pages kept.
   const end = (keep = false) => {
     if (!running) return [];
-    const { going, coming, fades, outs, asked, timer } = running;
+    const { going, coming, asked, timer } = running;
     running = null;
     win.clearTimeout(timer);
     for (const id of asked) drawn.delete(id);
-    if (keep) {
-      for (const fade of fades) fade.cancel();
-      for (const panel of coming) panel.classList.remove("aether-coming");
-      return going.filter(panel => panel.isConnected);
-    }
-    for (const fade of fades) fade.finish();
-    putAway(going);
-    // (Hidden now, back to as they were.)
-    for (const out of outs) out.cancel();
     for (const panel of coming) panel.classList.remove("aether-coming");
+    if (keep) return going.filter(panel => panel.isConnected);
+    letGo();
+    putAway(going);
     win.dispatchEvent(new win.CustomEvent("AstrelleDissolved"));
     return [];
   };
   tabs.addEventListener("TabSelect", () => {
     const tab = gBrowser.selectedTab, was = current;
     current = tab;
-    // (Switched again before it was done: it's done at once, and this one starts from there; before
-    // the new pages had begun to come in, from the pages still showing.)
-    const showing = end(!running?.shown);
+    // (Switched again before the new pages had come in: from the pages still showing.)
+    const showing = end(true);
     const stop = () => {
+      letGo();
       putAway(showing);
       if (showing.length) win.dispatchEvent(new win.CustomEvent("AstrelleDissolved"));
     };
@@ -215,19 +223,15 @@ export function init(win) {
     const going = showing.length ? showing : was.splitview && tab.splitview ? [] : panelsOf(was);
     const coming = panelsOf(tab);
     if (coming.some(panel => going.includes(panel))) return stop();
-    // The new pages, from nothing: held there till they've all drawn (400 ms at most), then faded in.
-    // (Each fade then holds where it ends till it's put away, below, once nothing moves: an end of a
-    // fade on a whole page has the window's picture made anew, and that cost a frame, 220 ms in,
-    // with the highlight still on its way.)
-    const fades = coming.map(panel => panel.animate([{ opacity: 0, easing: "cubic-bezier(0.2, 0.8, 0.3, 1)" }, { opacity: 1, offset: FADE / HOLD }, { opacity: 1 }], HOLD));
-    for (const fade of fades) fade.pause();
+    // The new pages, unseen till they've all drawn (400 ms at most), then shown.
+    for (const panel of coming) hold(panel);
     for (const panel of going) {
       panel.classList.add("aether-going");
       const browser = panel.querySelector("browser");
       if (browser) dissolving.add(browser);
     }
     for (const panel of coming) panel.classList.add("aether-coming");
-    const mine = running = { going, coming, fades, outs: [], asked: [], timer: 0 };
+    const mine = running = { going, coming, asked: [], timer: 0 };
     let waiting = coming.length;
     const go = async () => {
       if (running !== mine || mine.went) return;
@@ -235,17 +239,7 @@ export function init(win) {
       win.clearTimeout(mine.timer);
       // (Under compact mode's sidebar, once each has its glass there too: scripts/hover-glass.mjs.)
       await win.aetherGlassDrawn?.(coming.map(panel => panel.querySelector("browser")).filter(Boolean));
-      if (running !== mine) return;
-      for (const fade of fades) fade.play();
-      mine.shown = true;
-      // Into a split view, the page you left showed between its pages, then went at once: it fades
-      // away from there as they come in. (Made with their fades, in a frame that's busy anyway:
-      // made once they'd come, its start cost a frame of its own.) And it's put away once nothing
-      // moves: done with the tab highlight still on its way (200 ms in), it cost that frame.
-      if (coming.length > 1) {
-        mine.outs = going.map(panel => panel.animate([{ opacity: 1 }, { opacity: 1, offset: 90 / HOLD, easing: "ease-out" }, { opacity: 0, offset: 240 / HOLD }, { opacity: 0 }], HOLD));
-      }
-      new Promise(r => win.setTimeout(r, 240)).then(() => whenStill(win)).then(() => running === mine && end());
+      if (running === mine) end();
     };
     mine.timer = win.setTimeout(go, 400);
     for (const panel of coming) {

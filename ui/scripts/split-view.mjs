@@ -214,8 +214,8 @@ export function init(win) {
   }, true);
   // Leaving a split view for a page on its own, Firefox put the split view's pages away at once but
   // shows the new page only once it's ready, a frame or more later: in between, no page at all, a
-  // blank flash. They stay until it's shown and they've dissolved away into it (scripts/tab-open.mjs),
-  // then go. Back in the split view meanwhile, they just stay.
+  // blank flash. They stay until it's shown over them (scripts/tab-open.mjs), then go. Back in the
+  // split view meanwhile, they just stay.
   const deck = gBrowser.tabpanels;
   const suspendPanels = deck?.suspendSplitViewPanels;
   if (suspendPanels) {

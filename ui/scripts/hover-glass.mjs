@@ -134,8 +134,8 @@ export function init(win) {
   // another tab comes under the bar, its pane is drawn with it, or a frame after.
   const showPanes = (moves = [], { at, radius, under } = moves.length ? measured() : measure()) => {
     const live = bar().hasAttribute("aether-hover-live");
-    // (A page you've just left keeps its pane while it dissolves away under the new one, as you
-    // switch, scripts/tab-open.mjs: put away at once, it showed sharp under the sidebar meanwhile.)
+    // (A page you've just left keeps its pane while it stays under the new one, as you switch,
+    // scripts/tab-open.mjs: put away at once, it showed sharp under the sidebar meanwhile.)
     for (const browser of [...panes.keys()]) {
       if (under.some(u => u.browser === browser)) continue;
       if (browser.closest(".aether-going")) leaving.add(browser);
@@ -162,8 +162,8 @@ export function init(win) {
   const notLive = () => {
     for (const el of [sidebar, toolbox]) el.removeAttribute("aether-hover-live");
   };
-  // A page switched to dissolves in over the last (scripts/tab-open.mjs) once its own pane under the
-  // bar is drawn, if it's to have one: fading in before, it showed through the bar sharp, its pane
+  // A page switched to comes in over the last (scripts/tab-open.mjs) once its own pane under the
+  // bar is drawn, if it's to have one: coming in before, it showed through the bar sharp, its pane
   // coming a few frames later (the old page's, blurred, under it till then). `most` ms at the latest.
   const waiters = new Map(); // browser -> what waits for its pane
   const heard = browser => {
@@ -578,7 +578,7 @@ export function init(win) {
   });
   win.addEventListener("unload", () => hidePanes(), { once: true });
   // A tab closing: its page is let go of. Not the one you were on, though, till it's gone from sight:
-  // it stays a moment under the page you go to as that dissolves in over it (scripts/tab-open.mjs),
+  // it stays a moment under the page you go to, till that comes in over it (scripts/tab-open.mjs),
   // its pane with it. (Put away as the tab closed, it showed through the bar sharp meanwhile,
   // closing tabs quickly.)
   win.gBrowser.tabContainer.addEventListener("TabClose", event => {

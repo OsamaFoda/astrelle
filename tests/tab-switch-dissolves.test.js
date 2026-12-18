@@ -1,10 +1,10 @@
 // timeout: 90
-// Switching tabs, the page you were on dissolves into the new one (scripts/tab-open.mjs): as Firefox
-// shows the new page, it's still invisible and the old one is still shown, and still drawn, under
-// it; a moment later the new one is fully there, and once the tab highlight has landed the old one
-// is hidden and no longer drawn (putting it away costs a frame, which mustn't be in its way).
-// Nothing moves (two new tabs alike showed a jump). The same to a pinned split view (all its pages
-// at once) and from it (its pages kept, in their places, till the new one is there).
+// Switching tabs, the page you were on stays till the new one is ready (scripts/tab-open.mjs): as
+// Firefox shows the new page, it's still invisible and the old one is still shown, and still drawn,
+// under it; a moment later the new one is there, whole, and the old one hidden and no longer drawn
+// (tab-switch-at-once: both in the same frame). Nothing moves (two new tabs alike showed a jump).
+// The same to a pinned split view (all its pages at once) and from it (its pages kept, in their
+// places, till the new one is there).
 const wait = ms => new Promise(r => setTimeout(r, ms));
 Services.prefs.setBoolPref("sidebar.verticalTabs", true);
 await wait(1500);
