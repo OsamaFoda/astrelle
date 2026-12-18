@@ -183,10 +183,20 @@ export function init(win) {
   // The bar hidden, the pages under it keep their panes where its slide left them, just out of
   // sight, ready to slide in with it again (made as it came, a pane's first frame held up the
   // slide's). Another page under it meanwhile has one put there too.
+  // (Where it'll be once it's still: a slide under way taken at its end, not where it's passing.
+  // Taken there as the window started, compact mode's own hiding of the bar still under way, the
+  // page's pane was parked in sight: a blurred strip at the window's edge, with no sidebar there,
+  // till the sidebar had been out and back.)
   const parked = () => ["transform", "translate", "opacity"].map(prop => {
-    const value = win.getComputedStyle(bar())[prop];
+    const going = bar().getAnimations().find(a => a.transitionProperty === prop && a.playState === "running");
+    const value = going?.effect.getKeyframes().at(-1)?.[prop] ?? win.getComputedStyle(bar())[prop];
     return { keyframes: [{ offset: 0, [prop]: value }, { offset: 1, [prop]: value }], delay: 0, duration: 1, easing: "linear", start: 0 };
   });
+  // Settled where it waits hidden, the pages' panes are parked there (again): its slide away over,
+  // or compact mode turning on as the window started.
+  const repark = () => {
+    if (wanted() && liveWanted() && !out() && !moving() && panes.size) showPanes(parked());
+  };
   // Live while every page under the bar has its pane drawn. Hidden, with its panes put away, the
   // bar stays as it was: live, it comes in live, its panes sliding in with it (its picture covers
   // its first frames meanwhile, aether.css), so nothing changes once it's there (coming in with its
@@ -520,7 +530,12 @@ export function init(win) {
       if (event.target !== el || event.pseudoElement || el !== bar() || event.propertyName !== "transform" || !wanted()) return;
       moved(el);
     });
+    el.addEventListener("transitionend", event => {
+      if (event.target === el && !event.pseudoElement && el === bar() && ["transform", "translate"].includes(event.propertyName)) repark();
+    });
   }
+  // (As the window starts, its hiding may be over before this is here to hear of it.)
+  win.setTimeout(() => win.requestAnimationFrame(repark), 1000);
   // A split view's panes moved (scripts/split-view.mjs): two swapped, the same size as before, the
   // bar's glass stayed with the page that had been under it, at its old place there, and the page
   // now under it showed through sharp. Measured anew once they've stopped.
