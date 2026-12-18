@@ -162,7 +162,24 @@ export function init(win) {
   const notLive = () => {
     for (const el of [sidebar, toolbox]) el.removeAttribute("aether-hover-live");
   };
+  // A page switched to dissolves in over the last (scripts/tab-open.mjs) once its own pane under the
+  // bar is drawn, if it's to have one: fading in before, it showed through the bar sharp, its pane
+  // coming a few frames later (the old page's, blurred, under it till then). `most` ms at the latest.
+  const waiters = new Map(); // browser -> what waits for its pane
+  const heard = browser => {
+    for (const resolve of waiters.get(browser) ?? []) resolve();
+    waiters.delete(browser);
+  };
+  win.aetherGlassDrawn = (browsers, most = 300) => Promise.race([
+    Promise.all(browsers.map(browser => {
+      const pane = panes.get(browser);
+      if (!pane || pane.answered) return null;
+      return new Promise(resolve => waiters.set(browser, [...(waiters.get(browser) ?? []), resolve]));
+    })),
+    new Promise(resolve => win.setTimeout(resolve, most)),
+  ]);
   function hidePane(browser) {
+    heard(browser);
     leaving.delete(browser);
     panes.delete(browser);
     resized.unobserve(browser);
@@ -221,6 +238,7 @@ export function init(win) {
     if (!pane || pane.id !== id) return;
     pane.live = ok;
     pane.answered = true;
+    heard(browser);
     lookLive();
     if (holding && [...panes.values()].every(p => p.answered)) hold(false);
   }

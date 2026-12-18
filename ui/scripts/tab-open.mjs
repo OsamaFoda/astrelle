@@ -210,9 +210,13 @@ export function init(win) {
     for (const panel of coming) panel.classList.add("aether-coming");
     const mine = running = { going, coming, fades, outs: [], asked: [], timer: 0 };
     let waiting = coming.length;
-    const go = () => {
-      if (running !== mine) return;
+    const go = async () => {
+      if (running !== mine || mine.went) return;
+      mine.went = true;
       win.clearTimeout(mine.timer);
+      // (Under compact mode's sidebar, once each has its glass there too: scripts/hover-glass.mjs.)
+      await win.aetherGlassDrawn?.(coming.map(panel => panel.querySelector("browser")).filter(Boolean));
+      if (running !== mine) return;
       for (const fade of fades) fade.play();
       // Into a split view, the page you left showed between its pages, then went at once: it fades
       // away from there as they come in. (Made with their fades, in a frame that's busy anyway:
