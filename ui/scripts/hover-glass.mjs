@@ -92,10 +92,12 @@ export function init(win) {
     return (where = { el, at, radius, under: pagesUnder(at) });
   };
   const measured = () => (where?.el === bar() && where.under.every(({ browser }) => browser.isConnected) ? where : measure());
+  // (Not while a split view's panes glide: measured there, a page would be where it's passing.)
+  const panesMoving = () => doc.getAnimations().some(a => a.id === "aether-pane-glide" && ["running", "paused"].includes(a.playState));
   const remeasure = () => {
     where = null;
     win.cancelIdleCallback(remeasuring);
-    remeasuring = win.requestIdleCallback(() => wanted() && !moving() && measure(), { timeout: 500 });
+    remeasuring = win.requestIdleCallback(() => wanted() && !moving() && !panesMoving() && measure(), { timeout: 500 });
   };
 
   // The pages' own glass: browser → {id, live (its pane is drawn), answered, at (when asked)}.
@@ -519,6 +521,13 @@ export function init(win) {
       moved(el);
     });
   }
+  // A split view's panes moved (scripts/split-view.mjs): two swapped, the same size as before, the
+  // bar's glass stayed with the page that had been under it, at its old place there, and the page
+  // now under it showed through sharp. Measured anew once they've stopped.
+  win.addEventListener("AstrelleSplitPanesMoved", () => {
+    remeasure();
+    if (!panesMoving()) relayout();
+  });
   for (const [type, capture] of [["resize", false], ["FullZoomChange", true]]) {
     win.addEventListener(type, () => {
       remeasure();

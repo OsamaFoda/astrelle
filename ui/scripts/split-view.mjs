@@ -858,11 +858,20 @@ export function init(win) {
     // Pages that were in it and aren't now (separated, or taken out): out to their edges. (Not
     // when you've gone to another tab: they go as the page you leave does, scripts/tab-open.mjs.)
     if (moving && lastPanes.sv && (lastPanes.sv === sv || (!sv && lastPanes.rects.has(selected)))) {
+      // (Where they were in the page area as it was: out of a split view, it's a few px bigger.)
       for (const [tab, rect] of lastPanes.rects) {
-        if (!now.has(tab) && tab.isConnected) slideOut(tab, rect, area);
+        if (!now.has(tab) && tab.isConnected) slideOut(tab, rect, lastPanes.area ?? area);
       }
     }
-    lastPanes = { sv, rects: now, tab: sv ? null : selected };
+    // (Moved, they've moved under the compact sidebar's glass too, scripts/hover-glass.mjs: said
+    // now, and again once they've stopped, to be measured where they rest.)
+    const moved = sv !== lastPanes.sv || now.size !== lastPanes.rects.size
+      || [...now].some(([tab, r]) => !lastPanes.rects.has(tab) || !same(r, lastPanes.rects.get(tab)));
+    lastPanes = { sv, rects: now, tab: sv ? null : selected, area };
+    if (moved) {
+      win.dispatchEvent(new win.CustomEvent("AstrelleSplitPanesMoved"));
+      whenStill(win).then(() => win.dispatchEvent(new win.CustomEvent("AstrelleSplitPanesMoved")));
+    }
   };
   // The panes' order: as the tabs are, unless panes were swapped (a pane's place kept with its tab,
   // as Firefox's own order only reverses two).

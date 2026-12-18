@@ -49,7 +49,8 @@ export function startWhenDrawn(...animations) {
 export async function whenStill(win, most = 1000) {
   const until = win.performance.now() + most;
   for (;;) {
-    const moving = win.document.getAnimations().filter(a => a.id?.startsWith("aether-") && a.playState === "running");
+    // (One held for its first frame, or for its page to be drawn, is as good as moving.)
+    const moving = win.document.getAnimations().filter(a => a.id?.startsWith("aether-") && ["running", "paused"].includes(a.playState));
     const left = until - win.performance.now();
     if (!moving.length || left <= 0) break;
     await Promise.race([Promise.allSettled(moving.map(a => a.finished)), new Promise(r => win.setTimeout(r, left))]);

@@ -33,7 +33,13 @@ await frames(2);
 const going = glides(panelOf(mine))[0];
 const to = going && num(going.effect.getKeyframes().at(-1).translate);
 out.slidesOut = !!going && panelOf(mine).classList.contains("aether-leaving") && to[0] <= -(box.right - area.left);
+// (Where it's put to slide from: its slide at its start.)
+if (going) {
+  going.pause();
+  going.currentTime = 0;
+}
 out.whereItWas = Math.round(panelOf(mine).getBoundingClientRect().left - box.left);
+going?.play();
 out.yoursWhole = Math.round(panelOf(other).getBoundingClientRect().width - area.width);
 await wait(1500);
 out.putAway = !panelOf(mine).classList.contains("aether-leaving") && !panelOf(mine).style.position && !mine.linkedBrowser.docShellIsActive;
