@@ -1,11 +1,10 @@
-// The sliding tab highlight: when you switch tabs, the selected tab's glass slides over from the
-// tab you left, stretching a little along the way like a drop of liquid, and settles. It glides
-// beneath the names of the tabs in between. Switched off with the aether.tabLens pref (in Astrelle
-// Settings), and still when the computer asks for reduced motion.
+// The sliding tab highlight: when you switch tabs, the selected tab's glass flows over from the
+// tab you left like a drop of liquid, reaching ahead and drawing itself after (flow, below), and
+// settles. It glides beneath the names of the tabs in between. Switched off with the aether.tabLens
+// pref (in Astrelle Settings), and still when the computer asks for reduced motion.
 //
-// The slide and the stretch are two animations (of translate and scale), so the slide follows
-// one smooth curve while the stretch swells and relaxes on its own. Neither names an end value:
-// each ends on whatever the tab's own style is, so nothing jumps when they finish.
+// (glide, a slide and a stretch as two animations that end on the element's own style, is how the
+// panes of a split view move.)
 
 const PREF = "aether.tabLens";
 // A soft spring: glides in, overshoots by about 1% and settles (damping 0.82).
@@ -18,6 +17,65 @@ export const SWELL = "cubic-bezier(0.45, 0, 0.55, 1)";
 
 // How long a glide takes: longer trips a little longer.
 export const glideTime = distance => Math.min(380 + distance * 0.35, 620);
+
+// A spring's way from 0 to 1 over time (ms): lively (it overshoots a little) the less damped
+// (damping below 1), settled (within 2%) after `settle` ms.
+const springAt = (damping, settle) => {
+  const w = 4 / (damping * settle), wd = w * Math.sqrt(1 - damping * damping);
+  return t => t <= 0 ? 0 : 1 - Math.exp(-damping * w * t) * (Math.cos(wd * t) + (damping * w / wd) * Math.sin(wd * t));
+};
+
+// The highlight's glass flowing from where it was (`start`) to where `moving` rests (`end`), as a
+// drop would: its leading edge reaches for where it's going first, on a quicker, livelier spring
+// that overshoots a little, and its trailing edge follows on a slower one, so on the way it
+// stretches out along its path (thinning a little across), then gathers itself there. Every edge
+// goes from where it was to where it rests, so between boxes of different sizes (a pinned tab and
+// a row) it changes shape on the way. One animation of moving and stretching, on the graphics card,
+// its frames worked out from the two springs; it ends on the element's own style.
+export function flow(moving, start, end, { stretchSize = true } = {}) {
+  const from = stretchSize ? start : { left: start.left + (start.width - end.width) / 2, top: start.top + (start.height - end.height) / 2, width: end.width, height: end.height };
+  const centre = box => [box.left + box.width / 2, box.top + box.height / 2];
+  const [fx, fy] = centre(from), [ex, ey] = centre(end);
+  const distance = Math.hypot(ex - fx, ey - fy);
+  const leadSettles = Math.min(300 + distance * 0.3, 520); // ms: longer trips a little longer
+  const lead = springAt(0.7, leadSettles);
+  const trail = springAt(0.92, leadSettles * 1.28);
+  const lag = 24; // ms the trailing edge sets off after the leading one
+  const duration = Math.round(leadSettles * 1.28 + lag);
+  // Along each way (across and down), the edge ahead leads, the one behind trails; stretched no
+  // further than about half the glass's own size that way (36 px at most), easing into it. (Not
+  // at all into a tab that's still opening, growing as it goes: the stretch would grow with it.)
+  const axis = (from0, size0, end0, size1) => {
+    const moves = end0 + size1 / 2 - (from0 + size0 / 2);
+    const most = stretchSize ? Math.min(size1 * 0.55, 36) : 0;
+    return (pLead, pTrail) => {
+      const mid = (pLead + pTrail) / 2;
+      const rigid = size0 + (size1 - size0) * mid;
+      const reach = Math.abs(moves) * (pLead - pTrail);
+      const size = most ? rigid + most * Math.tanh(reach / most) : rigid;
+      const middle = from0 + size0 / 2 + moves * mid;
+      return [middle - (end0 + size1 / 2), size / size1, reach > 0 ? size / rigid : 1];
+    };
+  };
+  const across = axis(from.left, from.width, end.left, end.width);
+  const down = axis(from.top, from.height, end.top, end.height);
+  const keyframes = [];
+  const steps = Math.max(12, Math.round(duration / 16));
+  for (let i = 0; i <= steps; i++) {
+    const t = (duration * i) / steps;
+    const pLead = lead(t), pTrail = trail(t - lag);
+    let [tx, sx, stretchedX] = across(pLead, pTrail);
+    let [ty, sy, stretchedY] = down(pLead, pTrail);
+    // Thinner across as it stretches along (a little).
+    sx /= Math.pow(stretchedY, 0.12);
+    sy /= Math.pow(stretchedX, 0.12);
+    keyframes.push(i === steps
+      ? { translate: "0px 0px", scale: "1 1", offset: 1 }
+      : { translate: `${tx.toFixed(2)}px ${ty.toFixed(2)}px`, scale: `${sx.toFixed(4)} ${sy.toFixed(4)}`, offset: i / steps });
+  }
+  const slide = moving.animate(keyframes, { id: "aether-lens", duration });
+  return { slide, duration };
+}
 
 // A glass's trip to where `moving` rests (`end`) from `start` (both boxes on screen): a slide on
 // the spring, and a stretch. Longer trips stretch more, along the way the glass travels, and thin
@@ -147,7 +205,7 @@ export function init(win) {
 
       if (!toTile) to.setAttribute("aether-lens-moving", "");
       // A tab that's still opening grows on, and a stretch would grow with it: no change of size.
-      const { slide } = glide(moving, start, end, { stretchSize: !opening });
+      const { slide } = flow(moving, start, end, { stretchSize: !opening });
       slide.finished.catch(() => {}).finally(() => {
         if (moving === standIn) land();
         if (!glass.getAnimations().some(a => a.id === "aether-lens" && a.playState === "running")) {

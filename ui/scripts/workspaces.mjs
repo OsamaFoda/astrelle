@@ -9,7 +9,7 @@ const { CustomizableUI } = ChromeUtils.importESModule("moz-src:///browser/compon
 const { SessionStore } = ChromeUtils.importESModule("resource:///modules/sessionstore/SessionStore.sys.mjs");
 import { tr } from "./l10n.mjs";
 import { commandById, shortcutsOf } from "./commands.mjs";
-import { SPRING, glide, glassBox, glassOf } from "./tab-lens.mjs";
+import { SPRING, flow, glassBox, glassOf } from "./tab-lens.mjs";
 
 const LIST = "aether.workspaces"; // [{ id, name }], shared by all windows
 // Where each deleted workspace's tabs went, { deletedId: heirId }, so every window sends them to
@@ -345,7 +345,7 @@ export function init(win) {
     const handOver = () => to.getAnimations().forEach(a => a.transitionProperty && a.finish());
     to.setAttribute("aether-lens-moving", "");
     handOver();
-    const { slide, duration } = glide(lens, start, end);
+    const { slide, duration } = flow(lens, start, end);
     // The name the glass arrives at takes the theme's colour as it gets there; the one it left
     // lets it go as it leaves.
     // (At once, the one left as the glass leaves it and the other as it arrives: a colour can't
