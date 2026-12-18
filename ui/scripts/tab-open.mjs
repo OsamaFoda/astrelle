@@ -166,36 +166,55 @@ export function init(win) {
     }
     if (!waiting) resolve();
   });
-  // Done: the old pages go (and stop being drawn), the new ones are just the pages on show.
-  const end = () => {
-    if (!running) return;
-    const { going, coming, fades, outs, asked, timer } = running;
-    running = null;
-    win.clearTimeout(timer);
-    for (const id of asked) drawn.delete(id);
-    for (const fade of fades) fade.finish();
-    for (const panel of going) {
+  // The old pages go (and stop being drawn).
+  const putAway = panels => {
+    for (const panel of panels) {
       panel.classList.remove("aether-going");
       const browser = panel.querySelector("browser");
       if (!browser) continue;
       dissolving.delete(browser);
       browser.docShellIsActive = gBrowser.shouldActivateDocShell(browser);
     }
+  };
+  // Done: the old pages go, the new ones are just the pages on show. Or (`keep`: switched again
+  // before the new ones had begun to come in) those are left out, hidden again as Firefox hides
+  // them, and the old ones stay, still showing, for the next to come in over. (Done at once then, a
+  // page that hadn't drawn yet, or hadn't its glass under compact mode's sidebar, was shown as it
+  // was, again and again, opening tabs quickly.) The pages kept.
+  const end = (keep = false) => {
+    if (!running) return [];
+    const { going, coming, fades, outs, asked, timer } = running;
+    running = null;
+    win.clearTimeout(timer);
+    for (const id of asked) drawn.delete(id);
+    if (keep) {
+      for (const fade of fades) fade.cancel();
+      for (const panel of coming) panel.classList.remove("aether-coming");
+      return going.filter(panel => panel.isConnected);
+    }
+    for (const fade of fades) fade.finish();
+    putAway(going);
     // (Hidden now, back to as they were.)
     for (const out of outs) out.cancel();
     for (const panel of coming) panel.classList.remove("aether-coming");
     win.dispatchEvent(new win.CustomEvent("AstrelleDissolved"));
+    return [];
   };
   tabs.addEventListener("TabSelect", () => {
     const tab = gBrowser.selectedTab, was = current;
     current = tab;
-    // (Switched again before it was done: it's done at once, and this one starts from there.)
-    end();
-    if (!tab || tab === was || !was?.isConnected || was.closing || quiet || !win.gBrowserInit?.delayedStartupFinished) return;
-    if (tab.splitview && tab.splitview === was.splitview) return;
-    const going = was.splitview && tab.splitview ? [] : panelsOf(was);
+    // (Switched again before it was done: it's done at once, and this one starts from there; before
+    // the new pages had begun to come in, from the pages still showing.)
+    const showing = end(!running?.shown);
+    const stop = () => {
+      putAway(showing);
+      if (showing.length) win.dispatchEvent(new win.CustomEvent("AstrelleDissolved"));
+    };
+    if (!tab || tab === was || !was?.isConnected || was.closing || quiet || !win.gBrowserInit?.delayedStartupFinished) return stop();
+    if (tab.splitview && tab.splitview === was.splitview) return stop();
+    const going = showing.length ? showing : was.splitview && tab.splitview ? [] : panelsOf(was);
     const coming = panelsOf(tab);
-    if (coming.some(panel => going.includes(panel))) return;
+    if (coming.some(panel => going.includes(panel))) return stop();
     // The new pages, from nothing: held there till they've all drawn (400 ms at most), then faded in.
     // (Each fade then holds where it ends till it's put away, below, once nothing moves: an end of a
     // fade on a whole page has the window's picture made anew, and that cost a frame, 220 ms in,
@@ -218,6 +237,7 @@ export function init(win) {
       await win.aetherGlassDrawn?.(coming.map(panel => panel.querySelector("browser")).filter(Boolean));
       if (running !== mine) return;
       for (const fade of fades) fade.play();
+      mine.shown = true;
       // Into a split view, the page you left showed between its pages, then went at once: it fades
       // away from there as they come in. (Made with their fades, in a frame that's busy anyway:
       // made once they'd come, its start cost a frame of its own.) And it's put away once nothing

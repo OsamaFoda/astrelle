@@ -576,12 +576,19 @@ export function init(win) {
     if (wanted() && out()) start();
     else keepUp(); // gone meanwhile: its picture goes too
   });
+  win.addEventListener("unload", () => hidePanes(), { once: true });
+  // A tab closing: its page is let go of. Not the one you were on, though, till it's gone from sight:
+  // it stays a moment under the page you go to as that dissolves in over it (scripts/tab-open.mjs),
+  // its pane with it. (Put away as the tab closed, it showed through the bar sharp meanwhile,
+  // closing tabs quickly.)
+  win.gBrowser.tabContainer.addEventListener("TabClose", event => {
+    const browser = event.target.linkedBrowser;
+    if (!panes.has(browser)) return;
+    if (browser.closest(".aether-going")) leaving.add(browser);
+    else goingElsewhere({ currentTarget: browser });
+  });
   // Another tab under it: its page draws its own pane (the last page's goes with it). Over one that
   // can't, a fresh picture now, not in a moment, faded in over the last.
-  win.addEventListener("unload", () => hidePanes(), { once: true });
-  win.gBrowser.tabContainer.addEventListener("TabClose", event => {
-    if (panes.has(event.target.linkedBrowser)) goingElsewhere({ currentTarget: event.target.linkedBrowser });
-  });
   win.gBrowser.tabContainer.addEventListener("TabSelect", () => {
     remeasure();
     if (elsewhere() || !wanted()) return;

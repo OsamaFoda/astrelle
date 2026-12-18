@@ -164,6 +164,8 @@ function pageSide() {
 let started = false;
 // Where the panes are wanted (browserId → where, as last asked), for pages started afresh.
 const placed = new Map();
+// (Each browser's id as it was asked: gone, its tab closed, it has none to be let go of by.)
+const ids = new WeakMap();
 let sharing = false;
 const share = () => {
   if (sharing) return;
@@ -191,12 +193,13 @@ export function pageGlass(win, answered, sliding = () => {}) {
       const end = place.moves.flatMap(({ keyframes }) => Object.entries(keyframes.at(-1))
         .filter(([prop]) => ["transform", "translate", "opacity"].includes(prop)).map(([prop, value]) => ({ prop, value })));
       browser.messageManager?.sendAsyncMessage(MSG + "show", { ...place, end });
+      ids.set(browser, browser.browserId);
       placed.set(browser.browserId, { ...place, end, moves: [] });
       share();
     },
     hide: browser => {
       browser.messageManager?.sendAsyncMessage(MSG + "hide");
-      if (placed.delete(browser.browserId)) share();
+      if (placed.delete(ids.get(browser) ?? browser.browserId)) share();
     },
   };
 }
