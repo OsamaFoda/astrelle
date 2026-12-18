@@ -34,9 +34,8 @@ synthesizeMouseEvent("mousemove", target.left + 60, target.top + 200, {}, {});
 await wait(100);
 out.lit = panelOf(c).hasAttribute("aether-pane-target");
 synthesizeMouseEvent("mouseup", target.left + 60, target.top + 200, { button: 0 }, {});
-await new Promise(r => requestAnimationFrame(r));
-await new Promise(r => requestAnimationFrame(r));
-// They glide into each other's places.
+await wait(200);
+// They glide into each other's places (once their pages show their new places' sizes).
 out.glides = [a, c].every(t => panelOf(t).getAnimations().some(x => x.id === "aether-pane-glide" && x.playState === "running"));
 await wait(600);
 out.swapped = Math.abs(leftOf(a) - cLeft) < 3 && Math.abs(leftOf(c) - aLeft) < 3;

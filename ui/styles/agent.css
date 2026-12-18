@@ -3,8 +3,9 @@
  *
  * Switching tabs, the page you were on stays under the new one while that one dissolves in over it:
  * Firefox hides every tab's page but the one you're on with a property only its own stylesheets can
- * set. (Not to be clicked meanwhile: what you click is the page you've switched to.) */
-tabpanels > .aether-going {
+ * set. (Not to be clicked meanwhile: what you click is the page you've switched to.) The same for
+ * a split view's page sliding out as it leaves it (scripts/split-view.mjs). */
+tabpanels > :is(.aether-going, .aether-leaving) {
   -moz-subtree-hidden-only-visually: 0 !important;
   visibility: inherit !important;
   pointer-events: none !important;

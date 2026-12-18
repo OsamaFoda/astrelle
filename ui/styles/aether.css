@@ -1246,6 +1246,13 @@ notification-message::before {
   }
 }
 
+/* A split view's page sliding in or out (scripts/split-view.mjs) is seen over the page area only,
+ * not passing over the sidebar or the toolbar (its shadow still round it). */
+#tabbrowser-tabbox:has(> #tabbrowser-tabpanels[aether-panes-sliding]) {
+  overflow: clip !important;
+  overflow-clip-margin: 16px;
+}
+
 /* Astrelle's layouts (scripts/split-view.mjs): the panes on a grid, 8px apart, in the layout's
  * areas; no divider to drag. (Two side by side stays Firefox's own, with its divider.) */
 #tabbrowser-tabpanels[splitview][aether-layout] {
