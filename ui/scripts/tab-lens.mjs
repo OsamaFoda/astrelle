@@ -60,7 +60,9 @@ export function flow(moving, start, end, { stretchSize = true } = {}) {
   const across = axis(from.left, from.width, end.left, end.width);
   const down = axis(from.top, from.height, end.top, end.height);
   const keyframes = [];
-  const steps = Math.max(12, Math.round(duration / 16));
+  // (A frame of its way every 4 ms: between them it moves on straight lines, which at 120 frames a
+  // second, worked out every 16 ms, had its speed change in steps.)
+  const steps = Math.max(24, Math.round(duration / 4));
   for (let i = 0; i <= steps; i++) {
     const t = (duration * i) / steps;
     const pLead = lead(t), pTrail = trail(t - lag);
@@ -73,7 +75,11 @@ export function flow(moving, start, end, { stretchSize = true } = {}) {
       ? { translate: "0px 0px", scale: "1 1", offset: 1 }
       : { translate: `${tx.toFixed(2)}px ${ty.toFixed(2)}px`, scale: `${sx.toFixed(4)} ${sy.toFixed(4)}`, offset: i / steps });
   }
-  const slide = moving.animate(keyframes, { id: "aether-lens", duration });
+  const slide = moving.animate(keyframes, { id: "aether-lens", duration, fill: "backwards" });
+  // Its trip starts now, where it was till then. (Made in a frame that switching tabs had held up,
+  // 20 ms and more, it took the time that frame was due as its start, and set off that far into
+  // its way: its first frames were never seen.)
+  slide.startTime = moving.ownerDocument.defaultView.performance.now();
   return { slide, duration };
 }
 
