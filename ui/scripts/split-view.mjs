@@ -694,7 +694,18 @@ export function init(win) {
   // stretching only, on the graphics card.
   let lastPanes = { sv: null, rects: new Map(), tab: null };
   const GLIDE = "aether-pane-glide";
-  const SETTLE = 330; // ms, the panes' spring (the tab highlight's SPRING, over 400 ms)
+  // The pages' spring: settled (within 2%) after SETTLE ms, never passing its place. (On the tab
+  // highlight's livelier one, a whole page swung past its place and back, 7 px as two swapped, and
+  // looked as if it shook as it settled.) And as an easing (a page sliding in, over 460 ms), what's
+  // left of its way fading out over its last quarter, so it lands exactly in place.
+  const SETTLE = 330, DAMPING = 0.97;
+  const CALM = (() => {
+    const way = spring(0, 0, 1, DAMPING, SETTLE);
+    return `linear(${Array.from({ length: 41 }, (_, i) => {
+      const t = i / 40, u = Math.max(0, (t - 0.75) / 0.25);
+      return +(1 + (way(t * 460)[0] - 1) * (1 - u * u * (3 - 2 * u))).toFixed(4);
+    }).join(", ")})`;
+  })();
   const leaving = new Map(); // panel -> its slide out
   // Out of sight past the page area's edge, from a pane at `rect` (as parts of the area): to the side
   // it's at in its split view (across first: the left one to the left), else the nearest edge.
@@ -721,7 +732,7 @@ export function init(win) {
   // before, it was a page's empty frame sliding in, unseen till it was nearly there.
   const slideIn = (panel, rect, area) => {
     const [dx, dy] = away(rect, area);
-    const slide = slid(panel.animate([{ translate: `${dx}px ${dy}px` }, { translate: "0 0" }], { id: GLIDE, duration: 460, easing: SPRING }));
+    const slide = slid(panel.animate([{ translate: `${dx}px ${dy}px` }, { translate: "0 0" }], { id: GLIDE, duration: 460, easing: CALM }));
     slide.pause();
     (win.aetherWhenDrawn?.([panel.querySelector("browser")], 200) ?? Promise.resolve()).then(() => win.requestAnimationFrame(() => {
       if (slide.playState === "paused") slide.startTime = win.document.timeline.currentTime;
@@ -798,7 +809,7 @@ export function init(win) {
     const glide = (panel, from, to, speed = null) => {
       for (const running of panel.getAnimations()) if (running.id === GLIDE) running.cancel();
       if (!to.width || !to.height || (same(from, to) && !speed)) return;
-      const ways = KEYS.map(k => spring(from[k], speed?.[k] ?? 0, to[k], 0.82, SETTLE));
+      const ways = KEYS.map(k => spring(from[k], speed?.[k] ?? 0, to[k], DAMPING, SETTLE));
       const duration = Math.round(SETTLE * 1.4), fade = duration / 4;
       // (What's left of its way faded out over its last quarter: it lands without a snap.)
       const at = t => {
