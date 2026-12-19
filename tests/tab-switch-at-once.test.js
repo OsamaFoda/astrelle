@@ -3,8 +3,8 @@
 // as the page you left is put away (hidden, no longer drawn), and nothing is left running on it.
 // (A page faded in had both pages drawn anew on every frame of the fade, and one held under the
 // page shown, its hold on its opacity kept till the tab highlight landed, every frame till then:
-// the highlight on its way missed frames.) And Astrelle's New Tab page is on a layer of its own,
-// as a website is, so it isn't drawn again with every frame of what moves over it.
+// the highlight on its way missed frames.) And Astrelle's New Tab page can't be scrolled (on a
+// layer of its own for a while, it could, by a few pixels).
 const wait = ms => new Promise(r => setTimeout(r, ms));
 Services.prefs.setBoolPref("sidebar.verticalTabs", true);
 await wait(1500);
@@ -40,7 +40,7 @@ const out = {
   heldTillShown: shown > 0 && frames.slice(0, shown).every(f => f.opacity === 0 && f.oldKept),
   oldGoneAsItShows: shown > 0 && !at.oldKept && !at.oldDrawn,
   nothingLeftRunning: shown > 0 && frames.slice(shown).every(f => f.running === 0 && f.opacity === 1),
-  newTabOwnLayer: newTab.contentDocument ? newTab.contentWindow.getComputedStyle(newTab.contentDocument.body).willChange === "transform" : "remote",
+  newTabNotScrollable: newTab.contentDocument ? newTab.contentDocument.scrollingElement.scrollHeight <= newTab.contentDocument.scrollingElement.clientHeight && newTab.contentDocument.scrollingElement.scrollWidth <= newTab.contentDocument.scrollingElement.clientWidth : "remote",
 };
 for (const tab of [a, b, gBrowser.selectedTab]) gBrowser.removeTab(tab);
-return { ok: out.heldTillShown && out.oldGoneAsItShows && out.nothingLeftRunning && out.newTabOwnLayer === true, ...out, framesTillShown: shown };
+return { ok: out.heldTillShown && out.oldGoneAsItShows && out.nothingLeftRunning && out.newTabNotScrollable === true, ...out, framesTillShown: shown };

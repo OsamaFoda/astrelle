@@ -38,13 +38,7 @@
 
 * { box-sizing: border-box; }
 
-/* The page on a layer of its own, as a website is (drawn in a process of its own): drawn by the
- * window itself, it was drawn again with it on every frame of anything moving over it, the tab
- * highlight sliding in compact mode's sidebar above it, say (ten times a website's work a frame,
- * on a screen of twice the density). Its wallpaper (below) moves with it if it's scrolled, so it's
- * put back by as much (newtab.mjs). */
 body {
-  will-change: transform;
   margin: 0;
   min-height: 100vh;
   color: var(--text);
