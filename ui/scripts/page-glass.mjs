@@ -134,10 +134,16 @@ function pageSide() {
   addMessageListener("Astrelle:Glass:show", ({ data }) => {
     heard = true;
     wanted = data;
-    if (place(data.moves?.length > 0)) {
-      slide(data.moves);
+    // (A slide over already, as the bar's resting place hidden is given, is none: the pane is put
+    // where it ends, at once. Slid there in a page whose clock wasn't running yet, a New Tab page
+    // as the window starts, it stayed where the bar rests out, a blurred strip at the window's edge
+    // with no sidebar there, till that page's clock ran.)
+    const now = content.performance.timeOrigin + content.performance.now();
+    const moves = (data.moves ?? []).some(({ start, delay, duration }) => start + delay + duration > now) ? data.moves : [];
+    if (place(moves.length > 0)) {
+      slide(moves);
       // Said at once: its slide is set to start with the bar's, drawn in this page's next frame.
-      if (data.moves?.length) sendAsyncMessage("Astrelle:Glass:sliding", { id: data.id });
+      if (moves.length) sendAsyncMessage("Astrelle:Glass:sliding", { id: data.id });
     }
     answer();
   });
