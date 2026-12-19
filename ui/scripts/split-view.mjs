@@ -690,22 +690,23 @@ export function init(win) {
   // swapped; split just now, or separated). Panes swapped or laid out anew glide (and stretch) from
   // where they were to where they are, on a calm spring, once their pages show their new size; a
   // change while they're still gliding takes them on from where they are, at the speed they have.
-  // A page joining slides in from the edge of the page area it's at, the pages already there taking
-  // their places at once (their text re-wrapped there, never squeezed): split just now, yours. One
-  // leaving (separated, or taken out) slides out to its edge, off the pages that stay. Moving and
-  // stretching only, on the graphics card.
+  // A page joining slides in from the edge of the page area it's at, pushing the pages already there
+  // into their smaller places as it comes (split just now, yours from the whole area): all of them
+  // together, on the same spring, so their edges go as one, once their pages show their new sizes
+  // (stretched to where they are on the way). One leaving (separated, or taken out) slides out to
+  // its edge, off the pages that stay. Moving and stretching only, on the graphics card.
   let lastPanes = { sv: null, rects: new Map(), tab: null };
   const GLIDE = "aether-pane-glide";
   // The pages' spring: settled (within 2%) after SETTLE ms, never passing its place. (On the tab
   // highlight's livelier one, a whole page swung past its place and back, 7 px as two swapped, and
   // looked as if it shook as it settled.) And as an easing (a page sliding in, over 460 ms), what's
   // left of its way fading out over its last quarter, so it lands exactly in place.
-  const SETTLE = 330, DAMPING = 0.97;
+  const SETTLE = 330, DAMPING = 0.97, GLIDE_TIME = Math.round(SETTLE * 1.4);
   const CALM = (() => {
     const way = spring(0, 0, 1, DAMPING, SETTLE);
     return `linear(${Array.from({ length: 41 }, (_, i) => {
       const t = i / 40, u = Math.max(0, (t - 0.75) / 0.25);
-      return +(1 + (way(t * 460)[0] - 1) * (1 - u * u * (3 - 2 * u))).toFixed(4);
+      return +(1 + (way(t * GLIDE_TIME)[0] - 1) * (1 - u * u * (3 - 2 * u))).toFixed(4);
     }).join(", ")})`;
   })();
   const leaving = new Map(); // panel -> its slide out
@@ -731,11 +732,13 @@ export function init(win) {
     return animation;
   };
   // In once its page has drawn (a page just opening, once it's loaded that far; 200 ms at most):
-  // before, it was a page's empty frame sliding in, unseen till it was nearly there.
-  const slideIn = (panel, rect, area) => {
+  // before, it was a page's empty frame sliding in, unseen till it was nearly there. (With
+  // `together`, started with the panes it pushes aside.)
+  const slideIn = (panel, rect, area, together = null) => {
     const [dx, dy] = away(rect, area);
-    const slide = slid(panel.animate([{ translate: `${dx}px ${dy}px` }, { translate: "0 0" }], { id: GLIDE, duration: 460, easing: CALM }));
+    const slide = slid(panel.animate([{ translate: `${dx}px ${dy}px` }, { translate: "0 0" }], { id: GLIDE, duration: GLIDE_TIME, easing: CALM }));
     slide.pause();
+    if (together) return void together.push(slide);
     (win.aetherWhenDrawn?.([panel.querySelector("browser")], 200) ?? Promise.resolve()).then(() => win.requestAnimationFrame(() => {
       if (slide.playState === "paused") slide.startTime = win.document.timeline.currentTime;
     }));
@@ -808,11 +811,11 @@ export function init(win) {
       const a = way.at(Math.max(t - 1, 0)), b = way.at(t + 1), per = t + 1 - Math.max(t - 1, 0);
       return { box: way.at(t), speed: Object.fromEntries(KEYS.map(k => [k, (b[k] - a[k]) / per])) };
     };
-    const glide = (panel, from, to, speed = null) => {
+    const glide = (panel, from, to, speed = null, together = null) => {
       for (const running of panel.getAnimations()) if (running.id === GLIDE) running.cancel();
       if (!to.width || !to.height || (same(from, to) && !speed)) return;
       const ways = KEYS.map(k => spring(from[k], speed?.[k] ?? 0, to[k], DAMPING, SETTLE));
-      const duration = Math.round(SETTLE * 1.4), fade = duration / 4;
+      const duration = GLIDE_TIME, fade = duration / 4;
       // (What's left of its way faded out over its last quarter: it lands without a snap.)
       const at = t => {
         if (t >= duration) return to;
@@ -840,6 +843,7 @@ export function init(win) {
       // stretched, till then), as the other panes do; then whole from its first frame.
       if (speed) return void (animation.startTime = moment);
       animation.pause();
+      if (together) return void together.push(animation);
       const browsers = (sv?.tabs ?? []).map(tab => tab.linkedBrowser);
       (win.aetherWhenDrawn?.(browsers) ?? Promise.resolve()).then(() => win.requestAnimationFrame(() => {
         if (animation.playState === "paused") animation.startTime = win.document.timeline.currentTime;
@@ -850,23 +854,33 @@ export function init(win) {
     const now = new Map();
     // Split just now, from the tab you were on: its page was the whole area.
     const fresh = sv && !lastPanes.sv && lastPanes.tab && sv.tabs.includes(lastPanes.tab);
+    const together = []; // a page joining, and those it pushes aside: started as one
     for (const [tab, panel] of panels) {
       leftNow(panel);
       const rests = measure(panel);
       now.set(tab, rests);
       if (!moving) continue;
       if (fresh) {
-        if (tab !== lastPanes.tab) slideIn(panel, rests, area);
+        if (tab !== lastPanes.tab) slideIn(panel, rests, area, together);
+        else glide(panel, { left: 0, top: 0, width: 1, height: 1 }, rests, null, together);
         continue;
       }
       if (lastPanes.sv !== sv) continue;
       const was = lastPanes.rects.get(tab);
-      if (!was) slideIn(panel, rests, area);
+      if (!was) slideIn(panel, rests, area, together);
       // From where it was; or, still gliding, from where it is on its way, at its speed.
       else {
         const now = gliding(panel);
-        if (now || !same(was, rests)) glide(panel, now?.box ?? was, rests, now?.speed);
+        if (now || !same(was, rests)) glide(panel, now?.box ?? was, rests, now?.speed, together);
       }
+    }
+    // Once the split view's pages show their new sizes (a joining page's loaded that far; 200 ms
+    // at most), all of them off at once.
+    if (together.length) {
+      (win.aetherWhenDrawn?.(sv.tabs.map(tab => tab.linkedBrowser), 200) ?? Promise.resolve()).then(() => win.requestAnimationFrame(() => {
+        const at = win.document.timeline.currentTime;
+        for (const animation of together) if (animation.playState === "paused") animation.startTime = at;
+      }));
     }
     // Pages that were in it and aren't now (separated, or taken out): out to their edges. (Not
     // when you've gone to another tab: they go as the page you leave does, scripts/tab-open.mjs.)
