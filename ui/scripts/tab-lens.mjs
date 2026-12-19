@@ -10,11 +10,15 @@
 import { startWhenDrawn } from "./motion.mjs";
 
 const PREF = "aether.tabLens";
-// A soft spring: glides in, overshoots by about 1% and settles (damping 0.82).
+// A soft spring: glides in, overshoots a little and settles (damping 0.82), what's left of its
+// overshoot fading out over its last quarter, so it lands without a snap back. (Cut off at its end,
+// it was still a hundredth past its place, and jumped back in the last frame: 4 px on a long trip,
+// the highlight shaking as it settled.)
 const SPRING_AT = Array.from({ length: 41 }, (_, i) => {
   const t = i / 40, damping = 0.82, stiffness = 6.1, wobble = stiffness * Math.sqrt(1 - damping ** 2);
   const x = 1 - Math.exp(-damping * stiffness * t) * (Math.cos(wobble * t) + (damping * stiffness / wobble) * Math.sin(wobble * t));
-  return i === 40 ? 1 : +x.toFixed(4);
+  const u = Math.max(0, (t - 0.75) / 0.25), keep = 1 - u * u * (3 - 2 * u);
+  return +(1 + (x - 1) * keep).toFixed(4);
 });
 export const SPRING = `linear(${SPRING_AT.join(", ")})`;
 // How far along the spring is (0 to 1) at p of its way, as SPRING has it.
