@@ -1254,7 +1254,7 @@ notification-message::before {
 }
 
 /* Astrelle's layouts (scripts/split-view.mjs): the panes on a grid, 8px apart, in the layout's
- * areas; no divider to drag. (Two side by side stays Firefox's own, with its divider.) */
+ * areas, two side by side too; Firefox's divider hidden (Astrelle's own gutters are dragged). */
 #tabbrowser-tabpanels[splitview][aether-layout] {
   display: grid !important;
   grid-template-areas: var(--aether-split-areas);

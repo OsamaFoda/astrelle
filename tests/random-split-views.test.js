@@ -26,7 +26,7 @@ const check = step => {
   if (shown.length !== want.length || !want.every(t => shown.includes(t))) problems.push(`${step}: panes shown ${shown.length} want ${want.length}`);
   const layout = sv && S.layoutOf(sv);
   const lay = tp.getAttribute("aether-layout");
-  if ((layout && layout.id !== "side" ? layout.id : null) !== lay) problems.push(`${step}: layout attr ${lay} want ${layout?.id}`);
+  if ((layout?.id ?? null) !== lay) problems.push(`${step}: layout attr ${lay} want ${layout?.id}`);
   for (const w of document.querySelectorAll("tab-split-view-wrapper")) {
     const letters = S.ordered(w).map(t => t.getAttribute("aether-pane")).join("");
     if (letters !== "abcd".slice(0, w.tabs.length)) problems.push(`${step}: panes ${letters} for ${w.tabs.length}`);

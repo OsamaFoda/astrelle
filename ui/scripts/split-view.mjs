@@ -669,8 +669,10 @@ export function init(win) {
       if (PictureInPicture.isOriginatingBrowser(browser) || gBrowser._printPreviewBrowsers?.has(browser)) continue;
       browser.docShellIsActive = false;
     }
-    // Two side by side is Firefox's own, with its divider to drag.
-    if (layout && layout.id !== "side") {
+    // Two side by side too, on the same grid, with a divider of Astrelle's own: Firefox's own, after
+    // the middle one of three closed, put the other two in the order it had them in, not where they
+    // were (it never thought of a split view of three).
+    if (layout) {
       tabpanels.setAttribute("aether-layout", layout.id);
       tabpanels.style.setProperty("--aether-split-areas", layout.areas);
       const { cols, rows } = sizesOf(active, layout);
@@ -884,8 +886,8 @@ export function init(win) {
       whenStill(win).then(() => win.dispatchEvent(new win.CustomEvent("AstrelleSplitPanesMoved")));
     }
   };
-  // The panes' order: as the tabs are, unless panes were swapped (a pane's place kept with its tab,
-  // as Firefox's own order only reverses two).
+  // The panes' order: as the tabs are, unless panes were swapped (a pane's place kept with its tab),
+  // and kept as one of them goes: the others stay where they were, in the same order.
   const SLOT = "aether-split-slot";
   const SPLIT_ID = "aether-split-of";
   // A pane closed and reopened (Ctrl+Shift+T): back in its split view, if it's still here with
@@ -902,7 +904,6 @@ export function init(win) {
   });
   const ordered = sv => {
     const tabs = sv.tabs;
-    if (tabs.length < 3) return tabs;
     const place = (tab, i) => {
       const slot = parseInt(SessionStore.getCustomTabValue(tab, SLOT));
       return Number.isFinite(slot) ? slot : 100 + i;
@@ -920,7 +921,6 @@ export function init(win) {
     const sv = from.splitview;
     if (!sv || to.splitview !== sv || from === to) return;
     rearrange(sv, () => {
-      if (sv.tabs.length === 2) return firefoxReverse.call(sv);
       const order = ordered(sv);
       const i = order.indexOf(from), j = order.indexOf(to);
       [order[i], order[j]] = [order[j], order[i]];
@@ -935,7 +935,7 @@ export function init(win) {
   if (Wrapper.prototype.reverseTabs === firefoxReverse) {
     Wrapper.prototype.reverseTabs = function (...args) {
       // (Each window has its own kind of split view: this one's.)
-      const reverse = () => (this.tabs.length === 2 ? firefoxReverse.apply(this, args) : setOrder(ordered(this).reverse()));
+      const reverse = () => setOrder(ordered(this).reverse());
       return rearrange(this, reverse);
     };
   }
@@ -1121,7 +1121,7 @@ export function init(win) {
   // they move with the page), over the gap.
   const gutters = (sv, layout) => {
     for (const el of tabbox.querySelectorAll(":scope > .aether-split-gutter")) el.remove();
-    if (!sv || !layout || layout.id === "side" || doc.documentElement.hasAttribute("inDOMFullscreen")) return;
+    if (!sv || !layout || doc.documentElement.hasAttribute("inDOMFullscreen")) return;
     const cells = grid(layout);
     const box = tabbox.getBoundingClientRect();
     // Where a pane rests (glidePanes has just measured it, as a part of the page's area), not where

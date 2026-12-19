@@ -2,8 +2,8 @@
 // Split View's layouts: picked from the toolbar button's picker, the current tab is split that way
 // (new tabs for the panes it needs), its pages laid out on the page area as picked, and in the
 // sidebar it's one row, its pages' icons in their order (scripts/split-view.mjs); picking fewer panes
-// lets the tabs you choose go; two side by side is Firefox's own, with its divider. The layout is
-// kept with the tabs.
+// lets the tabs you choose go; two side by side are on the same grid, with Astrelle's own divider
+// between them. The layout is kept with the tabs.
 const wait = ms => new Promise(r => setTimeout(r, ms));
 Services.prefs.setBoolPref("sidebar.verticalTabs", true);
 await wait(800);
@@ -47,16 +47,17 @@ if (sv) {
   const p = sv.tabs.map(t => r(panel(t)));
   out.grid = sv.tabs.length === 4 && near(p[0].top, p[1].top) && near(p[2].top, p[3].top) && near(p[0].left, p[2].left) && p[2].top > p[0].bottom;
 }
-// Back to two side by side: the two you choose let go (the last two, here), Firefox's own
-// layout and divider.
+// Back to two side by side: the two you choose let go (the last two, here), on the grid, side by
+// side, Astrelle's divider between them.
 gBrowser.selectedTab = first;
 S.choose("side");
 await wait(300);
 for (const t of first.splitview.tabs.slice(2)) panel(t).querySelector(".aether-pane-take-out")?.click();
 await wait(1200);
 sv = first.splitview;
-out.side = sv?.tabs.length === 2 && !tp.hasAttribute("aether-layout")
-  && [...tp.querySelectorAll(".split-view-splitter")].some(el => el.checkVisibility());
+const sides = sv ? sv.tabs.map(t => panel(t).getBoundingClientRect()) : [];
+out.side = sv?.tabs.length === 2 && tp.getAttribute("aether-layout") === "side" && near(sides[0].top, sides[1].top)
+  && [...document.querySelectorAll(".aether-split-gutter")].some(el => el.checkVisibility());
 // Separate.
 gBrowser.selectedTab = first;
 window.BrowserCommands.separateTabSplitView();
