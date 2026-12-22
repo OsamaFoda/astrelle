@@ -1,6 +1,20 @@
 // Going to another workspace whose tabs sit above the tab you leave in the list (new tabs go to the
 // top), the highlight starts its slide where that tab's glass was, not lower down: shown for an
 // instant before the old ones are hidden, the new tabs pushed it down.
+// (The highlight on its way is a drop made of pieces, scripts/tab-lens.mjs: its box is from its first
+// piece's near edge to its last one's far edge, and its animations are theirs.)
+{
+  const box = Element.prototype.getBoundingClientRect, animations = Element.prototype.getAnimations;
+  Element.prototype.getBoundingClientRect = function () {
+    const pieces = this.querySelectorAll?.(":scope > .aether-drop > .aether-drop-window");
+    if (!pieces?.length) return box.call(this);
+    const a = box.call(pieces[1].firstChild), b = box.call(pieces[2].firstChild);
+    return new DOMRect(a.left, a.top, b.right - a.left, b.bottom - a.top);
+  };
+  Element.prototype.getAnimations = function (options) {
+    return animations.call(this, this.querySelector?.(":scope > .aether-drop") ? { subtree: true } : options);
+  };
+}
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const frame = () => new Promise(r => requestAnimationFrame(r));
 const ws = window.aetherWorkspaces;

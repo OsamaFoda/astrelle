@@ -2,6 +2,20 @@
 // that clip their tabs: a stand-in glass makes the trip in the tab list holding both, starting
 // centred on the tab you left, while the new tab's own glass waits unseen; at the end it's gone
 // and the tab's glass shows. Both ways, with tabs on top and down the side.
+// (The highlight on its way is a drop made of pieces, scripts/tab-lens.mjs: its box is from its first
+// piece's near edge to its last one's far edge, and its animations are theirs.)
+{
+  const box = Element.prototype.getBoundingClientRect, animations = Element.prototype.getAnimations;
+  Element.prototype.getBoundingClientRect = function () {
+    const pieces = this.querySelectorAll?.(":scope > .aether-drop > .aether-drop-window");
+    if (!pieces?.length) return box.call(this);
+    const a = box.call(pieces[1].firstChild), b = box.call(pieces[2].firstChild);
+    return new DOMRect(a.left, a.top, b.right - a.left, b.bottom - a.top);
+  };
+  Element.prototype.getAnimations = function (options) {
+    return animations.call(this, this.querySelector?.(":scope > .aether-drop") ? { subtree: true } : options);
+  };
+}
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const tabs = ["about:robots", "about:mozilla", "about:license", "about:logo"].map(u => gBrowser.addTrustedTab(u));
 await wait(800);

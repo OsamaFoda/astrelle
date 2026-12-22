@@ -20,13 +20,18 @@
     </header>
 
     <nav class="jump">
-      <a href="#layout" data-l10n-id="settings-layout">Layout</a><a href="#look" data-l10n-id="settings-look">Look</a>
-      <a href="#protection" data-l10n-id="settings-protection">Veil</a><a href="#sip" data-l10n-id="settings-data-saver">Data saver</a><a href="#language" data-l10n-id="settings-language-link">Language</a><a href="#shortcuts" data-l10n-id="settings-shortcuts">Shortcuts</a><a href="#more" data-l10n-id="settings-more">More</a>
+      <a href="#layout"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="3.5" width="15" height="13" rx="2.5"/><path d="M7.5 3.5v13"/></svg><span data-l10n-id="settings-layout">Layout</span></a>
+      <a href="#look"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.8c2.6 3 5 5.6 5 8.7a5 5 0 0 1-10 0c0-3.1 2.4-5.7 5-8.7z"/><path d="M10 13.8a2.4 2.4 0 0 0 2.4-2.4"/></svg><span data-l10n-id="settings-look">Look</span></a>
+      <a href="#protection"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.5l6 2.2v4.6c0 3.8-2.5 6.7-6 8.2-3.5-1.5-6-4.4-6-8.2V4.700z"/><path d="M7.500 9.800l1.800 1.800 3.200-3.400"/></svg><span data-l10n-id="settings-protection">Veil</span></a>
+      <a href="#sip"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3.200 14.500a7.500 7.500 0 1 1 13.600 0"/><path d="M10 11.500l3-3.500"/></svg><span data-l10n-id="settings-data-saver">Data saver</span></a>
+      <a href="#language"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.300"/><path d="M2.700 10h14.600M10 2.700c2.200 2.100 3.200 4.600 3.200 7.300s-1 5.200-3.200 7.300c-2.200-2.100-3.200-4.600-3.200-7.300s1-5.200 3.200-7.300z"/></svg><span data-l10n-id="settings-language-link">Language</span></a>
+      <a href="#shortcuts"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2" y="5" width="16" height="10.500" rx="2.200"/><path d="M5.200 8.300h.01M8.400 8.300h.01M11.600 8.300h.01M14.800 8.300h.01M7 12.200h6"/></svg><span data-l10n-id="settings-shortcuts">Shortcuts</span></a>
+      <a href="#more"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 10h.01M10 10h.01M15 10h.01" stroke-width="2.600"/></svg><span data-l10n-id="settings-more">More</span></a>
     </nav>
 
     <section class="card" id="layout">
       <h2 data-l10n-id="settings-layout-2">Layout</h2>
-      <p class="hint" data-l10n-id="settings-where-your-tabs-and-the">Where your tabs and the address bar live.</p>
+      <h3 class="label" data-l10n-id="settings-where-your-tabs-and-the">Where your tabs and the address bar live</h3>
       <div class="choices" data-pref="layout">
         <button class="choice" data-value="sidebar">
           <span class="mock sidebar"><i class="url"></i><i class="tab on"></i><i class="tab"></i><i class="tab"></i><i class="page"></i></span>
@@ -37,63 +42,86 @@
           <b data-l10n-id="settings-top-bar">Top bar</b><small data-l10n-id="settings-classic-tabs-on-top">Classic tabs on top</small>
         </button>
       </div>
-      <h3 data-l10n-id="settings-when-the-last-tab-closes">When the last tab closes</h3>
-      <div class="choices" data-pref="lastTab">
-        <button class="choice slim" data-value="close">
-          <b data-l10n-id="settings-close-astrelle">Close Astrelle</b><small data-l10n-id="settings-like-most-browsers-closing-the">Like most browsers: closing the last tab closes the window.</small>
-        </button>
-        <button class="choice slim" data-value="keep">
-          <b data-l10n-id="settings-keep-it-open">Keep it open</b><small data-l10n-id="settings-astrelle-stays-open-on-a">Astrelle stays open, on a fresh new tab.</small>
-        </button>
+      <h3 class="label" data-l10n-id="settings-group-bars">Bars</h3>
+      <div class="group">
+        <label class="switch">
+          <input type="checkbox" data-bool-pref="aether.compactMode">
+          <span class="switch-text"><b data-l10n-id="settings-compact-mode">Compact mode</b><small data-l10n-id="settings-hide-the-bars-so-pages">Hide the bars so pages fill the window. They slide back when your mouse reaches the edge. <kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>C</kbd></small></span>
+          <span class="toggle" aria-hidden="true"></span>
+        </label>
+        <h3 data-l10n-id="settings-compact-reveal">In compact mode, the bars come out</h3>
+        <div class="choices" data-pref="reveal">
+          <button class="choice slim" data-value="push">
+            <b data-l10n-id="settings-reveal-push">Slide</b><small data-l10n-id="settings-reveal-push-hint">They slide in beside the page, which moves aside: the wallpaper shows through their glass.</small>
+          </button>
+          <button class="choice slim" data-value="over">
+            <b data-l10n-id="settings-reveal-over">Hover</b><small data-l10n-id="settings-reveal-over-hint">They hover over the page’s edge, which stays where it is: the page shows through their glass.</small>
+          </button>
+        </div>
+        <label class="switch">
+          <input type="checkbox" id="bookmarks-bar">
+          <span class="switch-text"><b data-l10n-id="settings-bookmarks-bar">Bookmarks bar</b><small data-l10n-id="settings-a-row-of-your-bookmarks">A row of your bookmarks under the address bar, in the Top bar layout. <kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>B</kbd></small></span>
+          <span class="toggle" aria-hidden="true"></span>
+        </label>
       </div>
-      <h3 data-l10n-id="settings-when-astrelle-starts">When Astrelle starts</h3>
-      <div class="choices" data-pref="startup">
-        <button class="choice slim" data-value="continue">
-          <b data-l10n-id="settings-continue-where-you-left-off">Continue where you left off</b><small data-l10n-id="settings-continue-hint">Your windows, tabs and workspaces come back as you left them.</small>
-        </button>
-        <button class="choice slim" data-value="fresh">
-          <b data-l10n-id="settings-start-fresh">Start fresh</b><small data-l10n-id="settings-start-fresh-hint">A new tab. Your last tabs wait in History, under "Restore Previous Session".</small>
-        </button>
+      <h3 class="label" data-l10n-id="settings-group-tabs">Tabs</h3>
+      <div class="group">
+        <label class="switch">
+          <input type="checkbox" data-bool-pref="aether.tabLens" data-default="true">
+          <span class="switch-text"><b data-l10n-id="settings-sliding-tab-highlight">Sliding tab highlight</b><small data-l10n-id="settings-when-you-switch-tabs-the">When you switch tabs, the glass highlight slides over to the new one.</small></span>
+          <span class="toggle" aria-hidden="true"></span>
+        </label>
+        <div id="highlight-motion">
+          <h3 data-l10n-id="settings-highlight-motion">How the highlight moves</h3>
+          <div class="choices" data-pref="highlight">
+            <button class="choice slim" data-value="slide">
+              <b data-l10n-id="settings-highlight-slide">Slide</b><small data-l10n-id="settings-highlight-slide-hint">It slides over in one piece.</small>
+            </button>
+            <button class="choice slim" data-value="flow">
+              <b data-l10n-id="settings-highlight-flow">Flow</b><small data-l10n-id="settings-highlight-flow-hint">Like a drop: it reaches for the new tab, then gathers itself there.</small>
+            </button>
+            <button class="choice slim" data-value="ripple">
+              <b data-l10n-id="settings-highlight-ripple">Ripple</b><small data-l10n-id="settings-highlight-ripple-hint">It flows, and the tabs’ names move aside as it passes under them.</small>
+            </button>
+          </div>
+        </div>
+        <h3 data-l10n-id="settings-when-the-last-tab-closes">When the last tab closes</h3>
+        <div class="choices" data-pref="lastTab">
+          <button class="choice slim" data-value="close">
+            <b data-l10n-id="settings-close-astrelle">Close Astrelle</b><small data-l10n-id="settings-like-most-browsers-closing-the">Like most browsers: closing the last tab closes the window.</small>
+          </button>
+          <button class="choice slim" data-value="keep">
+            <b data-l10n-id="settings-keep-it-open">Keep it open</b><small data-l10n-id="settings-astrelle-stays-open-on-a">Astrelle stays open, on a fresh new tab.</small>
+          </button>
+        </div>
+        <h3 data-l10n-id="settings-when-astrelle-starts">When Astrelle starts</h3>
+        <div class="choices" data-pref="startup">
+          <button class="choice slim" data-value="continue">
+            <b data-l10n-id="settings-continue-where-you-left-off">Continue where you left off</b><small data-l10n-id="settings-continue-hint">Your windows, tabs and workspaces come back as you left them.</small>
+          </button>
+          <button class="choice slim" data-value="fresh">
+            <b data-l10n-id="settings-start-fresh">Start fresh</b><small data-l10n-id="settings-start-fresh-hint">A new tab. Your last tabs wait in History, under "Restore Previous Session".</small>
+          </button>
+        </div>
       </div>
-      <label class="switch">
-        <input type="checkbox" data-bool-pref="aether.compactMode">
-        <span class="switch-text"><b data-l10n-id="settings-compact-mode">Compact mode</b><small data-l10n-id="settings-hide-the-bars-so-pages">Hide the bars so pages fill the window. They slide back when your mouse reaches the edge. <kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>C</kbd></small></span>
-        <span class="toggle" aria-hidden="true"></span>
-      </label>
-      <h3 data-l10n-id="settings-compact-reveal">In compact mode, the bars come out</h3>
-      <div class="choices" data-pref="reveal">
-        <button class="choice slim" data-value="push">
-          <b data-l10n-id="settings-reveal-push">Slide</b><small data-l10n-id="settings-reveal-push-hint">They slide in beside the page, which moves aside: the wallpaper shows through their glass.</small>
-        </button>
-        <button class="choice slim" data-value="over">
-          <b data-l10n-id="settings-reveal-over">Hover</b><small data-l10n-id="settings-reveal-over-hint">They hover over the page’s edge, which stays where it is: the page shows through their glass.</small>
-        </button>
+      <h3 class="label" data-l10n-id="settings-group-address">Address bar</h3>
+      <div class="group">
+        <label class="switch">
+          <input type="checkbox" data-bool-pref="aether.urlbar.float" data-default="true">
+          <span class="switch-text"><b data-l10n-id="settings-floating-search">Floating search</b><small data-l10n-id="settings-floating-search-hint">When you type in the address bar, it moves to the middle of the window, over the page. Off, it stays in its place.</small></span>
+          <span class="toggle" aria-hidden="true"></span>
+        </label>
+        <label class="switch">
+          <input type="checkbox" data-bool-pref="aether.fixSiteEndings" data-default="true">
+          <span class="switch-text"><b data-l10n-id="settings-fix-site-endings">Fix mistyped site endings</b><small data-l10n-id="settings-fix-site-endings-hint">If an address you type doesn't exist, like wikipedia.ogr, Astrelle goes to the same name with an ending that does, like wikipedia.org, and tells you.</small></span>
+          <span class="toggle" aria-hidden="true"></span>
+        </label>
       </div>
-      <label class="switch">
-        <input type="checkbox" id="bookmarks-bar">
-        <span class="switch-text"><b data-l10n-id="settings-bookmarks-bar">Bookmarks bar</b><small data-l10n-id="settings-a-row-of-your-bookmarks">A row of your bookmarks under the address bar, in the Top bar layout. <kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>B</kbd></small></span>
-        <span class="toggle" aria-hidden="true"></span>
-      </label>
-      <label class="switch">
-        <input type="checkbox" data-bool-pref="aether.tabLens" data-default="true">
-        <span class="switch-text"><b data-l10n-id="settings-sliding-tab-highlight">Sliding tab highlight</b><small data-l10n-id="settings-when-you-switch-tabs-the">When you switch tabs, the glass highlight slides over to the new one.</small></span>
-        <span class="toggle" aria-hidden="true"></span>
-      </label>
-      <label class="switch">
-        <input type="checkbox" data-bool-pref="aether.urlbar.float" data-default="true">
-        <span class="switch-text"><b data-l10n-id="settings-floating-search">Floating search</b><small data-l10n-id="settings-floating-search-hint">When you type in the address bar, it moves to the middle of the window, over the page. Off, it stays in its place.</small></span>
-        <span class="toggle" aria-hidden="true"></span>
-      </label>
-      <label class="switch">
-        <input type="checkbox" data-bool-pref="aether.fixSiteEndings" data-default="true">
-        <span class="switch-text"><b data-l10n-id="settings-fix-site-endings">Fix mistyped site endings</b><small data-l10n-id="settings-fix-site-endings-hint">If an address you type doesn't exist, like wikipedia.ogr, Astrelle goes to the same name with an ending that does, like wikipedia.org, and tells you.</small></span>
-        <span class="toggle" aria-hidden="true"></span>
-      </label>
     </section>
 
     <section class="card" id="look">
       <h2 data-l10n-id="settings-look-2">Look</h2>
-      <h3 data-l10n-id="settings-light-or-dark">Light or dark</h3>
+      <h3 class="label" data-l10n-id="settings-light-or-dark">Light or dark</h3>
       <div class="choices" data-pref="theme">
         <button class="choice" data-value="system">
           <span class="mock sidebar system"><i class="url"></i><i class="tab on"></i><i class="tab"></i><i class="tab"></i><i class="page"></i></span>
@@ -108,117 +136,122 @@
           <b data-l10n-id="settings-dark">Dark</b><small data-l10n-id="settings-always-dark">Always dark</small>
         </button>
       </div>
-
-      <h3 data-l10n-id="settings-colours">Colours</h3>
-      <div class="swatches" data-pref="palette">
-        <button class="swatch" data-value="nebula" aether-palette="nebula"><span></span><span data-l10n-id="settings-nebula">Nebula</span></button>
-        <button class="swatch" data-value="ocean" aether-palette="ocean"><span></span><span data-l10n-id="settings-ocean">Ocean</span></button>
-        <button class="swatch" data-value="aurora" aether-palette="aurora"><span></span><span data-l10n-id="settings-aurora-2">Aurora</span></button>
-        <button class="swatch" data-value="sunset" aether-palette="sunset"><span></span><span data-l10n-id="settings-sunset">Sunset</span></button>
-        <button class="swatch" data-value="rose" aether-palette="rose"><span></span><span data-l10n-id="settings-rose">Rose</span></button>
-        <button class="swatch" data-value="graphite" aether-palette="graphite"><span></span><span data-l10n-id="settings-graphite">Graphite</span></button>
+      <h3 class="label" data-l10n-id="settings-colours">Colours</h3>
+      <div class="group">
+        <div class="swatches" data-pref="palette">
+          <button class="swatch" data-value="nebula" aether-palette="nebula"><span></span><span data-l10n-id="settings-nebula">Nebula</span></button>
+          <button class="swatch" data-value="ocean" aether-palette="ocean"><span></span><span data-l10n-id="settings-ocean">Ocean</span></button>
+          <button class="swatch" data-value="aurora" aether-palette="aurora"><span></span><span data-l10n-id="settings-aurora-2">Aurora</span></button>
+          <button class="swatch" data-value="sunset" aether-palette="sunset"><span></span><span data-l10n-id="settings-sunset">Sunset</span></button>
+          <button class="swatch" data-value="rose" aether-palette="rose"><span></span><span data-l10n-id="settings-rose">Rose</span></button>
+          <button class="swatch" data-value="graphite" aether-palette="graphite"><span></span><span data-l10n-id="settings-graphite">Graphite</span></button>
+        </div>
       </div>
-
-      <h3 data-l10n-id="settings-style">Style</h3>
-      <div class="choices" data-pref="glass">
-        <button class="choice slim" data-value="glass">
-          <b data-l10n-id="settings-standard">Standard</b><small data-l10n-id="settings-astrelle-s-own-colours-behind">Astrelle's own colours behind the sidebar. Calm, and easy on older computers.</small>
-        </button>
-        <button class="choice slim" data-value="liquid">
-          <b data-l10n-id="settings-frosted-glass">Frosted Glass</b><small data-l10n-id="settings-glass-over-your-wallpaper-or">Glass over your wallpaper (or your desktop, see-through), with clear pills and edges that catch the light.</small>
-        </button>
-      </div>
-
-      <div id="liquid-background">
-        <h3 data-l10n-id="settings-frosted-glass-background">Frosted Glass background</h3>
-        <div class="choices" data-pref="background">
-          <button class="choice slim" data-value="wallpaper">
-            <b data-l10n-id="settings-wallpaper">Wallpaper</b><small data-l10n-id="settings-a-picture-inside-astrelle-with">A picture inside Astrelle, with the sidebar as real frosted glass over it. Works on any computer.</small>
+      <h3 class="label" data-l10n-id="settings-group-glass">Glass</h3>
+      <div class="group">
+        <h3 data-l10n-id="settings-style">Style</h3>
+        <div class="choices" data-pref="glass">
+          <button class="choice slim" data-value="glass">
+            <b data-l10n-id="settings-standard">Standard</b><small data-l10n-id="settings-astrelle-s-own-colours-behind">Astrelle's own colours behind the sidebar. Calm, and easy on older computers.</small>
           </button>
-          <button class="choice slim" data-value="desktop">
-            <b data-l10n-id="settings-see-through">See-through</b><small data-l10n-id="settings-your-desktop-shows-through-the">Your desktop shows through the window. Frosted only with a blur extension, like Blur my Shell.</small>
+          <button class="choice slim" data-value="liquid">
+            <b data-l10n-id="settings-frosted-glass">Frosted Glass</b><small data-l10n-id="settings-glass-over-your-wallpaper-or">Glass over your wallpaper (or your desktop, see-through), with clear pills and edges that catch the light.</small>
           </button>
         </div>
-        <div class="wallpapers" id="wallpapers"></div>
+        <div id="liquid-background">
+          <h3 data-l10n-id="settings-frosted-glass-background">Frosted Glass background</h3>
+          <div class="choices" data-pref="background">
+            <button class="choice slim" data-value="wallpaper">
+              <b data-l10n-id="settings-wallpaper">Wallpaper</b><small data-l10n-id="settings-a-picture-inside-astrelle-with">A picture inside Astrelle, with the sidebar as real frosted glass over it. Works on any computer.</small>
+            </button>
+            <button class="choice slim" data-value="desktop">
+              <b data-l10n-id="settings-see-through">See-through</b><small data-l10n-id="settings-your-desktop-shows-through-the">Your desktop shows through the window. Frosted only with a blur extension, like Blur my Shell.</small>
+            </button>
+          </div>
+          <div class="wallpapers" id="wallpapers"></div>
+        </div>
       </div>
     </section>
 
-
     <section class="card" id="protection">
       <h2 data-l10n-id="settings-protection-2">Veil</h2>
-      <label class="switch">
-        <input type="checkbox" id="protection-on">
-        <span class="switch-text"><b data-l10n-id="settings-block-ads-and-trackers">Block ads and trackers</b><small data-l10n-id="settings-with-ublock-origin-the-add">With uBlock Origin, the add-on most people trust for this. Turning it on the first time downloads it (about 4 MB).</small></span>
-        <span class="toggle" aria-hidden="true"></span>
-      </label>
-      <p class="status" id="protection-status" hidden></p>
-      <div class="sip-actions">
-        <button class="secondary" id="veil-dashboard" data-l10n-id="settings-veil-dashboard">uBlock Origin's settings</button>
+      <div class="group">
+        <label class="switch">
+          <input type="checkbox" id="protection-on">
+          <span class="switch-text"><b data-l10n-id="settings-block-ads-and-trackers">Block ads and trackers</b><small data-l10n-id="settings-with-ublock-origin-the-add">With uBlock Origin, the add-on most people trust for this. Turning it on the first time downloads it (about 4 MB).</small></span>
+          <span class="toggle" aria-hidden="true"></span>
+        </label>
+        <p class="status" id="protection-status" hidden></p>
+        <button class="link" id="veil-dashboard"><span data-l10n-id="settings-veil-dashboard">uBlock Origin's settings</span></button>
       </div>
     </section>
 
     <section class="card" id="sip">
       <h2 data-l10n-id="settings-data-saver-2">Data saver</h2>
-      <label class="switch">
-        <input type="checkbox" id="sip-on">
-        <span class="switch-text"><b data-l10n-id="settings-sip">Sip</b><small data-l10n-id="settings-shows-how-much-data-you">Shows how much data you use, warns you before you run out, and stops videos from playing by themselves.</small></span>
-        <span class="toggle" aria-hidden="true"></span>
-      </label>
-      <p class="status" id="sip-status" hidden></p>
-      <div class="sip-actions" id="sip-actions">
-        <button class="secondary" id="sip-open" data-l10n-id="settings-open-sip-settings">Open Sip settings</button>
-        <button class="secondary" id="sip-show" data-l10n-id="settings-show-sip-in-the-toolbar">Show Sip in the toolbar</button>
+      <div class="group">
+        <label class="switch">
+          <input type="checkbox" id="sip-on">
+          <span class="switch-text"><b data-l10n-id="settings-sip">Sip</b><small data-l10n-id="settings-shows-how-much-data-you">Shows how much data you use, warns you before you run out, and stops videos from playing by themselves.</small></span>
+          <span class="toggle" aria-hidden="true"></span>
+        </label>
+        <p class="status" id="sip-status" hidden></p>
+        <button class="link" id="sip-open"><span data-l10n-id="settings-open-sip-settings">Open Sip settings</span></button>
+        <button class="link act" id="sip-show"><span data-l10n-id="settings-show-sip-in-the-toolbar">Show Sip in the toolbar</span></button>
       </div>
-      <fieldset class="budget" id="sip-budget">
-        <legend data-l10n-id="settings-your-monthly-data">Your monthly data</legend>
-        <label><span data-l10n-id="settings-budget">Budget</span> <input id="budget-gb" type="number" min="0" step="0.5" placeholder="e.g. 140" data-l10n-id="settings-e-g-140"> <span data-l10n-id="settings-gb-2">GB</span></label>
-        <label><span data-l10n-id="settings-renews-on-day">Renews on day</span> <input id="reset-day" type="number" min="1" max="31" value="1"> <small id="day-note" hidden data-l10n-id="settings-set-in-sip-s-settings">Set in Sip's settings</small></label>
-        <label><span data-l10n-id="settings-used-so-far">Used so far</span> <input id="used-so-far" type="number" min="0" step="0.1" placeholder="what your carrier says" data-l10n-id="settings-what-your-carrier-says"> <span data-l10n-id="settings-gb">GB</span> <button class="secondary" id="used-set" data-l10n-id="settings-set">Set</button></label>
+      <h3 class="label" id="budget-label" data-l10n-id="settings-your-monthly-data">Your monthly data</h3>
+      <fieldset class="group" id="sip-budget" aria-labelledby="budget-label">
+        <label class="field"><span data-l10n-id="settings-budget">Budget</span><span class="end"><input id="budget-gb" type="number" min="0" step="0.5" placeholder="e.g. 140" data-l10n-id="settings-e-g-140"> <span data-l10n-id="settings-gb-2">GB</span></span></label>
+        <label class="field"><span><span data-l10n-id="settings-renews-on-day">Renews on day</span> <small id="day-note" hidden data-l10n-id="settings-set-in-sip-s-settings">Set in Sip's settings</small></span><span class="end"><input id="reset-day" type="number" min="1" max="31" value="1"></span></label>
+        <label class="field"><span data-l10n-id="settings-used-so-far">Used so far</span><span class="end"><input class="wide" id="used-so-far" type="number" min="0" step="0.1" placeholder="what your carrier says" data-l10n-id="settings-what-your-carrier-says"> <span data-l10n-id="settings-gb">GB</span> <button class="secondary" id="used-set" data-l10n-id="settings-set">Set</button></span></label>
         <p class="status" id="used-status" hidden></p>
       </fieldset>
-      <label class="hint"><span data-l10n-id="settings-highest-youtube-quality-your-choice">Highest YouTube quality: your choice, which Sip's saving levels never change</span>
-        <select id="youtube-quality">
-            <option value="240" data-l10n-id="settings-240p">240p</option>
-            <option value="360" data-l10n-id="settings-360p">360p</option>
-            <option value="480" data-l10n-id="settings-480p">480p</option>
-            <option value="720" data-l10n-id="settings-720p-hd">720p (HD)</option>
-            <option value="1080" data-l10n-id="settings-1080p-full-hd">1080p (Full HD)</option>
-            <option value="0" data-l10n-id="settings-no-limit">No limit</option>
-        </select>
-      </label>
-      <label class="hint"><span data-l10n-id="settings-disk-space-for-saved-pages">Disk space for saved pages, so sites you revisit load from your computer, not your data</span>
-        <select id="cache-size">
-          <option value="262144" data-l10n-id="settings-250-mb">250 MB</option>
-          <option value="524288" data-l10n-id="settings-500-mb">500 MB</option>
-          <option value="1048576" data-l10n-id="settings-1-gb">1 GB</option>
-          <option value="2097152" data-l10n-id="settings-2-gb">2 GB</option>
-          <option value="4194304" data-l10n-id="settings-4-gb">4 GB</option>
-        </select>
-      </label>
+      <h3 class="label" data-l10n-id="settings-group-saving">Using less</h3>
+      <div class="group">
+        <label class="field"><span data-l10n-id="settings-highest-youtube-quality-your-choice"><b>Highest YouTube quality</b><small>Your choice: Sip's saving levels never change it.</small></span>
+          <select id="youtube-quality">
+              <option value="240" data-l10n-id="settings-240p">240p</option>
+              <option value="360" data-l10n-id="settings-360p">360p</option>
+              <option value="480" data-l10n-id="settings-480p">480p</option>
+              <option value="720" data-l10n-id="settings-720p-hd">720p (HD)</option>
+              <option value="1080" data-l10n-id="settings-1080p-full-hd">1080p (Full HD)</option>
+              <option value="0" data-l10n-id="settings-no-limit">No limit</option>
+          </select>
+        </label>
+        <label class="field"><span data-l10n-id="settings-disk-space-for-saved-pages"><b>Disk space for saved pages</b><small>Sites you revisit load from your computer, not your data.</small></span>
+          <select id="cache-size">
+            <option value="262144" data-l10n-id="settings-250-mb">250 MB</option>
+            <option value="524288" data-l10n-id="settings-500-mb">500 MB</option>
+            <option value="1048576" data-l10n-id="settings-1-gb">1 GB</option>
+            <option value="2097152" data-l10n-id="settings-2-gb">2 GB</option>
+            <option value="4194304" data-l10n-id="settings-4-gb">4 GB</option>
+          </select>
+        </label>
+      </div>
     </section>
 
     <section class="card" id="language">
       <h2 data-l10n-id="settings-language-title">Language</h2>
-      <p class="hint" data-l10n-id="settings-language-hint">Astrelle's menus, pages and dialogs</p>
-      <div class="languages">
-        <button class="language-current" id="language-current" aria-expanded="false" aria-controls="language-panel">
-          <span id="language-name"></span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg>
-        </button>
+      <div class="group languages">
+        <div class="field"><span data-l10n-id="settings-language-hint">Astrelle's menus, pages and dialogs</span>
+          <button class="language-current" id="language-current" aria-expanded="false" aria-controls="language-panel">
+            <span id="language-name"></span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg>
+          </button>
+        </div>
         <div class="language-panel" id="language-panel" hidden>
           <input type="search" id="language-search" role="combobox" aria-expanded="true" aria-controls="language-list"
                  aria-autocomplete="list" autocomplete="off" data-l10n-id="settings-language-search">
           <ul id="language-list" role="listbox" data-l10n-id="settings-language-list"></ul>
           <p class="language-none" id="language-none" data-l10n-id="settings-language-none" hidden>No language matches</p>
         </div>
+        <p class="status" id="language-status" hidden></p>
       </div>
-      <p class="status" id="language-status" hidden></p>
-      <div class="actions"><button id="language-download" hidden></button><button class="secondary" id="language-restart" data-l10n-id="settings-language-restart" hidden>Restart Astrelle</button></div>
+      <div class="actions"><button class="primary" id="language-download" hidden></button><button class="primary" id="language-restart" data-l10n-id="settings-language-restart" hidden>Restart Astrelle</button></div>
     </section>
 
     <section class="card" id="shortcuts">
       <h2 data-l10n-id="settings-shortcuts-2">Shortcuts</h2>
       <!-- Astrelle's shortcuts come first, from the command list's own (settings.mjs). -->
-      <ul class="keys" id="shortcut-list">
+      <ul class="keys group" id="shortcut-list">
         <li><span data-l10n-id="settings-shift-click-a-link"><kbd>Shift</kbd> + click a link</span><span data-l10n-id="settings-peek-at-it-without-leaving">Peek at it without leaving the page</span></li>
         <li data-l10n-id="settings-right-click-a-workspace-rename"><span>Right-click a workspace</span>Rename or delete it</li>
         <li data-l10n-id="settings-right-click-a-tab-move"><span>Right-click a tab</span>Move it to another workspace</li>
@@ -227,16 +260,18 @@
 
     <section class="card" id="more">
       <h2 data-l10n-id="settings-more">More</h2>
-      <label class="switch">
-        <input type="checkbox" data-bool-pref="aether.updates.check" data-default="true">
-        <span class="switch-text"><b data-l10n-id="settings-check-updates">Tell me about new versions</b><small data-l10n-id="settings-check-updates-hint">Once a day Astrelle asks GitHub whether a newer Astrelle is out, and if so a bar above the page says so. Nothing about you is sent.</small></span>
-        <span class="toggle" aria-hidden="true"></span>
-      </label>
-      <div class="actions">
-        <button class="secondary" data-open="about:astrelle-welcome" data-l10n-id="settings-show-the-welcome-again">Show the welcome again</button>
-        <button class="secondary" id="sidebar-tools" data-l10n-id="settings-sidebar-tools">Sidebar tools</button>
-        <button class="secondary" data-open="about:addons" data-l10n-id="settings-add-ons">Add-ons</button>
-        <button class="secondary" data-open="about:preferences" data-l10n-id="settings-firefox-settings">Advanced settings</button>
+      <div class="group">
+        <label class="switch">
+          <input type="checkbox" data-bool-pref="aether.updates.check" data-default="true">
+          <span class="switch-text"><b data-l10n-id="settings-check-updates">Tell me about new versions</b><small data-l10n-id="settings-check-updates-hint">Once a day Astrelle asks GitHub whether a newer Astrelle is out, and if so a bar above the page says so. Nothing about you is sent.</small></span>
+          <span class="toggle" aria-hidden="true"></span>
+        </label>
+      </div>
+      <div class="group">
+        <button class="link" data-open="about:astrelle-welcome"><span data-l10n-id="settings-show-the-welcome-again">Show the welcome again</span></button>
+        <button class="link" id="sidebar-tools"><span data-l10n-id="settings-sidebar-tools">Sidebar tools</span></button>
+        <button class="link" data-open="about:addons"><span data-l10n-id="settings-add-ons">Add-ons</span></button>
+        <button class="link" data-open="about:preferences"><span data-l10n-id="settings-firefox-settings">Advanced settings</span></button>
       </div>
     </section>
   </div>

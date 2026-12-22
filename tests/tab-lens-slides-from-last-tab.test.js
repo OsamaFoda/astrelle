@@ -1,5 +1,19 @@
 // With vertical tabs the highlight slides from the tab you were on to the one you land on, also
 // when a new tab goes to the top of the list and when you close the tab you're on.
+// (The highlight on its way is a drop made of pieces, scripts/tab-lens.mjs: its box is from its first
+// piece's near edge to its last one's far edge, and its animations are theirs.)
+{
+  const box = Element.prototype.getBoundingClientRect, animations = Element.prototype.getAnimations;
+  Element.prototype.getBoundingClientRect = function () {
+    const pieces = this.querySelectorAll?.(":scope > .aether-drop > .aether-drop-window");
+    if (!pieces?.length) return box.call(this);
+    const a = box.call(pieces[1].firstChild), b = box.call(pieces[2].firstChild);
+    return new DOMRect(a.left, a.top, b.right - a.left, b.bottom - a.top);
+  };
+  Element.prototype.getAnimations = function (options) {
+    return animations.call(this, this.querySelector?.(":scope > .aether-drop") ? { subtree: true } : options);
+  };
+}
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const frame = () => new Promise(r => requestAnimationFrame(r));
 const system = Services.scriptSecurityManager.getSystemPrincipal();

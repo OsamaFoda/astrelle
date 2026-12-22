@@ -1,6 +1,8 @@
 // The sliding tab highlight: when you switch tabs, the selected tab's glass slides over from the
-// tab you left on a soft spring, swelling a little along the way like a drop of liquid, and settles
-// (flow, below). It's one thing that moves, with a place and a speed at every moment: switching
+// tab you left: its front edge reaches for the new one, its back edge follows, and it gathers itself
+// there, like a drop of liquid (drawDrop, below: pieces of it that only slide, never drawn at
+// another size); or, between places of different sizes or if so chosen, in one piece on a soft
+// spring, swelling a little on the way (glidePlan). It's one thing that moves, with a place and a speed at every moment: switching
 // again on its way, it sets off from where it is at the speed it has, bending toward the new tab
 // (it used to jump back to where its last trip had begun, the place Firefox still had for it). It
 // glides beneath the names of the tabs in between, and over the list when the list scrolls to show
@@ -10,6 +12,14 @@
 import { startWhenDrawn } from "./motion.mjs";
 
 const PREF = "aether.tabLens";
+// How it moves (Astrelle Settings): "slide", over in one piece; "flow", as a drop
+// (dropPlan), unless another is chosen; or "ripple", as a drop too, the tabs reacting as it passes
+// under them (react).
+const MOTION = "aether.tabLens.motion";
+export const highlightMotion = () => {
+  const chosen = Services.prefs.getStringPref(MOTION, "flow");
+  return ["slide", "ripple"].includes(chosen) ? chosen : "flow";
+};
 // A soft spring: glides in, overshoots a little and settles (damping 0.82), what's left of its
 // overshoot fading out over its last quarter, so it lands without a snap back. (Cut off at its end,
 // it was still a hundredth past its place, and jumped back in the last frame: 4 px on a long trip,
@@ -140,6 +150,93 @@ const glidePlan = (from, end, duration, stretchSize) => {
   return { at, apart, draw };
 };
 
+// Between two places as wide as one another (from tab to tab: nearly every trip), the glass goes as a
+// drop does: the edge ahead reaches for the new tab, the edge behind lets go of the old one a
+// moment later, so on the way it's longer, never by more than REACH, and it's gathered again as it
+// lands, without going past. Its two edges are springs of their own, each with the speed it has.
+const REACH = 52;
+const reached = e => (e <= 0 ? 0 : REACH * Math.tanh(e / REACH));
+const dropPlan = (from, speed, end, duration, down) => {
+  const [side, far, size] = down ? ["top", "bottom", "height"] : ["left", "right", "width"];
+  const rest = end[size], a1 = end[side], b1 = a1 + rest;
+  const middle = from[side] + from[size] / 2, drift = (speed[side] + speed[far]) / 2;
+  // How long the springs have it, from how long it's seen (reached, the other way round).
+  const seen = Math.min(Math.max(0, from[size] - rest) / REACH, 0.97);
+  const over = REACH * Math.atanh(seen), growing = (speed[far] - speed[side]) / (1 - seen * seen);
+  const way = a1 + rest / 2 - middle || drift;
+  const quick = duration * 0.36, slow = duration * 0.98;
+  const a = spring(middle - (rest + over) / 2, drift - growing / 2, a1, 0.9, way < 0 ? quick : slow);
+  const b = spring(middle + (rest + over) / 2, drift + growing / 2, b1, 0.9, way < 0 ? slow : quick);
+  const edges = t => {
+    if (t >= duration) return [0, 0];
+    const [x] = a(t), [y] = b(t), mid = (x - a1 + y - b1) / 2, e = reached(y - x - rest);
+    const u = Math.max(0, (t / duration - 0.75) / 0.25), keep = 1 - u * u * (3 - 2 * u);
+    return [(mid - e / 2) * keep, (mid + e / 2) * keep];
+  };
+  const at = t => {
+    const [x, y] = edges(t);
+    return { left: end.left, top: end.top, width: end.width, height: end.height, [side]: a1 + x, [size]: rest + y - x };
+  };
+  let apart = 0;
+  for (let t = FRAME; t <= duration; t += 4) {
+    const p = edges(t - FRAME), q = edges(t);
+    apart = Math.max(apart, Math.abs(q[0] + q[1] - p[0] - p[1]) / 2 / (rest + Math.min(p[1] - p[0], q[1] - q[0])));
+  }
+  return { at, apart, draw: (moving, fill) => drawDrop(moving, edges, rest, end[down ? "width" : "height"], duration, down, fill) };
+};
+
+// The drop, drawn: nothing of it is ever stretched, so it costs no more than a slide (stretched
+// whole, it was drawn anew at every size, and missed frames) and its ends keep their shape and its
+// rim its width. It's the glass's two halves, each behind a window that goes with its own edge, and
+// between them its middle, seen where two more windows cross, one going with each half. In `moving`
+// itself, whose own glass waits (aether-drop, styles/aether.css).
+const drawDrop = (moving, edges, rest, wide, duration, down, fill) => {
+  const doc = moving.ownerDocument;
+  const half = Math.round(rest / 2), room = 12, long = REACH + 2;
+  const along = (el, from, to) => Object.assign(el.style, down ? { top: `${from}px`, height: `${to - from}px`, left: "0", right: "0" } : { left: `${from}px`, width: `${to - from}px`, top: "0", bottom: "0" });
+  const piece = (className, from, to) => {
+    const el = doc.createElementNS("http://www.w3.org/1999/xhtml", "div");
+    el.className = className;
+    along(el, from, to);
+    return el;
+  };
+  const drop = piece("aether-drop", 0, rest);
+  const first = piece("aether-drop-window", -room, half), last = piece("aether-drop-window", half, rest + room);
+  first.append(piece("aether-drop-glass", room, room + rest));
+  last.append(piece("aether-drop-glass", -half, rest - half));
+  const outer = piece("aether-drop-window", half, half + long), inner = piece("aether-drop-window", -long, 0);
+  // The middle: the glass's light, as tall as need be, and its middle line (what's in it that isn't
+  // the same all the way down: its rim, two plain lines, and its sheen), 4 px of it drawn long. (Its
+  // light and a whole masked rim drawn long cost more than all the rest.)
+  const light = piece("aether-drop-glass aether-drop-light", -room * 2, long + room * 2);
+  const line = piece("aether-drop-line", long / 2 - half, long / 2 - half + rest);
+  Object.assign(line.style, { transformOrigin: down ? `0 ${half}px` : `${half}px 0`, transform: down ? `scaleY(${long / 2})` : `scaleX(${long / 2})` });
+  for (const end of [false, true]) {
+    const side = piece("aether-drop-side", 0, rest), rim = piece("", 0, rest);
+    const [near, far, width] = down ? ["left", "right", "width"] : ["top", "bottom", "height"];
+    for (const [el, size] of [[side, "1.5px"], [rim, `${wide}px`]]) Object.assign(el.style, { [end ? near : far]: "auto", [width]: size });
+    side.append(rim);
+    line.append(side);
+  }
+  inner.append(line, light);
+  outer.append(inner);
+  drop.append(outer, first, last);
+  moving.setAttribute("aether-drop", "");
+  moving.append(drop);
+  // Each piece's way: a frame of it every 6 ms or so, as one easing.
+  const steps = Math.ceil(duration / 6), ways = Array.from({ length: steps + 1 }, (_, i) => edges((duration * i) / steps));
+  const go = (el, way) => el.animate([{ translate: "0px 0px" }, { translate: down ? "0px 1000px" : "1000px 0px" }],
+    { id: "aether-lens", duration, fill, easing: `linear(${ways.map(w => +(way(w) / 1000).toFixed(6)).join(", ")})` });
+  const slides = [go(last, ([, y]) => y), go(first, ([x]) => x), go(outer, ([x]) => x), go(inner, ([x, y]) => y - x)];
+  return Object.assign(slides, { drop });
+};
+// The drop put away: `moving`'s own glass again.
+const putAway = (moving, drop) => {
+  if (!drop?.isConnected) return;
+  drop.remove();
+  if (!moving.querySelector(":scope > .aether-drop")) moving.removeAttribute("aether-drop");
+};
+
 const still = { left: 0, top: 0, right: 0, bottom: 0 };
 
 // The highlight's glass sliding from where it is (`start`: a box it rests in, or { box, speed } on
@@ -151,7 +248,7 @@ const still = { left: 0, top: 0, right: 0, bottom: 0 };
 // moment, and how fast it's going (`at`), for the next trip to set off from. `anchor`: the list
 // `moving` is in, which may scroll meanwhile ({ scroller, vertical }); `at`: the moment `start` is
 // where the glass was (performance.now's clock), now if not given.
-export function flow(moving, start, end, { stretchSize = true, hold = false, anchor = null, at: when = null } = {}) {
+export function flow(moving, start, end, { stretchSize = true, hold = false, anchor = null, at: when = null, drop = false } = {}) {
   const win = moving.ownerDocument.defaultView;
   const box0 = start.box ?? start, speed = start.speed ?? still;
   const going = Math.abs(speed.left) + Math.abs(speed.top) + Math.abs(speed.right) + Math.abs(speed.bottom) > 0.01;
@@ -165,14 +262,22 @@ export function flow(moving, start, end, { stretchSize = true, hold = false, anc
   // speed changed in steps). (A tab that's still opening grows on, and a stretch would grow with
   // it: its glass keeps its own size.)
   const from = stretchSize || !going ? box0 : { left: box0.left + (box0.width - end.width) / 2, top: box0.top + (box0.height - end.height) / 2, width: end.width, height: end.height };
-  const planned = () => (going ? plan(from, speed, end, duration, stretchSize) : glidePlan(from, end, duration, stretchSize));
+  const down = Math.abs(box0.left - end.left) < 1 && Math.abs(box0.width - end.width) < 1 && Math.abs(speed.left) + Math.abs(speed.right) < 0.01;
+  const across = Math.abs(box0.top - end.top) < 1 && Math.abs(box0.height - end.height) < 1 && Math.abs(speed.top) + Math.abs(speed.bottom) < 0.01;
+  const asDrop = drop && stretchSize && down !== across && box0[down ? "height" : "width"] > end[down ? "height" : "width"] - 1;
+  if (asDrop) duration *= 1.12; // (its back edge arrives after its front)
+  const planned = () => asDrop ? dropPlan(box0, speed, end, duration, down) : (going ? plan(from, speed, end, duration, stretchSize) : glidePlan(from, end, duration, stretchSize));
   let path = planned();
   for (let tries = 0; path.apart > 0.9 && tries < 8; tries++) {
     duration *= 1.15;
     path = planned();
   }
   let slides;
-  if (going) {
+  if (asDrop) {
+    slides = path.draw(moving, "backwards");
+    const { drop: made } = slides;
+    Promise.all(slides.map(a => a.finished)).catch(() => {}).finally(() => putAway(moving, made));
+  } else if (going) {
     const [rx, ry] = centre(end), keyframes = [];
     const steps = Math.max(24, Math.round(duration / 4));
     for (let i = 0; i <= steps; i++) {
@@ -205,8 +310,11 @@ export function flow(moving, start, end, { stretchSize = true, hold = false, anc
   };
   if (anchor) anchor.from = anchor.scroller[anchor.vertical ? "scrollTop" : "scrollLeft"];
   const trip = {
-    slide, slides, duration,
-    cancel: () => slides.forEach(animation => animation.cancel()),
+    slide, slides, duration, way: t => path.at(t),
+    cancel: () => {
+      slides.forEach(animation => animation.cancel());
+      putAway(moving, slides.drop);
+    },
     // At t (on performance.now's clock), while it's on its way: where its glass is (in the
     // window), and each edge's speed (px a ms). Null once it's there, or called off.
     at(t) {
@@ -276,6 +384,17 @@ const sight = (scroller, vertical) => {
 // `box` moved `by` the way the list scrolls.
 const moved = (box, by, vertical) => ({ left: box.left + (vertical ? 0 : by), top: box.top + (vertical ? by : 0), width: box.width, height: box.height });
 
+// A new tab still on its way in (scripts/tab-open.mjs), and the box something in it (`rect`,
+// as it is now) comes to rest at: without the tab's own shift and scale, about its middle.
+const arriving = tab => tab.getAnimations().some(a => a.id === "aether-tab-open" && a.playState === "running");
+function restBox(tab, rect) {
+  const win = tab.ownerDocument.defaultView, style = win.getComputedStyle(tab), now = tab.getBoundingClientRect();
+  const [tx = 0, ty = 0] = style.translate === "none" ? [] : style.translate.split(" ").map(parseFloat);
+  const scale = parseFloat(style.scale) || 1;
+  const x = now.left + now.width / 2 - tx, y = now.top + now.height / 2 - ty;
+  return new win.DOMRect(x + (rect.left - tx - x) / scale, y + (rect.top - ty - y) / scale, rect.width / scale, rect.height / scale);
+}
+
 export function init(win) {
   const reducedMotion = win.matchMedia("(prefers-reduced-motion: reduce)");
   const tabs = win.gBrowser.tabContainer;
@@ -289,6 +408,27 @@ export function init(win) {
   // A split view is one row in the list, or pinned a tile (scripts/split-view.mjs): its glass is
   // the row's or the tile's, and the trip is to and from there.
   const tileOf = tab => (tab?.splitview ? glassOf(tab) : null);
+  // The tabs feel the glass go by: each one's name moves aside as it passes beneath, and back, one
+  // after another; and the icon of the one it lands on gives a little under it.
+  const HUMP = `linear(${Array.from({ length: 25 }, (_, i) => +(Math.sin(Math.PI * (i / 24) ** 0.7) ** 2).toFixed(4)).join(", ")})`;
+  const react = (from, to, { trip: { way }, duration }, vertical, opening) => {
+    if (highlightMotion() !== "ripple") return;
+    const [side, size] = vertical ? ["top", "height"] : ["left", "width"];
+    const middle = t => { const b = way(t); return b[side] + b[size] / 2; };
+    const start = middle(0), end = middle(duration), on = Math.sign(end - start);
+    for (const tab of win.gBrowser.visibleTabs) {
+      const content = tab.querySelector(".tab-content");
+      if (tab === from || tab.pinned || tab.splitview || !content) continue;
+      if (tab === to && (opening || arriving(to))) continue; // (it's on its way in itself: pushed too, it shook)
+      const box = win.windowUtils.getBoundsWithoutFlushing(tab), at = box[side] + box[size] / 2;
+      if ((at - start) * on <= 0 || (at - end) * on > box[size] / 2) continue;
+      let t = 0;
+      while (t < duration && (middle(t) - at) * on < -box[size] * 0.45) t += 8;
+      const shift = vertical ? `${win.RTL_UI ? -9 : 9}px 0` : "0 -3px";
+      content.animate([{ translate: "0 0" }, { translate: shift }], { duration: 300, delay: Math.max(0, t - 60), easing: HUMP, composite: "add", id: "aether-lens-pass" });
+      if (tab === to) tab.querySelector(".tab-icon-stack")?.animate([{ scale: 1 }, { scale: 1.28 }], { duration: 340, delay: Math.max(0, t - 20), easing: HUMP, id: "aether-lens-pass" });
+    }
+  };
   // Once the list has stopped scrolling (a second at most).
   const whenScrolled = (scroller, vertical, then) => {
     let last = NaN, same = 0, frames = 0;
@@ -340,7 +480,7 @@ export function init(win) {
       trip?.cancel();
       trip = null;
       // Back to a tab whose glass is still on its way: measured where it rests, not mid-slide.
-      for (const running of glass.getAnimations()) {
+      for (const running of glass.getAnimations({ subtree: true })) {
         if (running.id === "aether-lens") running.cancel();
       }
       land(); // a trip over the list ends where it is
@@ -358,6 +498,16 @@ export function init(win) {
       const inList = el => !!el && !!tabs.arrowScrollbox?.contains(el);
       const scrollBy = inList(glass) && tabs.arrowScrollbox.overflowing ? scrollingBy(scroller, toTile ?? to, vertical) : 0;
       if (scrollBy) end = moved(end, -scrollBy, vertical);
+      // Between a pinned tab and the others, a stand-in travels, laid over where the glass rests; to
+      // and from a split view's row or tile too, and over the list as it scrolls. (To a new tab still
+      // on its way in, where that will be: measured as it was, it landed 9 px off, and jumped.)
+      const across = from.pinned !== to.pinned || fromTile || toTile || scrollBy;
+      const resting = box => (!toTile && arriving(to) ? restBox(to, box) : box);
+      if (across) end = resting(end);
+      // (With tabs on top it widens from nothing: the stand-in begins as wide as the glass it left,
+      // and widens with the tab, below.)
+      const widening = across && !toTile && !vertical && opening, narrowest = start.box.width;
+      if (widening) end = new win.DOMRect(end.left, end.top, Math.max(end.width, narrowest), end.height);
       if (!going && inList(glassFrom)) {
         const [first, last] = sight(scroller, vertical);
         const [a, size] = vertical ? [start.box.top, start.box.height] : [start.box.left, start.box.width];
@@ -373,10 +523,8 @@ export function init(win) {
       const distance = Math.hypot(start.box.left + start.box.width / 2 - (end.left + end.width / 2), start.box.top + start.box.height / 2 - (end.top + end.height / 2));
       if (distance < 1 && !going) return;
 
-      // Between a pinned tab and the others, the stand-in travels, laid over where the glass rests;
-      // to and from a split view's row or tile too, and over the list as it scrolls.
       let moving = glass;
-      if (from.pinned !== to.pinned || fromTile || toTile || scrollBy) {
+      if (across) {
         const box = tabs.getBoundingClientRect();
         standIn = win.document.createXULElement("box");
         standIn.className = "aether-lens";
@@ -384,19 +532,30 @@ export function init(win) {
         tabs.append(standIn);
         (toTile ?? to).setAttribute("aether-lens-across", "");
         moving = standIn;
+        if (widening) {
+          const own = standIn;
+          const widen = () => {
+            if (own !== standIn) return; // landed
+            const { left, width } = resting(glass.getBoundingClientRect());
+            Object.assign(own.style, { left: `${left - box.left}px`, width: `${Math.max(width, narrowest)}px` });
+            win.requestAnimationFrame(widen);
+          };
+          win.requestAnimationFrame(widen);
+        }
       }
 
       if (!toTile) to.setAttribute("aether-lens-moving", "");
       // A tab that's still opening grows on, and a stretch would grow with it: no change of size.
-      const made = flow(moving, start, end, { stretchSize: !opening, hold: moving === standIn, anchor: moving === glass && inList(glass) ? { scroller, vertical } : null, at: now });
+      const made = flow(moving, start, end, { stretchSize: !opening, drop: highlightMotion() !== "slide", hold: moving === standIn, anchor: moving === glass && inList(glass) ? { scroller, vertical } : null, at: now });
       trip = made.trip;
+      react(from, to, made, vertical, opening);
       Promise.all(made.slides.map(a => a.finished)).catch(() => {}).finally(() => {
         // (Over a list still scrolling: once it's stopped, the tab is where the glass landed.)
         if (moving === standIn) {
           if (scrollBy) whenScrolled(scroller, vertical, () => moving === standIn && land());
           else land();
         }
-        if (!glass.getAnimations().some(a => a.id === "aether-lens" && a.playState === "running")) {
+        if (!glass.getAnimations({ subtree: true }).some(a => a.id === "aether-lens" && a.playState === "running")) {
           to.removeAttribute("aether-lens-moving");
         }
       });

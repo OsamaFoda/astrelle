@@ -4,6 +4,20 @@
 // tile to a tab, and to a pinned tab. On the way, the glass travels from where it was to where it
 // goes, and what it goes to is unlit till it gets there; then it's lit, and the glass on the way gone.
 // Between the pages of the split view itself, nothing moves.
+// (The highlight on its way is a drop made of pieces, scripts/tab-lens.mjs: its box is from its first
+// piece's near edge to its last one's far edge, and its animations are theirs.)
+{
+  const box = Element.prototype.getBoundingClientRect, animations = Element.prototype.getAnimations;
+  Element.prototype.getBoundingClientRect = function () {
+    const pieces = this.querySelectorAll?.(":scope > .aether-drop > .aether-drop-window");
+    if (!pieces?.length) return box.call(this);
+    const a = box.call(pieces[1].firstChild), b = box.call(pieces[2].firstChild);
+    return new DOMRect(a.left, a.top, b.right - a.left, b.bottom - a.top);
+  };
+  Element.prototype.getAnimations = function (options) {
+    return animations.call(this, this.querySelector?.(":scope > .aether-drop") ? { subtree: true } : options);
+  };
+}
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const frame = () => new Promise(r => requestAnimationFrame(r));
 Services.prefs.setBoolPref("sidebar.verticalTabs", true);

@@ -1,0 +1,23 @@
+/* Firefox's own Settings page, around Astrelle's section (scripts/about-aether.mjs): the theme's colour
+ * for what's chosen, links, buttons and the focus ring, in place of Firefox's blue or cyan. As text it
+ * has to read on the page, so it's a deeper shade in light mode (as welcome/welcome.css). */
+
+@media not (forced-colors) {
+  :root {
+    --aether-ink: light-dark(color-mix(in srgb, var(--p-accent) 72%, black), var(--p-accent));
+    --color-accent-primary: var(--aether-ink) !important;
+    --color-accent-primary-hover: color-mix(in srgb, var(--aether-ink) 86%, light-dark(black, white)) !important;
+    --color-accent-primary-active: color-mix(in srgb, var(--aether-ink) 72%, light-dark(black, white)) !important;
+    --color-accent-primary-selected: var(--aether-ink) !important;
+  }
+}
+
+/* Mozilla's fox, beside "Make default" and on the AI page. */
+#isDefaultPane,
+#isNotDefaultPane {
+  --promo-image-size: 0px !important;
+}
+
+img[src$="/fox-ai.svg"] {
+  display: none !important;
+}

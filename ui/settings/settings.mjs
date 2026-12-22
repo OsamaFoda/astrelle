@@ -41,6 +41,7 @@ for (const choices of document.querySelectorAll(".choices")) {
   words.append(Object.assign(document.createElement("small"), { className: "chosen" }));
   choices.before(row);
   choices.classList.add("pill");
+  choices.prepend(Object.assign(document.createElement("i"), { className: "thumb" }));
   row.append(words, choices);
 }
 const describeRows = () => {
@@ -48,6 +49,21 @@ const describeRows = () => {
     row.querySelector(".chosen").textContent = row.querySelector('.choice[aria-pressed="true"] small')?.textContent ?? "";
   }
 };
+
+// The chosen one's glass in a pill, which glides to the one you pick on the tabs' spring (its
+// transition, in settings.css). Placed at once, without the glide, when the pill is first shown or
+// its words change width.
+document.documentElement.style.setProperty("--glide", SPRING);
+function placeThumb(pill, glide = true) {
+  const thumb = pill.querySelector(".thumb"), chosen = pill.querySelector('[aria-pressed="true"]');
+  if (!chosen?.offsetWidth) return;
+  if (!glide || !thumb.style.width) thumb.style.transition = "none";
+  Object.assign(thumb.style, { width: `${chosen.offsetWidth}px`, translate: `${chosen.offsetLeft}px 0` });
+  void thumb.offsetWidth;
+  thumb.style.transition = "";
+}
+const pillsResized = new ResizeObserver(entries => entries.forEach(({ target }) => placeThumb(target, false)));
+for (const pill of document.querySelectorAll(".pill")) pillsResized.observe(pill);
 
 // One part at a time: the links across the top are its tabs. Picking one, the glass under the
 // tab you were on glides to it on the tabs' spring, stretching a little on the way, as the tabs'
@@ -119,17 +135,19 @@ showPart(location.hash.slice(1), false);
 window.addEventListener("hashchange", () => showPart(location.hash.slice(1)));
 
 function refresh() {
-  describeRows();
   for (const group of document.querySelectorAll("[data-pref]")) {
     const value = CHOICES[group.dataset.pref].get();
     for (const button of group.querySelectorAll("[data-value]")) {
       button.setAttribute("aria-pressed", button.dataset.value === value);
     }
+    if (group.classList.contains("pill")) placeThumb(group);
   }
+  describeRows();
   for (const box of document.querySelectorAll("[data-bool-pref]")) {
     box.checked = Services.prefs.getBoolPref(box.dataset.boolPref, box.dataset.default === "true");
   }
   $("bookmarks-bar").checked = Services.prefs.getStringPref(BOOKMARKS_BAR, "never") !== "never";
+  $("highlight-motion").hidden = !Services.prefs.getBoolPref("aether.tabLens", true);
   $("liquid-background").hidden = CHOICES.glass.get() !== "liquid";
   $("wallpapers").hidden = CHOICES.background.get() !== "wallpaper";
   let wallpaper = chosenWallpaper();
@@ -146,7 +164,7 @@ for (const group of document.querySelectorAll("[data-pref]")) {
   for (const button of group.querySelectorAll("[data-value]")) {
     button.addEventListener("click", () => {
       CHOICES[group.dataset.pref].set(button.dataset.value);
-      pop(button); // the page shows the choice through the preference it watches
+      if (!group.classList.contains("pill")) pop(button); // the page shows the choice through the preference it watches
     });
   }
 }

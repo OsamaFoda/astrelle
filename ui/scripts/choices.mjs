@@ -8,6 +8,7 @@ const { ExtensionPermissions } = ChromeUtils.importESModule("resource://gre/modu
 const { CustomizableUI } = ChromeUtils.importESModule("moz-src:///browser/components/customizableui/CustomizableUI.sys.mjs");
 const { setTimeout, clearTimeout } = ChromeUtils.importESModule("resource://gre/modules/Timer.sys.mjs");
 import { DEFAULT_PALETTE } from "./palette.mjs";
+import { highlightMotion } from "./tab-lens.mjs";
 import { addVeilLists } from "./veil.mjs";
 import { allowPrivate, followSip, followSipMedia, migrateSip, showSipButton, SIP_DEFAULTS, SIP_ID, SIP_WIDGET, sipGet, sipSet, sipStarted, YOUTUBE_CHOICES } from "./sip.mjs";
 
@@ -49,6 +50,11 @@ export const CHOICES = {
   reveal: {
     get: () => Services.prefs.getStringPref("aether.compactReveal", "push") === "over" ? "over" : "push",
     set: value => Services.prefs.setStringPref("aether.compactReveal", value),
+  },
+  // How the tab highlight moves (scripts/tab-lens.mjs).
+  highlight: {
+    get: () => highlightMotion(),
+    set: value => Services.prefs.setStringPref("aether.tabLens.motion", value),
   },
   startup: {
     get: () => Services.prefs.getIntPref("browser.startup.page", 3) === 3 ? "continue" : "fresh",

@@ -6,6 +6,7 @@
 
 import { starURL } from "./app-icon.mjs";
 import { tr } from "./l10n.mjs";
+import { follow } from "./palette.mjs";
 
 const PAGE = "chrome://aether/content/settings/settings.html";
 const ABOUT = "about:astrelle";
@@ -72,6 +73,12 @@ function addSection(win, page) {
   const nav = page.getElementById("categories");
   const firefox = page.getElementById("mainPrefPane");
   if (!nav || !firefox || page.getElementById("category-aether")) return;
+  // The theme's colour here too, so the two halves of the page are one.
+  for (const sheet of ["palettes", "firefox-settings"]) {
+    (page.head ?? page.documentElement).append(Object.assign(page.createElementNS(HTML, "link"),
+      { rel: "stylesheet", href: `chrome://aether/content/styles/${sheet}.css` }));
+  }
+  follow(page, page.defaultView);
   const button = page.createElement("moz-page-nav-button");
   button.id = "category-aether";
   button.setAttribute("view", "paneAstrelle");

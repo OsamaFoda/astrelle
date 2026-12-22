@@ -3,6 +3,20 @@
 // the way. (Carried along by the list as it scrolled, it first went the wrong way, and set off from
 // out of sight.) (Firefox's smooth scroll doesn't run without a screen, as the tests do: the test
 // scrolls the list itself, at once, as Firefox would.)
+// (The highlight on its way is a drop made of pieces, scripts/tab-lens.mjs: its box is from its first
+// piece's near edge to its last one's far edge, and its animations are theirs.)
+{
+  const box = Element.prototype.getBoundingClientRect, animations = Element.prototype.getAnimations;
+  Element.prototype.getBoundingClientRect = function () {
+    const pieces = this.querySelectorAll?.(":scope > .aether-drop > .aether-drop-window");
+    if (!pieces?.length) return box.call(this);
+    const a = box.call(pieces[1].firstChild), b = box.call(pieces[2].firstChild);
+    return new DOMRect(a.left, a.top, b.right - a.left, b.bottom - a.top);
+  };
+  Element.prototype.getAnimations = function (options) {
+    return animations.call(this, this.querySelector?.(":scope > .aether-drop") ? { subtree: true } : options);
+  };
+}
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const frames = n => new Promise(r => { const f = () => (--n ? requestAnimationFrame(f) : r()); requestAnimationFrame(f); });
 Services.prefs.setBoolPref("sidebar.verticalTabs", true);
@@ -23,13 +37,18 @@ const trip = standIn?.getAnimations().find(a => a.id === "aether-lens");
 if (!trip) return { ok: false, standIn: !!standIn };
 const box = gBrowser.tabContainer.getBoundingClientRect();
 const rest = { top: box.top + parseFloat(standIn.style.top), height: parseFloat(standIn.style.height) };
-const num = s => (s || "").split(/[ ,]+/).map(parseFloat).filter(v => !isNaN(v));
 // Its glass, frame by frame of its way: top and bottom.
-const way = trip.effect.getKeyframes().map(k => {
-  const ty = num(k.translate)[1] ?? 0, sy = num(k.scale)[1] ?? num(k.scale)[0] ?? 1;
-  const middle = rest.top + rest.height / 2 + ty, height = rest.height * sy;
-  return [middle - height / 2, middle + height / 2];
-});
+const all = standIn.getAnimations(), way = [];
+for (const a of all) a.pause();
+for (let i = 0; i <= 40; i++) {
+  for (const a of all) a.currentTime = trip.effect.getTiming().duration * Math.min(i / 40, 0.999);
+  const now = standIn.getBoundingClientRect();
+  way.push([now.top, now.bottom]);
+}
+for (const a of all) {
+  a.currentTime = 0;
+  a.play();
+}
 tabs[30].scrollIntoView({ block: "nearest", behavior: "instant" });
 await wait(1800);
 const landed = tabs[30].querySelector(".tab-background").getBoundingClientRect();

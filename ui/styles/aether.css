@@ -264,6 +264,7 @@ sidebar-main,
 /* (Lit, not shadowed: a shadow under it, sliding with it, looked as though it trailed it, and
  * darkened the tabs round it.) */
 .tabbrowser-tab .tab-background[selected],
+#tabbrowser-tabs .aether-drop-glass,
 #tabbrowser-tabs > .aether-lens {
   background: var(--aether-sheen), var(--aether-lit) !important;
   box-shadow: var(--aether-rim) !important;
@@ -291,6 +292,73 @@ sidebar-main,
   z-index: -1;
   pointer-events: none;
   will-change: translate, scale;
+}
+
+/* On its way from tab to tab the glass is a drop, its pieces in it (scripts/tab-lens.mjs, drawDrop):
+ * its own glass waits. */
+#tabbrowser-tabs [aether-drop] {
+  background: none !important;
+  box-shadow: none !important;
+  transform: none !important;
+  transition: none !important;
+
+  &::before,
+  &::after {
+    content: none !important;
+  }
+}
+
+.aether-drop,
+.aether-drop-window,
+.aether-drop-glass {
+  position: absolute;
+  pointer-events: none;
+}
+
+.aether-drop-window {
+  overflow: hidden;
+  will-change: translate;
+}
+
+.aether-drop-glass {
+  border-radius: var(--aether-tile-radius);
+}
+
+.aether-drop-side {
+  position: absolute;
+  overflow: hidden;
+
+  > div {
+    position: absolute;
+  }
+}
+
+#tabbrowser-tabs .aether-drop-light {
+  background: none !important;
+}
+
+.aether-drop-line {
+  position: absolute;
+  background: var(--aether-sheen), var(--aether-lit);
+}
+
+:root[aether-liquid] {
+  .aether-drop-line {
+    background: var(--aether-lit-glass);
+  }
+
+  /* (Its light is the rest's ::before; what's drawn on that, and its rim, are in the line.) */
+  #tabbrowser-tabs .aether-drop-light::before {
+    background: none !important;
+  }
+
+  #tabbrowser-tabs .aether-drop-light::after {
+    content: none !important;
+  }
+
+  .aether-drop-side > div {
+    background: var(--aether-lit-edge);
+  }
 }
 
 /* Between a pinned tab and the others the glass can't make the trip itself: they're in boxes of
@@ -2802,6 +2870,7 @@ tab-group > tab-split-view-wrapper[aether-one] > .aether-split-group-line {
   /* (The tab you're on and the highlight on its way lit brighter, and no shadow under them: as in
    * Standard, above.) */
   .tabbrowser-tab .tab-background[selected],
+  #tabbrowser-tabs .aether-drop-glass,
   #tabbrowser-tabs > .aether-lens,
   .tabbrowser-tab:hover > .tab-stack > .tab-background {
     border: none !important;
@@ -2813,6 +2882,7 @@ tab-group > tab-split-view-wrapper[aether-one] > .aether-split-group-line {
    * on a layer of its own (below). */
   .tabbrowser-tab .tab-background[selected],
   .tabbrowser-tab:hover > .tab-stack > .tab-background[selected],
+  #tabbrowser-tabs .aether-drop-glass,
   #tabbrowser-tabs > .aether-lens {
     background: none !important;
     box-shadow: none !important;
@@ -2830,6 +2900,7 @@ tab-group > tab-split-view-wrapper[aether-one] > .aether-split-group-line {
   /* (Firefox uses the address bar's ::before itself.) */
   .urlbar-background::after,
   .tabbrowser-tab .tab-background[selected]::before,
+  #tabbrowser-tabs .aether-drop-glass::before,
   #tabbrowser-tabs > .aether-lens::before,
   .tabbrowser-tab:hover > .tab-stack > .tab-background::before,
   .aether-ws[active]::before,
@@ -2848,6 +2919,7 @@ tab-group > tab-split-view-wrapper[aether-one] > .aether-split-group-line {
   /* Its glass, and its rim over it. */
   .tabbrowser-tab .tab-background[selected]::before,
   .tabbrowser-tab:hover > .tab-stack > .tab-background[selected]::before,
+  #tabbrowser-tabs .aether-drop-glass::before,
   #tabbrowser-tabs > .aether-lens::before {
     padding: 0;
     mask: none;
@@ -2856,6 +2928,7 @@ tab-group > tab-split-view-wrapper[aether-one] > .aether-split-group-line {
   }
 
   .tabbrowser-tab .tab-background[selected]::after,
+  #tabbrowser-tabs .aether-drop-glass::after,
   #tabbrowser-tabs > .aether-lens::after {
     content: "";
     position: absolute;

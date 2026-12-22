@@ -1,10 +1,32 @@
-/* Astrelle Settings: the welcome's look (colours, glass, buttons, choice cards, switches), laid
- * out as one scrolling page of cards. */
+/* Astrelle Settings: one part at a time, picked in the strip of tabs; in each, groups of rows, all of
+ * one kind: what it is and what it does, then its control at the end. Quiet surfaces in no colour of
+ * their own, so they sit on Firefox's Settings page or Astrelle's sky alike; the theme's colour only
+ * marks what's chosen. (Shared with the welcome: its colours, window pictures, switches, swatches.) */
 
 @import url("../welcome/welcome.css");
 
-html {
-  scroll-behavior: smooth;
+:root {
+  --surface: rgba(255, 255, 255, 0.72);
+  --raised: #ffffff;
+  --track: rgba(30, 30, 50, 0.07);
+  --hover: rgba(30, 30, 50, 0.045);
+  --line: rgba(30, 30, 50, 0.1);
+  --text: #1c1b22;
+  --muted: #5b5b66;
+  --lift: 0 1px 2px rgba(20, 20, 40, 0.14), 0 2px 8px -2px rgba(20, 20, 40, 0.14);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --surface: rgba(255, 255, 255, 0.045);
+    --raised: rgba(255, 255, 255, 0.14);
+    --track: rgba(255, 255, 255, 0.06);
+    --hover: rgba(255, 255, 255, 0.04);
+    --line: rgba(255, 255, 255, 0.085);
+    --text: #f2f1f6;
+    --muted: #aeadb8;
+    --lift: inset 0 0.5px 0 rgba(255, 255, 255, 0.22), 0 1px 3px rgba(0, 0, 0, 0.3);
+  }
 }
 
 /* Hidden means hidden, whatever display a class gives (rows, buttons, panels). */
@@ -20,125 +42,613 @@ html {
 .settings {
   --enter-x: 0px;
   position: relative;
-  max-width: 780px;
+  max-width: 712px;
   margin: 0 auto;
   padding: 48px 24px 96px;
   display: grid;
-  gap: 18px;
-}
-
-.masthead {
-  display: flex;
-  align-items: center;
-  gap: 20px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 22px;
+  font-size: 14px;
+  line-height: 1.45;
 }
 
 .masthead h1 {
   margin: 0;
-  font-size: 34px;
+  font-size: 26px;
+  letter-spacing: -0.02em;
 }
 
 .masthead .lead {
   margin: 4px 0 0;
-  font-size: 16px;
+  font-size: 14px;
 }
 
-/* Jump to a section; it stays at the top while scrolling. */
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* ---- The tabs: a picture over a word, all as wide ---- */
+
 .jump {
   position: sticky;
   top: 12px;
   z-index: 2;
-  justify-self: start;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  padding: 5px;
-  border-radius: 14px;
-  background: var(--sheen), var(--sky-2); /* solid: nothing blurs behind it */
-  box-shadow: var(--rim), var(--shadow);
+  isolation: isolate;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(min-content, 1fr);
+  gap: 2px;
+  padding: 4px;
+  border-radius: 16px;
+  background: var(--track);
+
+  a {
+    display: grid;
+    justify-items: center;
+    align-content: center;
+    gap: 5px;
+    padding: 9px 4px 8px;
+    border-radius: 12px;
+    color: var(--muted);
+    font-size: 12.5px;
+    line-height: 1.2;
+    text-align: center;
+    text-decoration: none;
+    transition: color 0.2s ease;
+  }
+
+  a:hover,
+  a[current] {
+    color: var(--text);
+  }
+
+  a[current] {
+    font-weight: 600;
+  }
+
+  svg {
+    width: 20px;
+    height: 20px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    transition: stroke 0.2s ease;
+  }
+
+  a[current] svg {
+    stroke: var(--accent-ink);
+  }
 }
 
-.jump a {
-  padding: 6px 12px;
-  border-radius: 9px;
-  color: var(--text);
-  font-size: 14px;
-  text-decoration: none;
-  transition: background-color 0.2s ease;
+/* The glass under the part you're on, gliding to the one you pick as the tabs' does (settings.mjs). */
+.jump-lens {
+  position: absolute;
+  z-index: -1;
+  border-radius: 12px;
+  background: var(--raised);
+  box-shadow: var(--lift);
+  pointer-events: none;
 }
 
-.jump a:hover {
-  background-color: var(--glass);
+/* Alone, it passes over the rows as they scroll: solid. */
+:root:not([embedded]) .jump {
+  background: linear-gradient(var(--track), var(--track)), var(--sky-2);
 }
+
+/* ---- A part, and its groups ---- */
 
 .card {
-  scroll-margin-top: 72px;
-  padding: 22px 24px 24px;
-  border-radius: 22px;
-  /* No backdrop blur: with the sky drifting behind, every card would be blurred again on every
-   * frame of a scroll. A firmer tint looks much the same. */
-  background: var(--sheen), color-mix(in srgb, var(--glass-strong) 70%, var(--glass));
-  box-shadow: var(--rim), var(--shadow);
+  scroll-margin-top: 100vh; /* (its tab picked it: the page stays at its top) */
   display: grid;
-  gap: 12px;
-  animation: rise 700ms var(--spring) both;
-  animation-delay: calc(var(--i, 0) * 70ms);
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
 }
 
-.card:nth-of-type(2) { --i: 1; }
-.card:nth-of-type(3) { --i: 2; }
-.card:nth-of-type(4) { --i: 3; }
-.card:nth-of-type(5) { --i: 4; }
-.card:nth-of-type(6) { --i: 5; }
-.card:nth-of-type(7) { --i: 6; }
-
+/* (The tab says it; for screen readers.) */
 .card h2 {
+  position: absolute;
+  width: 1px;
+  height: 1px;
   margin: 0;
-  font-size: 21px;
+  overflow: hidden;
+  clip-path: inset(50%);
 }
 
-.card h3 {
-  margin: 10px 0 0;
-  color: var(--accent-ink);
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  transition: var(--fade);
-}
-
-.hint {
-  margin: -6px 0 0;
+.card .label {
+  margin: 14px 4px 0;
   color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
 }
 
-/* Language: the chosen one on a button; it folds open into a search box and the list. */
-.languages {
-  display: grid;
-  gap: 8px;
+.card h2 + .label {
+  margin-top: 0;
 }
 
-.language-current {
-  appearance: none;
-  justify-self: start;
-  min-width: min(320px, 100%);
+.group {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: none;
+  border-radius: 16px;
+  background-color: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--line);
+  overflow: clip;
+}
+
+.group + .group {
+  margin-top: 8px;
+}
+
+/* A row: words, then its control. */
+.group .switch,
+.group .row,
+.group .field,
+.group .link {
+  position: relative;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 56px;
+  margin: 0;
+  padding: 11px 16px;
+  border: none;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--text);
+  font: inherit;
+  text-align: start;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
-  padding: 10px 14px;
-  border: none;
-  border-radius: 12px;
-  color: var(--text);
-  font: inherit;
-  background-color: var(--glass);
-  box-shadow: inset 0 0 0 1px var(--line);
-  cursor: pointer;
-  transition: var(--fade);
+  gap: 24px;
 }
 
-.language-current:hover {
-  background-color: var(--glass-strong);
+/* (Long choices, as Russian's, go under the words rather than squeeze them.) */
+.group .row {
+  flex-wrap: wrap;
+  row-gap: 10px;
+
+  .what {
+    flex: 1 1 230px;
+  }
+
+  .pill {
+    margin-inline-start: auto;
+  }
+}
+
+/* A hairline between one and the next, from where the words begin. */
+.group > * + *::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  margin-inline-start: 16px;
+  height: 1px;
+  background: var(--line);
+}
+
+.group > *,
+.keys > li {
+  position: relative;
+}
+
+.group .switch,
+.group .link {
+  cursor: pointer;
+  transition: background-color 0.18s ease;
+}
+
+.group .switch:hover,
+.group .link:hover:not(:disabled) {
+  background-color: var(--hover);
+}
+
+.group .switch:has(:focus-visible),
+.group .link:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+  border-radius: 14px;
+}
+
+.group .switch input:focus-visible ~ .toggle {
+  outline: none;
+}
+
+.switch-text,
+.row .what,
+.field > span:first-child {
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+
+.group b,
+.group h3,
+.field > span:first-child {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.group small {
+  color: var(--muted);
+  font-size: 12.5px;
+  font-weight: 400;
+  line-height: 1.4;
+}
+
+.group .status {
+  margin: 0;
+  padding: 12px 16px;
+}
+
+.group fieldset:disabled,
+fieldset.group:disabled,
+.group :disabled {
+  opacity: 0.5;
+}
+
+fieldset.group:disabled :disabled {
+  opacity: 1;
+}
+
+.toggle {
+  flex: none;
+  width: 40px;
+  height: 24px;
+  border-radius: 12px;
+  background-color: color-mix(in srgb, var(--text) 20%, transparent);
+}
+
+.toggle::after {
+  top: 2px;
+  left: 2px;
+  transition: transform 420ms var(--glide);
+}
+
+.switch input:checked ~ .toggle::after {
+  transform: translateX(16px);
+}
+
+/* A row that goes somewhere, and one that only does something. */
+.link::after {
+  content: "";
+  flex: none;
+  width: 16px;
+  height: 16px;
+  background-color: var(--muted);
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M6 3.500l4.500 4.500L6 12.500' fill='none' stroke='black' stroke-width='1.600' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
+  transition: translate 300ms var(--glide);
+}
+
+.link:hover:not(:disabled)::after {
+  translate: 3px 0;
+}
+
+.link:dir(rtl)::after {
+  transform: scaleX(-1);
+}
+
+.link:dir(rtl):hover:not(:disabled)::after {
+  translate: -3px 0;
+}
+
+.link.act::after {
+  display: none;
+}
+
+/* ---- Controls ---- */
+
+/* A few words to pick from: the chosen one on glass that glides to the next (settings.mjs). */
+.choices.pill {
+  position: relative;
+  isolation: isolate;
+  flex: none;
+  display: inline-flex;
+  gap: 0;
+  padding: 3px;
+  border-radius: 11px;
+  background: var(--track);
+
+  .thumb {
+    position: absolute;
+    z-index: -1;
+    top: 3px;
+    bottom: 3px;
+    left: 0;
+    width: 0;
+    border-radius: 8px;
+    background: var(--raised);
+    box-shadow: var(--lift);
+    transition: translate 420ms var(--glide), width 420ms var(--glide);
+  }
+
+  .choice {
+    min-height: 0;
+    padding: 5px 13px;
+    border: none;
+    border-radius: 8px;
+    background: none;
+    box-shadow: none;
+    color: var(--muted);
+    transform: none;
+    transition: color 0.2s ease;
+
+    b {
+      font-size: 13px;
+      white-space: nowrap;
+    }
+
+    small {
+      display: none;
+    }
+  }
+
+  .choice:hover,
+  .choice[aria-pressed="true"] {
+    color: var(--text);
+  }
+}
+
+@media (forced-colors: active) {
+  .pill .choice[aria-pressed="true"] {
+    outline: 2px solid SelectedItem;
+  }
+}
+
+.group input[type="number"],
+.group select,
+.secondary,
+.language-current {
+  appearance: none;
+  box-sizing: border-box;
+  min-height: 34px;
+  padding: 6px 12px;
+  border: none;
+  border-radius: 10px;
+  background-color: var(--track);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  transition: background-color 0.18s ease;
+}
+
+.group input[type="number"] {
+  appearance: textfield; /* no little arrows */
+  width: 96px;
+  text-align: end;
+}
+
+.group input.wide {
+  width: 190px;
+}
+
+.group input::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+
+.group select {
+  flex: none;
+  padding-inline-end: 32px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4.500 6.500L8 10l3.500-3.500' fill='none' stroke='%23888894' stroke-width='1.700' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-size: 16px;
+  background-position: right 10px center;
+}
+
+.group select:dir(rtl) {
+  background-position: left 10px center;
+}
+
+.group select option {
+  background-color: var(--page);
+  color: var(--text);
+}
+
+.secondary,
+.language-current,
+.group select {
+  cursor: pointer;
+}
+
+.secondary {
+  box-shadow: none;
+  font-weight: 500;
+}
+
+.secondary:hover:not(:disabled),
+.language-current:hover,
+.group select:hover:not(:disabled) {
+  background-color: var(--raised);
+}
+
+.field .end {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+}
+
+.card .actions {
+  margin: 0;
+}
+
+.card .actions button {
+  padding: 9px 16px;
+  border-radius: 11px;
+  background: var(--accent-button);
+  box-shadow: none;
+}
+
+.card .actions:not(:has(button:not([hidden]))) {
+  display: none;
+}
+
+/* ---- Pictures to pick from: the layout, light or dark ---- */
+
+.card > .choices {
+  gap: 12px;
+}
+
+.card > .choices .choice {
+  padding: 8px 8px 12px;
+  border: none;
+  border-radius: 16px;
+  background-color: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--line);
+  gap: 0;
+  transition: background-color 0.18s ease, box-shadow 0.25s ease, transform 420ms var(--glide);
+
+  .mock {
+    height: 104px;
+    aspect-ratio: auto;
+  }
+
+  b {
+    margin-top: 10px;
+    font-size: 14px;
+    font-weight: 500;
+  }
+
+  small {
+    font-size: 12.5px;
+  }
+}
+
+.card > .choices .choice:hover {
+  background-color: var(--hover);
+}
+
+.card > .choices .choice[aria-pressed="true"] {
+  background-color: color-mix(in srgb, var(--accent) 7%, var(--surface));
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+/* The window pictures: a plain page, and the tab you're on in the theme's colour. */
+.mock {
+  --m-page: light-dark(#ffffff, #2f2e37);
+  --m-bg: linear-gradient(135deg, color-mix(in srgb, var(--accent) 20%, light-dark(#f3f2f7, #131218)), color-mix(in srgb, var(--accent) 34%, light-dark(#f3f2f7, #131218)));
+  --m-glass: light-dark(rgba(255, 255, 255, 0.8), rgba(255, 255, 255, 0.16));
+}
+
+.mock.light,
+.mock.system {
+  --m-page: #ffffff;
+  --m-bg: linear-gradient(135deg, color-mix(in srgb, var(--accent) 16%, #f3f2f7), color-mix(in srgb, var(--accent) 30%, #f3f2f7));
+}
+
+.mock.dark {
+  --m-page: #2f2e37;
+  --m-bg: linear-gradient(135deg, color-mix(in srgb, var(--accent) 20%, #131218), color-mix(in srgb, var(--accent) 34%, #131218));
+  --m-glass: rgba(255, 255, 255, 0.16);
+}
+
+.mock .tab.on,
+.mock.top .tab.on {
+  background: var(--accent);
+  box-shadow: none;
+}
+
+.mock.system::after {
+  background: color-mix(in srgb, var(--accent) 24%, #131218);
+}
+
+/* ---- Colours and wallpapers ---- */
+
+.group .swatches {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 8px;
+  padding: 18px 12px 14px;
+}
+
+.swatch {
+  font-size: 12.5px;
+}
+
+.swatch[aria-pressed="true"] span:first-child {
+  outline-width: 2px;
+}
+
+.wallpapers {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(136px, 1fr));
+  gap: 12px;
+  padding: 4px 16px 16px;
+}
+
+.wallpaper {
+  position: relative;
+  aspect-ratio: 16 / 10;
+  padding: 0;
+  border: none;
+  border-radius: 12px;
+  overflow: hidden;
+  appearance: none;
+  background: var(--track);
+  box-shadow: inset 0 0 0 1px var(--line);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+  transition: transform 420ms var(--glide);
+}
+
+.wallpaper:hover {
+  transform: scale(1.025);
+}
+
+.wallpaper[aria-pressed="true"] {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* The chosen tile's ring takes the place of the focus ring, so keyboard focus adds one around it. */
+.wallpaper[aria-pressed="true"]:focus-visible {
+  box-shadow: inset 0 0 0 1px var(--line), 0 0 0 7px var(--page), 0 0 0 9px var(--text);
+}
+
+.wallpaper img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.wallpaper span {
+  position: absolute;
+  left: 6px;
+  bottom: 6px;
+  padding: 2px 8px;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.55);
+  color: #fff;
+  font-size: 12px;
+}
+
+/* The theme's wallpaper, which follows the colour theme. */
+.wallpaper.theme {
+  background: var(--p-wallpaper);
+}
+
+.wallpaper.choose {
+  display: grid;
+  place-items: center;
+}
+
+/* ---- Language: the chosen one on a button; it folds open into a search box and the list ---- */
+
+.language-current {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
 }
 
 .language-current svg {
@@ -147,10 +657,10 @@ html {
   flex: none;
   fill: none;
   stroke: currentColor;
-  stroke-width: 1.8;
+  stroke-width: 1.7;
   stroke-linecap: round;
   stroke-linejoin: round;
-  transition: transform 420ms var(--spring);
+  transition: transform 420ms var(--glide);
 }
 
 .language-current[aria-expanded="true"] svg {
@@ -160,16 +670,13 @@ html {
 .language-panel {
   display: grid;
   gap: 6px;
-  padding: 8px;
-  border-radius: 14px;
-  background-color: var(--glass);
-  box-shadow: inset 0 0 0 1px var(--line);
+  padding: 12px;
   transform-origin: top;
-  animation: unfold 380ms var(--spring);
+  animation: unfold 380ms var(--glide);
 }
 
 @keyframes unfold {
-  from { opacity: 0; transform: scaleY(0.92); }
+  from { opacity: 0; transform: translateY(-8px); }
 }
 
 #language-search {
@@ -178,8 +685,7 @@ html {
   border-radius: 9px;
   color: var(--text);
   font: inherit;
-  background-color: var(--glass-strong);
-  box-shadow: inset 0 0 0 1px var(--line);
+  background-color: var(--track);
 }
 
 #language-search:focus-visible {
@@ -229,124 +735,76 @@ html {
   color: var(--muted);
 }
 
-.card .switch {
-  margin-top: 0;
-}
-
-.card .actions {
-  margin-top: 0;
-}
-
-#liquid-background {
-  display: grid;
-  gap: 12px;
-}
-
-/* Wallpapers: the desktop's, your Wallpapers folder, and "Choose a picture…". */
-.wallpapers {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
-  gap: 10px;
-}
-
-.wallpaper {
-  position: relative;
-  aspect-ratio: 16 / 10;
-  padding: 0;
-  border: none;
-  border-radius: 12px;
-  overflow: hidden;
-  appearance: none;
-  background: var(--glass);
-  box-shadow: inset 0 0 0 1px var(--line);
-  color: var(--text);
-  font: inherit;
-  font-size: 13px;
-  cursor: pointer;
-  transition: transform 300ms var(--spring);
-}
-
-.wallpaper:hover {
-  transform: scale(1.04);
-}
-
-.wallpaper[aria-pressed="true"] {
-  outline: 3px solid var(--accent);
-  outline-offset: 2px;
-}
-
-/* The chosen tile's ring takes the place of the focus ring, so keyboard focus adds one around it. */
-.wallpaper[aria-pressed="true"]:focus-visible {
-  box-shadow: inset 0 0 0 1px var(--line), 0 0 0 7px var(--page), 0 0 0 9px var(--text);
-}
-
-.wallpaper img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.wallpaper span {
-  position: absolute;
-  left: 6px;
-  bottom: 6px;
-  padding: 2px 8px;
-  border-radius: 8px;
-  background: rgba(0, 0, 0, 0.55);
-  color: #fff;
-  font-size: 12px;
-}
-
-/* The theme's wallpaper, which follows the colour theme. */
-.wallpaper.theme {
-  background: var(--p-wallpaper);
-}
-
-.wallpaper.choose {
-  display: grid;
-  place-items: center;
-}
-
-#liquid-background[hidden],
-.wallpapers[hidden] {
-  display: none;
-}
-
-.budget:disabled {
-  opacity: 0.5;
-}
+/* ---- Shortcuts: what it does, then its keys ---- */
 
 .keys {
-  margin: 0;
-  padding: 0;
   list-style: none;
-  display: grid;
-  gap: 10px;
 }
 
 .keys li {
-  display: grid;
-  grid-template-columns: 210px 1fr;
+  min-height: 44px;
+  box-sizing: border-box;
+  padding: 9px 16px;
+  display: flex;
+  flex-direction: row-reverse;
   align-items: center;
-  gap: 12px;
+  justify-content: space-between;
+  gap: 24px;
 }
 
 .keys li > span:first-child {
+  flex: none;
+  max-width: 55%;
+  color: var(--muted);
+  font-size: 13px;
+  text-align: end;
+}
+
+/* What you do with the mouse reads the other way: "Right-click a tab", then what for. */
+.keys li:not([data-command]) {
+  flex-direction: row;
   color: var(--muted);
 }
 
-@media (max-width: 640px) {
-  .keys li {
-    grid-template-columns: 1fr;
-    gap: 2px;
-  }
+.keys li:not([data-command]) > span:first-child {
+  color: var(--text);
+  font-size: inherit;
+  text-align: start;
 }
 
-/* Sip: its own status line, and ways into it. */
-.sip-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-#sip-status { margin: 0; }
-#day-note { color: var(--muted); }
+kbd {
+  display: inline-block;
+  min-width: 22px;
+  box-sizing: border-box;
+  padding: 1px 6px;
+  border: none;
+  border-radius: 6px;
+  background-color: var(--track);
+  box-shadow: inset 0 0 0 1px var(--line);
+  color: var(--text);
+  font-size: 11.5px;
+  text-align: center;
+}
+
+/* ---- Narrow: the control under its words ---- */
+
+@media (max-width: 560px) {
+  .group .row,
+  .group .field {
+    flex-direction: column;
+    align-items: start;
+    gap: 10px;
+  }
+
+  .jump {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .group .swatches {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
 
 /* Inside Firefox's Settings, as one of its sections (scripts/about-aether.mjs): on its page's own
  * background, at the top like its sections, as long as it is (the page scrolls, not a frame). */
@@ -360,106 +818,7 @@ html {
 }
 
 :root[embedded] .settings {
-  max-width: 720px;
+  max-width: none;
   margin: 0;
-  padding: 0 0 48px;
-}
-
-/* ---- One part at a time, in compact rows (settings.mjs) ---- */
-
-.jump a[current] {
-  font-weight: 600;
-}
-
-/* The glass under the part you're on, gliding to the one you pick as the tabs' does (settings.mjs). */
-.jump-lens {
-  position: absolute;
-  z-index: -1;
-  border-radius: 9px;
-  background: var(--sheen), var(--glass-strong);
-  box-shadow: var(--rim);
-  pointer-events: none;
-}
-
-.jump {
-  isolation: isolate;
-}
-
-.card .row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 18px;
-  padding: 12px 2px;
-  border-top: 1px solid var(--line);
-
-  .what {
-    display: grid;
-    gap: 2px;
-  }
-
-  h3 {
-    margin: 0;
-    font-size: 14.5px;
-    font-weight: 600;
-    text-transform: none;
-    letter-spacing: 0;
-    color: inherit;
-  }
-
-  .chosen {
-    color: var(--muted);
-    font-size: 13px;
-  }
-}
-
-/* The choices as a pill of buttons. */
-.choices.pill {
-  flex: none;
-  display: inline-flex;
-  gap: 2px;
-  padding: 3px;
-  border-radius: 999px;
-  background: var(--glass);
-  box-shadow: var(--rim), inset 0 0 0 1px var(--line);
-
-  .choice {
-    padding: 6px 13px;
-    border-radius: 999px;
-    background: none;
-    box-shadow: none;
-    min-height: 0;
-    transform: none;
-
-    b {
-      font-size: 13px;
-      font-weight: 500;
-      white-space: nowrap;
-    }
-
-    small {
-      display: none;
-    }
-  }
-
-  /* (As the main buttons: the theme's colour, and words that read on it, light or dark.) */
-  .choice[aria-pressed="true"] {
-    background: linear-gradient(135deg, rgba(255, 255, 255, 0.25), transparent 55%), var(--accent-button);
-    box-shadow: 0 2px 8px -2px var(--accent);
-
-    b {
-      color: var(--on-accent);
-      font-weight: 600;
-    }
-  }
-}
-
-/* Pictures smaller, switches as rows. */
-.card .choice .mock {
-  height: 64px;
-}
-
-.card .switch {
-  border-top: 1px solid var(--line);
-  padding-block: 12px;
+  padding: 18px 2px 48px;
 }

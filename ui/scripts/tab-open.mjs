@@ -67,7 +67,7 @@ export function init(win) {
     if (quiet || burst > 2 || reducedMotion.matches || tab.pinned || !win.gBrowserInit?.delayedStartupFinished) return;
     if (!tabs.verticalMode) {
       tab.animate([{ opacity: 0, translate: "0 6px" }, { opacity: 1, translate: "0 0" }],
-        { duration: 240, easing: "cubic-bezier(0.2, 0.8, 0.3, 1)" });
+        { duration: 240, easing: "cubic-bezier(0.2, 0.8, 0.3, 1)", id: "aether-tab-open" });
       return;
     }
     // Measured just before the next frame is drawn: once Firefox has put it in its place in the
@@ -90,7 +90,7 @@ export function init(win) {
     if (!height) return;
     const under = listedUnder(rect.top + rect.height - 1).filter(el => el !== tab);
     tab.animate([{ opacity: 0, translate: `${-14 * (win.RTL_UI ? -1 : 1)}px 0`, scale: "0.96" }, { opacity: 1, translate: "0 0", scale: "1" }],
-      { duration: 280, delay: 40, easing: "cubic-bezier(0.2, 0.8, 0.3, 1)", fill: "backwards" });
+      { duration: 280, delay: 40, easing: "cubic-bezier(0.2, 0.8, 0.3, 1)", fill: "backwards", id: "aether-tab-open" });
     // Added to any other glide they're in (a pinned tab's, a workspace's), not in place of it.
     for (const el of under) el.animate([{ translate: `0 ${-height}px` }, { translate: "0 0" }], { duration: 340, easing: SPRING, composite: "add" });
   }
