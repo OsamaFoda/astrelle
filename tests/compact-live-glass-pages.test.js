@@ -73,15 +73,21 @@ gBrowser.selectedTab = red;
 move(innerWidth / 2, innerHeight / 2);
 await wait(1500);
 const sidebar = document.getElementById("sidebar-container");
+// (Seen to be out, and away: on a busy computer the mouse could be past the edge before it had come.)
 const reveal = async () => {
-  move(2, innerHeight / 2);
-  await wait(400);
-  move(100, innerHeight / 2);
-  await wait(900);
+  for (let i = 0; i < 5 && (!i || sidebar.getBoundingClientRect().left < 0); i++) {
+    move(innerWidth / 2, innerHeight / 2);
+    move(2, innerHeight / 2);
+    await wait(400);
+    move(100, innerHeight / 2);
+    await wait(900);
+  }
 };
 const hide = async () => {
-  move(innerWidth / 2, innerHeight / 2);
-  await wait(1300);
+  for (let i = 0; i < 5 && (!i || sidebar.getBoundingClientRect().right > 0); i++) {
+    move(innerWidth / 2, innerHeight / 2);
+    await wait(1300);
+  }
 };
 await reveal();
 const bar = sidebar.getBoundingClientRect(), b = red.linkedBrowser.getBoundingClientRect();

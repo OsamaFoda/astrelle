@@ -72,11 +72,13 @@ const trip = async act => {
     }
     await wait(120);
   });
-  // (The page itself is sharp beside the sidebar all along: it's what's looked at.)
-  return { staged, frames: seen.length, sharp: seen.filter(f => sharp(f(under, y))).length, beside: seen.filter(f => sharp(f(beside, y))).length };
+  // (The page itself is sharp beside the sidebar all along: it's what's looked at. All down a band's
+  // height: the pages grow and shrink a little on their way, and the bands move past any one place.)
+  const sharpAt = (f, x) => [0, 4, 8, 12, 16, 20, 24, 28].some(by => sharp(f(x, y - 8 + by)));
+  return { staged, frames: seen.length, sharp: seen.filter(f => sharpAt(f, under)).length, beside: seen.filter(f => sharpAt(f, beside)).length };
 };
 out.added = await trip(() => addToSplit(sv, c));
 await wait(400);
 out.closed = await trip(() => gBrowser.removeTab(b, { animate: true }));
-const good = t => t.staged && t.frames > 3 && t.sharp === 0 && t.beside >= t.frames * 0.7;
+const good = t => t.staged && t.frames > 3 && t.sharp === 0 && t.beside >= t.frames * 0.9;
 return { ok: out.sidebar >= 0 && good(out.added) && good(out.closed), ...out };
