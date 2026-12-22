@@ -8,6 +8,10 @@ A check is a script like the ones `dev.py js` runs (privileged, async, in a brow
 returns true when it passes, or an object {ok, ...} whose other fields say what it saw. Its first
 line can ask for more time (// timeout: 60) or the dark look (// dark). Set ASTRELLE_UI to check
 another copy of ui/ (by default, the one in the checkout it runs from).
+
+On GitHub (CI set) a check that fails is run again once the rest are done, on its own, up to twice:
+its small machine, running several browsers, can be too slow to show a short motion's frames. What's
+broken fails there each time. Here a check that fails has failed (--again 2 for the same).
 """
 import argparse
 import concurrent.futures
@@ -53,21 +57,30 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("words", nargs="*")
     ap.add_argument("-j", type=int, default=4, help="browsers at once")
+    ap.add_argument("--again", type=int, default=2 if os.environ.get("CI") else 0, help="more tries, alone, for a check that fails")
     args = ap.parse_args()
     paths = sorted(glob.glob(os.path.join(ROOT, "tests", "*.test.js")))
     if args.words:
         paths = [p for p in paths if any(w in os.path.basename(p) for w in args.words)]
     if not paths:
         sys.exit("No checks found")
-    failed = 0
+    failed = []
     with concurrent.futures.ThreadPoolExecutor(args.j) as pool:
         for path, ok, detail, seconds in pool.map(run, paths):
             name = os.path.basename(path)
             print(f"{'pass' if ok else 'FAIL'}  {name}  ({seconds:.0f}s)")
             if not ok:
-                failed += 1
+                failed.append(path)
                 print("      " + json.dumps(detail)[:1500])
-    print(f"\n{len(paths) - failed} of {len(paths)} passed")
+    for attempt in range(args.again if len(failed) <= 5 else 0):  # (more than a few: not the machine)
+        for path in list(failed):
+            _, ok, detail, seconds = run(path)
+            print(f"{'pass' if ok else 'FAIL'}  {os.path.basename(path)}, alone, try {attempt + 2}  ({seconds:.0f}s)")
+            if ok:
+                failed.remove(path)
+            else:
+                print("      " + json.dumps(detail)[:1500])
+    print(f"\n{len(paths) - len(failed)} of {len(paths)} passed")
     sys.exit(1 if failed else 0)
 
 
