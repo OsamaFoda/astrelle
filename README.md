@@ -1,4 +1,4 @@
-<p align="center"><img src="branding-src/star-on-silk.jpg" width="720" alt="Astrelle's star: rose-gold glass on black silk"></p>
+<p align="center"><img src="branding-src/star-on-silk.jpg" width="720" alt="Astrelle's star: rose glass on black silk"></p>
 
 <h1 align="center">Astrelle</h1>
 
@@ -93,8 +93,8 @@ Astrelle stands on [Firefox](https://www.mozilla.org/firefox/) and the work of e
 and on [uBlock Origin](https://github.com/gorhill/uBlock) by Raymond Hill and its contributors. Sip,
 the data saver, is also an add-on of its own for Firefox:
 [Sip on addons.mozilla.org](https://addons.mozilla.org/firefox/addon/sip-data-saver/).
-The picture at the top (Astrelle's star on its Silk wallpaper) was made with Google's Gemini, and
-much of Astrelle's code was written with Claude, Anthropic's AI.
+Astrelle's star was made with Google's Gemini, and much of Astrelle's code was written with Claude,
+Anthropic's AI.
 
 Astrelle is free and open source, under the [Mozilla Public License 2.0](https://www.mozilla.org/MPL/2.0/),
 as Firefox is.
