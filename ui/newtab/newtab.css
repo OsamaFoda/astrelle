@@ -214,6 +214,15 @@ main {
 
 /* On it, the same glass as the sidebar (styles/aether.css): the wallpaper frosted behind a light
  * tint, a thin edge that catches the light, and light pooling inside. */
+/* See-through, for a picture of it to glide over the window's own wallpaper (scripts/pane-stage.mjs). */
+:root[aether-clear] body {
+  background: transparent;
+
+  &::before {
+    display: none;
+  }
+}
+
 :root[aether-wallpaper] {
   --frost: rgba(255, 255, 255, 0.28);
   --ring: linear-gradient(135deg, rgba(255, 255, 255, 0.95), rgba(255, 255, 255, 0.25) 30%,

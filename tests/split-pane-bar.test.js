@@ -34,10 +34,14 @@ synthesizeMouseEvent("mousemove", target.left + 60, target.top + 200, {}, {});
 await wait(100);
 out.lit = panelOf(c).hasAttribute("aether-pane-target");
 synthesizeMouseEvent("mouseup", target.left + 60, target.top + 200, { button: 0 }, {});
-await wait(200);
-// They glide into each other's places (once their pages show their new places' sizes).
-out.glides = [a, c].every(t => panelOf(t).getAnimations().some(x => x.id === "aether-pane-glide" && x.playState === "running"));
-await wait(600);
+// They glide into each other's places, as pictures of them (scripts/pane-stage.mjs).
+const { stage } = window.aetherSplitView;
+for (let i = 0; i < 60 && !out.glides; i++) {
+  await new Promise(r => requestAnimationFrame(r));
+  out.glides = [a, c].every(t => stage.on(t)?.clock.start);
+}
+await stage.over();
+await wait(100);
 out.swapped = Math.abs(leftOf(a) - cLeft) < 3 && Math.abs(leftOf(c) - aLeft) < 3;
 out.mapSwapped = a.getAttribute("aether-pane") === "c" && c.getAttribute("aether-pane") === "a";
 // By keyboard: the grip focused, an arrow swaps the pane with the one that way (back again here).

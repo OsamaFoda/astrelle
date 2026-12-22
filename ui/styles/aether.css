@@ -1246,11 +1246,167 @@ notification-message::before {
   }
 }
 
-/* A split view's page sliding in or out (scripts/split-view.mjs) is seen over the page area only,
- * not passing over the sidebar or the toolbar (its shadow still round it). */
-#tabbrowser-tabbox:has(> #tabbrowser-tabpanels[aether-panes-sliding]) {
-  overflow: clip !important;
-  overflow-clip-margin: 16px;
+/* The panes' shadows, under them all (laid out as they are, below): a pane's own fell on the page
+ * beside it, a dim strip along its edge. */
+#aether-split-shades {
+  display: none;
+  position: absolute;
+  inset: 0;
+  gap: 8px;
+  grid-template-areas: var(--aether-split-areas);
+  grid-template-columns: var(--aether-split-cols, none);
+  grid-template-rows: var(--aether-split-rows, none);
+  pointer-events: none;
+
+  > div {
+    border-radius: var(--aether-radius);
+    box-shadow: var(--aether-shadow);
+  }
+
+  :root:not([inDOMFullscreen]) #tabbrowser-tabbox:has(> #tabbrowser-tabpanels[splitview][aether-layout]:not([aether-stage])) > & {
+    display: grid;
+  }
+}
+
+#tabbrowser-tabpanels[splitview][aether-layout] {
+  position: relative;
+
+  > .split-view-panel {
+    box-shadow: none;
+  }
+}
+
+/* A split view's pages changing places, as pictures of them (scripts/pane-stage.mjs), the window
+ * behind them as in a split view (just made, or just undone, it's one page's frame). */
+#tabbrowser-tabbox:has(> #tabbrowser-tabpanels[aether-stage]) {
+  box-shadow: none;
+  outline: none;
+  border-radius: 0;
+  overflow: visible !important;
+}
+
+#tabbrowser-tabpanels[aether-stage] {
+  background: transparent !important;
+}
+
+#aether-stage {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+
+  div,
+  canvas {
+    position: absolute;
+    top: 0;
+    left: 0;
+  }
+
+  .aether-frame {
+    width: 0;
+    height: 0;
+  }
+
+  /* (Seen over the page area only, a page doesn't pass over the sidebar or the toolbar.) */
+  .aether-stage-under,
+  .aether-stage-over {
+    inset: 0;
+    z-index: 0;
+  }
+
+  .aether-stage-over {
+    overflow: clip;
+    overflow-clip-margin: 16px;
+  }
+
+  /* What's in a frame, cut off at its edges, its corners in two thin bands. */
+  .aether-frame-clip {
+    overflow: clip;
+
+    &.top.left { border-top-left-radius: var(--aether-radius); }
+    &.top.right { border-top-right-radius: var(--aether-radius); }
+    &.bottom.left { border-bottom-left-radius: var(--aether-radius); }
+    &.bottom.right { border-bottom-right-radius: var(--aether-radius); }
+  }
+
+  /* And a pane's shadow and line round it, in pieces: corners, and lengths of its sides. */
+  .aether-frame-piece {
+    overflow: clip;
+    transform-origin: 0 0;
+  }
+
+  .aether-frame-edges {
+    border-radius: var(--aether-radius);
+    box-shadow: var(--aether-shadow);
+    outline: 1px solid var(--aether-line);
+  }
+
+  /* (As much of it as shows round a page.) */
+  .aether-frame-ring {
+    inset: 0;
+    border-radius: inherit;
+    outline: 1px solid var(--aether-accent);
+  }
+
+  /* Compact mode's bar over them: what's under it is blurred here (scripts/hover-glass.mjs). */
+  .aether-stage-glass {
+    z-index: 9;
+
+    > div {
+      inset: 0;
+    }
+  }
+}
+
+/* A pane kept as it was while a picture of its page is taken; and one that has left, its picture on
+ * its way out. */
+#tabbrowser-tabbox > #tabbrowser-tabpanels > .aether-held {
+  display: flex !important;
+  position: absolute !important;
+  grid-area: auto !important;
+  inset: var(--aether-held-y) auto auto var(--aether-held-x) !important;
+  width: var(--aether-held-w) !important;
+  height: var(--aether-held-h) !important;
+  min-width: 0 !important;
+  max-width: none !important;
+  min-height: 0 !important;
+  margin: 0 !important;
+}
+
+#tabbrowser-tabbox > #tabbrowser-tabpanels > .aether-gone {
+  display: none !important;
+}
+
+/* And one with its picture on the stage: unseen. (Hidden by visibility, its page stopped drawing at
+ * once, gone before its picture was there, and never said it had its new size. Unseen by an
+ * animation, it was drawn on every frame all the same.) */
+#tabbrowser-tabbox > #tabbrowser-tabpanels > .aether-unseen {
+  opacity: 0 !important;
+}
+
+/* What lies over a page in its pane isn't in the page's picture (Firefox's strip in the corner of a
+ * pane you're not on, with its address, the find bar, a notification, a dialog): it fades out as the
+ * picture's taken, and in again once the page is back. */
+#tabbrowser-tabpanels > .split-view-panel :is(split-view-footer, .notificationbox-stack, .dialogStack) {
+  transition: opacity 180ms;
+}
+
+#tabbrowser-tabpanels > :is(.aether-held, .aether-unseen) :is(split-view-footer, findbar, .notificationbox-stack, .dialogStack) {
+  opacity: 0 !important;
+  transition: opacity 60ms !important;
+}
+
+/* (The strip fades in too as you go to another pane.) */
+@starting-style {
+  split-view-footer {
+    opacity: 0;
+  }
+}
+
+/* (At once: they fade only as one's dragged by its grip.) */
+#tabbrowser-tabbox > #tabbrowser-tabpanels[aether-stage] > *,
+#tabbrowser-tabbox > #tabbrowser-tabpanels > .aether-unseen {
+  transition: none !important;
 }
 
 /* Astrelle's layouts (scripts/split-view.mjs): the panes on a grid, 8px apart, in the layout's

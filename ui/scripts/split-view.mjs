@@ -25,7 +25,8 @@ const { PictureInPicture } = ChromeUtils.importESModule("resource://gre/modules/
 const { CustomizableUI } = ChromeUtils.importESModule("moz-src:///browser/components/customizableui/CustomizableUI.sys.mjs");
 import { tr } from "./l10n.mjs";
 import { SPRING, spring } from "./tab-lens.mjs";
-import { moveAndStretch, startWhenDrawn, whenStill } from "./motion.mjs";
+import { moveAndStretch, startWhenDrawn } from "./motion.mjs";
+import { alike, paneStage, pushed } from "./pane-stage.mjs";
 import { commandById, shortcutsOf } from "./commands.mjs";
 
 const WIDGET = "aether-split-view";
@@ -40,6 +41,8 @@ export const LAYOUTS = [
   { id: "grid", count: 4, areas: '"a b" "c d"' },
 ];
 const PANES = ["a", "b", "c", "d"];
+// A split view's last page, till Firefox has done away with the split view.
+const ALONE = { id: "alone", count: 1, areas: '"a"' };
 
 function toggle(win) {
   if (win.gBrowser.selectedTab?.splitview) win.BrowserCommands.separateTabSplitView();
@@ -607,12 +610,16 @@ export function init(win) {
 
   // ----- Layouts ------------------------------------------------------------------------------
   const KEY = "aether-split-layout"; // kept with the tabs (SessionStore)
+  // Its panes: one closing has left it already (its tab goes a moment later, scripts/tab-close.mjs).
+  const openIn = sv => ordered(sv).filter(tab => !tab.closing);
   const layoutOf = sv => {
-    const n = sv.tabs.length;
+    const n = openIn(sv).length;
+    if (n === 1) return ALONE;
     const chosen = LAYOUTS.find(l => l.id === sv.getAttribute("aether-layout") && l.count === n);
     return chosen ?? LAYOUTS.find(l => l.count === n) ?? null;
   };
   const tabpanels = doc.getElementById("tabbrowser-tabpanels");
+  const going = panel => panel?.classList.contains("aether-going"); // (dissolving away, scripts/tab-open.mjs)
   // Each split view's tabs, and the panes of the one showing, take their place in its layout.
   const arrange = () => {
     // (A split view made or separated, or a tab joining or leaving one, a row more or fewer in the
@@ -635,7 +642,8 @@ export function init(win) {
         if (saved) sv.setAttribute("aether-layout", saved);
       }
       sv.style.setProperty("--aether-split-count", sv.tabs.length);
-      ordered(sv).forEach((tab, i) => {
+      for (const tab of sv.tabs) if (tab.closing) doc.getElementById(tab.linkedPanel)?.removeAttribute("aether-pane");
+      openIn(sv).forEach((tab, i) => {
         tab.setAttribute("aether-pane", PANES[i]);
         doc.getElementById(tab.linkedPanel)?.setAttribute("aether-pane", PANES[i]);
         // (Which split view it's a pane of, kept with it: closed and reopened, it goes back.)
@@ -652,7 +660,6 @@ export function init(win) {
     // own handling of a click in it).
     // (Pages dissolving away as you switch, scripts/tab-open.mjs, stay as they are till they've gone.)
     const showing = new Set(active?.tabs ?? []);
-    const going = panel => panel?.classList.contains("aether-going");
     for (const panel of tabpanels.querySelectorAll(":scope > .split-view-panel-active")) {
       const tab = gBrowser.getTabForBrowser(panel.querySelector("browser"));
       if (!showing.has(tab) && !going(panel)) panel.classList.remove("split-view-panel-active");
@@ -674,232 +681,131 @@ export function init(win) {
     // were (it never thought of a split view of three).
     if (layout) {
       tabpanels.setAttribute("aether-layout", layout.id);
-      tabpanels.style.setProperty("--aether-split-areas", layout.areas);
+      tabbox.style.setProperty("--aether-split-areas", layout.areas);
       const { cols, rows } = sizesOf(active, layout);
-      tabpanels.style.setProperty("--aether-split-cols", cols.map(f => `minmax(0, ${f}fr)`).join(" "));
-      tabpanels.style.setProperty("--aether-split-rows", rows.map(f => `minmax(0, ${f}fr)`).join(" "));
+      tabbox.style.setProperty("--aether-split-cols", cols.map(f => `minmax(0, ${f}fr)`).join(" "));
+      tabbox.style.setProperty("--aether-split-rows", rows.map(f => `minmax(0, ${f}fr)`).join(" "));
     } else {
       tabpanels.removeAttribute("aether-layout");
-      for (const name of ["--aether-split-areas", "--aether-split-cols", "--aether-split-rows"]) tabpanels.style.removeProperty(name);
+      for (const name of ["--aether-split-areas", "--aether-split-cols", "--aether-split-rows"]) tabbox.style.removeProperty(name);
     }
-    glidePanes(active);
+    shade(layout ? openIn(active).length : 0);
+    movePanes();
     gutters(active, layout);
     if (rowsBefore) glideList(rowsBefore);
   };
-  // The panes of the split view you're on changed (another layout, one more, one fewer, two
-  // swapped; split just now, or separated). Panes swapped or laid out anew glide (and stretch) from
-  // where they were to where they are, on a calm spring, once their pages show their new size; a
-  // change while they're still gliding takes them on from where they are, at the speed they have.
-  // A page joining slides in from the edge of the page area it's at, pushing the pages already there
-  // into their smaller places as it comes (split just now, yours from the whole area): all of them
-  // together, on the same spring, so their edges go as one, once their pages show their new sizes
-  // (stretched to where they are on the way). One leaving (separated, or taken out) slides out to
-  // its edge, off the pages that stay. Moving and stretching only, on the graphics card.
-  let lastPanes = { sv: null, rects: new Map(), tab: null };
-  const GLIDE = "aether-pane-glide";
-  // The pages' spring: settled (within 2%) after SETTLE ms, never passing its place. (On the tab
-  // highlight's livelier one, a whole page swung past its place and back, 7 px as two swapped, and
-  // looked as if it shook as it settled.) And as an easing (a page sliding in, over 460 ms), what's
-  // left of its way fading out over its last quarter, so it lands exactly in place.
-  const SETTLE = 330, DAMPING = 0.97, GLIDE_TIME = Math.round(SETTLE * 1.4);
-  const CALM = (() => {
-    const way = spring(0, 0, 1, DAMPING, SETTLE);
-    return `linear(${Array.from({ length: 41 }, (_, i) => {
-      const t = i / 40, u = Math.max(0, (t - 0.75) / 0.25);
-      return +(1 + (way(t * GLIDE_TIME)[0] - 1) * (1 - u * u * (3 - 2 * u))).toFixed(4);
-    }).join(", ")})`;
-  })();
-  const leaving = new Map(); // panel -> its slide out
-  // Out of sight past the page area's edge, from a pane at `rect` (as parts of the area): to the side
-  // it's at in its split view (across first: the left one to the left), else the nearest edge.
-  // (Seen over the page area only, below, it passes under the sidebar's or the toolbar's edge.)
-  const away = (rect, area) => {
-    const gaps = { left: rect.left, right: 1 - rect.left - rect.width, top: rect.top, bottom: 1 - rect.top - rect.height };
-    const across = { left: "right", right: "left", top: "bottom", bottom: "top" };
-    const side = ["left", "right", "top", "bottom"].find(s => gaps[s] < 0.01 && gaps[across[s]] > 0.01)
-      ?? Object.keys(gaps).reduce((a, b) => (gaps[b] < gaps[a] ? b : a));
-    const margin = 24; // its shadow too
-    return {
-      right: [(1 - rect.left) * area.width + margin, 0], left: [-(rect.left + rect.width) * area.width - margin, 0],
-      bottom: [0, (1 - rect.top) * area.height + margin], top: [0, -(rect.top + rect.height) * area.height - margin],
-    }[side];
-  };
-  // (Seen over the page area only while one slides: not over the sidebar or the toolbar.)
-  let sliding = 0;
-  const slid = animation => {
-    if (!sliding++) tabpanels.setAttribute("aether-panes-sliding", "");
-    animation.finished.catch(() => {}).finally(() => !--sliding && tabpanels.removeAttribute("aether-panes-sliding"));
-    return animation;
-  };
-  // In once its page has drawn (a page just opening, once it's loaded that far; 200 ms at most):
-  // before, it was a page's empty frame sliding in, unseen till it was nearly there. (With
-  // `together`, started with the panes it pushes aside.)
-  const slideIn = (panel, rect, area, together = null) => {
-    const [dx, dy] = away(rect, area);
-    const slide = slid(panel.animate([{ translate: `${dx}px ${dy}px` }, { translate: "0 0" }], { id: GLIDE, duration: GLIDE_TIME, easing: CALM }));
-    slide.pause();
-    if (together) return void together.push(slide);
-    (win.aetherWhenDrawn?.([panel.querySelector("browser")], 200) ?? Promise.resolve()).then(() => win.requestAnimationFrame(() => {
-      if (slide.playState === "paused") slide.startTime = win.document.timeline.currentTime;
+  // Where the pages on show are on the page area, in px, as styles/aether.css lays them out: the split
+  // view's panes, or the page you're on.
+  const GAP = 8;
+  const placesNow = () => {
+    const { width, height } = tabpanels.getBoundingClientRect();
+    const whole = { x: 0, y: 0, w: width, h: height };
+    const sv = gBrowser.selectedTab?.splitview, layout = sv && layoutOf(sv);
+    if (!layout) return new Map([[gBrowser.selectedTab, whole]]);
+    const cells = grid(layout), sizes = sizesOf(sv, layout);
+    const tracks = (parts, length) => {
+      const unit = (length - GAP * (parts.length - 1)) / parts.reduce((a, b) => a + b, 0);
+      let at = 0;
+      return parts.map(part => {
+        const track = [at, at + part * unit];
+        at = track[1] + GAP;
+        return track;
+      });
+    };
+    const cols = tracks(sizes.cols, width), rows = tracks(sizes.rows, height);
+    const rtl = win.getComputedStyle(tabpanels).direction === "rtl";
+    return new Map(openIn(sv).map((tab, i) => {
+      const at = cells.flatMap((row, r) => row.flatMap((letter, c) => (letter === PANES[i] ? [[r, c]] : [])));
+      const [[r1, c1], [r2, c2]] = [at[0], at.at(-1)];
+      const [x, right, y, bottom] = [cols[c1][0], cols[c2][1], rows[r1][0], rows[r2][1]];
+      return [tab, { x: rtl ? width - right : x, y, w: right - x, h: bottom - y }];
     }));
   };
-  // Back as it was: in its place in the deck, hidden (not the page on show), and no longer drawn.
-  const leftNow = panel => {
-    const slide = leaving.get(panel);
-    if (!slide) return;
-    leaving.delete(panel);
-    slide.cancel();
-    panel.classList.remove("aether-leaving");
-    for (const name of ["position", "left", "top", "width", "height", "z-index", "margin"]) panel.style.removeProperty(name);
-    const tab = gBrowser.getTabForBrowser(panel.querySelector("browser"));
-    if (tab && !tab.selected && !tab.splitview) tab.linkedBrowser.docShellIsActive = gBrowser.shouldActivateDocShell(tab.linkedBrowser);
+  // The pages on show changed: a split view made, a page joining it or leaving it, another layout, two
+  // panes swapped. They go to their new places as pictures of them (scripts/pane-stage.mjs), all on
+  // one calm spring, set off together: a page joining comes in from the edge it's at, pushing those
+  // already there into their smaller places; one leaving is pushed out the same way, as those that
+  // stay take its room (or, between two, they close over it). A change while they're on their way
+  // takes them on from where they are, at the speed they have.
+  const stage = paneStage(win);
+  let panes = new Map(); // tab -> its place, as they were last
+  let picked = null; // the tab you were on then
+  let asked = null; // {was, picked} before a change whose pictures are still on their way
+  const moves = () => !reducedMotion.matches && !restoring && win.gBrowserInit?.delayedStartupFinished && !doc.documentElement.hasAttribute("inDOMFullscreen");
+  const same = (a, b) => a.size === b.size && [...a].every(([tab, place]) => b.has(tab) && alike(place, b.get(tab)));
+  // About to change, before Firefox has made anything of it: the pages on show stay as they are till
+  // there are pictures of them. (Laid out anew first, your page was seen for a frame or more at its
+  // new size beside an empty pane, then went back to set off from its old one.)
+  const aboutToChange = () => {
+    if (!moves()) return;
+    if (!panes.has(gBrowser.selectedTab) || panes.size < 2) panes = placesNow();
+    for (const [tab, place] of panes) stage.hold(tab, place);
   };
-  win.addEventListener("TabSelect", () => [...leaving.keys()].forEach(leftNow), true);
-  const slideOut = (tab, rect, area) => {
-    const panel = doc.getElementById(tab.linkedPanel);
-    if (!panel || tab.selected || tab.splitview) return;
-    leftNow(panel);
-    // (Still drawn, where it was and its size, over the page that stays.)
-    panel.classList.add("aether-leaving");
-    const want = { left: area.left + rect.left * area.width, top: area.top + rect.top * area.height };
-    Object.assign(panel.style, { position: "absolute", left: "0px", top: "0px", width: `${rect.width * area.width}px`, height: `${rect.height * area.height}px`, zIndex: "2", margin: "0" });
-    const placed = panel.getBoundingClientRect();
-    Object.assign(panel.style, { left: `${want.left - placed.left}px`, top: `${want.top - placed.top}px` });
-    tab.linkedBrowser.docShellIsActive = true;
-    const [dx, dy] = away(rect, area);
-    // (Off at once, gathering speed as it goes: easing out of a standstill as slowly as things
-    // leaving usually do, it sat there a moment first.)
-    const slide = slid(panel.animate([{ translate: "0 0" }, { translate: `${dx}px ${dy}px` }], { id: GLIDE, duration: 380, easing: "cubic-bezier(0.35, 0, 0.65, 1)", fill: "forwards" }));
-    leaving.set(panel, slide);
-    slide.finished.then(() => whenStill(win)).then(() => leftNow(panel), () => {});
-  };
-  const glidePanes = sv => {
-    const selected = gBrowser.selectedTab;
-    // (No split view now or just before: nothing to glide, nothing to measure.)
-    if (!sv && !lastPanes.sv) {
-      lastPanes = { sv: null, rects: new Map(), tab: selected };
+  const movePanes = async () => {
+    // (No split view now or just before: nothing to move, nothing to measure.)
+    if (!gBrowser.selectedTab?.splitview && panes.size < 2 && !stage.busy) {
+      panes = new Map();
+      picked = gBrowser.selectedTab;
       return;
     }
-    const area = tabpanels.getBoundingClientRect();
-    if (!area.width || !area.height) return;
-    // (Places as parts of the page's area: the page moving as a whole, as compact mode's sidebar
-    // pushes it aside, or the window resized, isn't a pane moving.)
-    const part = r => ({ left: (r.left - area.left) / area.width, top: (r.top - area.top) / area.height,
-                         width: r.width / area.width, height: r.height / area.height });
-    // Where a pane rests (any glide set aside).
-    const measure = panel => {
-      if (!panel.getAnimations().some(running => running.id === GLIDE)) return part(panel.getBoundingClientRect());
-      panel.style.setProperty("transform", "none", "important");
-      panel.style.setProperty("translate", "none", "important");
-      const rests = part(panel.getBoundingClientRect());
-      panel.style.removeProperty("transform");
-      panel.style.removeProperty("translate");
-      return rests;
-    };
-    const same = (a, b) => Math.abs(a.left - b.left) < 0.002 && Math.abs(a.top - b.top) < 0.002
-      && Math.abs(a.width - b.width) < 0.002 && Math.abs(a.height - b.height) < 0.002;
-    const KEYS = ["left", "top", "width", "height"];
-    // Where a pane's glide has it now and how fast it's taking it there (parts of the area, a ms),
-    // if it's on one: from the glide's own way. (Not as laid out now: in its new place, with its
-    // glide's movement from the old one, it's nowhere it was ever seen.)
-    const moment = win.performance.now();
-    const gliding = panel => {
-      const way = panel.aetherGlide;
-      if (!way || way.animation.playState !== "running" || way.animation.startTime === null) return null;
-      const t = moment - way.animation.startTime;
-      if (t >= way.duration) return null;
-      const a = way.at(Math.max(t - 1, 0)), b = way.at(t + 1), per = t + 1 - Math.max(t - 1, 0);
-      return { box: way.at(t), speed: Object.fromEntries(KEYS.map(k => [k, (b[k] - a[k]) / per])) };
-    };
-    const glide = (panel, from, to, speed = null, together = null) => {
-      for (const running of panel.getAnimations()) if (running.id === GLIDE) running.cancel();
-      if (!to.width || !to.height || (same(from, to) && !speed)) return;
-      const ways = KEYS.map(k => spring(from[k], speed?.[k] ?? 0, to[k], DAMPING, SETTLE));
-      const duration = GLIDE_TIME, fade = duration / 4;
-      // (What's left of its way faded out over its last quarter: it lands without a snap.)
-      const at = t => {
-        if (t >= duration) return to;
-        const box = Object.fromEntries(KEYS.map((k, i) => [k, ways[i](t)[0]]));
-        const u = (t - (duration - fade)) / fade;
-        if (u <= 0) return box;
-        const keep = 1 - u * u * (3 - 2 * u);
-        return Object.fromEntries(KEYS.map(k => [k, to[k] + (box[k] - to[k]) * keep]));
-      };
-      // About the pane's own transform-origin (an animation of nothing but the transform runs on
-      // the graphics card); a frame of its way every 8 ms.
-      const [ox, oy] = win.getComputedStyle(panel).transformOrigin.split(" ").map(parseFloat);
-      const steps = Math.round(duration / 8), keyframes = [];
-      for (let i = 0; i <= steps; i++) {
-        const box = at((duration * i) / steps);
-        const sx = box.width / to.width, sy = box.height / to.height;
-        const dx = (box.left - to.left) * area.width + (sx - 1) * ox, dy = (box.top - to.top) * area.height + (sy - 1) * oy;
-        keyframes.push(i === steps ? { transform: "none", offset: 1 }
-          : { transform: `translate(${dx.toFixed(2)}px, ${dy.toFixed(2)}px) scale(${sx.toFixed(4)}, ${sy.toFixed(4)})`, offset: i / steps });
+    const now = placesNow(), before = panes, last = picked;
+    panes = now;
+    picked = gBrowser.selectedTab;
+    stage.light(now.size > 1 ? picked : null);
+    // A page that has left is put in the background once it's out of sight, as any tab you leave is
+    // (Firefox left it running, as if on screen).
+    const left = [...before.keys()].filter(tab => !now.has(tab));
+    if (left.length) stage.over().then(() => {
+      for (const tab of left) {
+        const browser = tab.isConnected && !tab.closing && tab.linkedBrowser;
+        if (browser && !going(doc.getElementById(tab.linkedPanel))) browser.docShellIsActive = gBrowser.shouldActivateDocShell(browser);
       }
-      const animation = panel.animate(keyframes, { id: GLIDE, duration });
-      panel.aetherGlide = { animation, at, duration };
-      // On its way already: it goes on at once, from that moment (stopping, it would stumble).
-      // Else it waits for its page to show its new size (it's the page as it was, cut and
-      // stretched, till then), as the other panes do; then whole from its first frame.
-      if (speed) return void (animation.startTime = moment);
-      animation.pause();
-      if (together) return void together.push(animation);
-      const browsers = (sv?.tabs ?? []).map(tab => tab.linkedBrowser);
-      (win.aetherWhenDrawn?.(browsers) ?? Promise.resolve()).then(() => win.requestAnimationFrame(() => {
-        if (animation.playState === "paused") animation.startTime = win.document.timeline.currentTime;
-      }));
-    };
-    const moving = !reducedMotion.matches && !doc.documentElement.hasAttribute("inDOMFullscreen");
-    const panels = sv ? sv.tabs.map(tab => [tab, doc.getElementById(tab.linkedPanel)]).filter(([, p]) => p) : [];
-    const now = new Map();
-    // Split just now, from the tab you were on: its page was the whole area.
-    const fresh = sv && !lastPanes.sv && lastPanes.tab && sv.tabs.includes(lastPanes.tab);
-    const together = []; // a page joining, and those it pushes aside: started as one
-    for (const [tab, panel] of panels) {
-      leftNow(panel);
-      const rests = measure(panel);
-      now.set(tab, rests);
-      if (!moving) continue;
-      if (fresh) {
-        if (tab !== lastPanes.tab) slideIn(panel, rests, area, together);
-        else glide(panel, { left: 0, top: 0, width: 1, height: 1 }, rests, null, together);
+    });
+    // As they were: what was held for a change that came to nothing is let go of. On their way there
+    // already, they go on.
+    if (same(before, now)) return void (stage.busy && !stage.going && stage.end());
+    const from = asked ?? { was: before.size || !now.has(last) ? before : new Map([[last, wholeArea()]]), picked: last };
+    const { was } = from;
+    // (Other pages altogether: you've gone to another tab, scripts/tab-open.mjs.)
+    if (!moves() || same(was, now) || ![...now.keys()].some(tab => was.has(tab))) {
+      asked = null;
+      stage.end();
+      win.dispatchEvent(new win.CustomEvent("AstrelleSplitPanesMoved"));
+      return;
+    }
+    asked = from;
+    const lit = tab => was.size > 1 && tab === from.picked; // (in its ring, as they set off)
+    const trips = [];
+    for (const [tab, to] of now) {
+      const level = tab.selected ? 3 : 2;
+      // (One back before it had gone comes back from there.)
+      if (was.has(tab) || stage.on(tab)) {
+        trips.push({ tab, from: was.get(tab) ?? to, to, level, lit: lit(tab) });
         continue;
       }
-      if (lastPanes.sv !== sv) continue;
-      const was = lastPanes.rects.get(tab);
-      if (!was) slideIn(panel, rests, area, together);
-      // From where it was; or, still gliding, from where it is on its way, at its speed.
-      else {
-        const now = gliding(panel);
-        if (now || !same(was, rests)) glide(panel, now?.box ?? was, rests, now?.speed, together);
-      }
+      const off = pushed(to, now, was);
+      trips.push({ tab, from: off ?? to, to, joins: true, still: off?.still, fades: off ? null : [0, 1], level: off?.still ? 1 : level, lit: tab === picked });
     }
-    // Once the split view's pages show their new sizes (a joining page's loaded that far; 200 ms
-    // at most), all of them off at once.
-    if (together.length) {
-      (win.aetherWhenDrawn?.(sv.tabs.map(tab => tab.linkedBrowser), 200) ?? Promise.resolve()).then(() => win.requestAnimationFrame(() => {
-        const at = win.document.timeline.currentTime;
-        for (const animation of together) if (animation.playState === "paused") animation.startTime = at;
-      }));
+    for (const [tab, place] of was) {
+      if (now.has(tab)) continue;
+      const to = pushed(place, was, now);
+      trips.push({ tab, from: place, to: to ?? place, leaves: true, still: to?.still, fades: to ? null : [1, 0], level: 1, lit: lit(tab) });
     }
-    // Pages that were in it and aren't now (separated, or taken out): out to their edges. (Not
-    // when you've gone to another tab: they go as the page you leave does, scripts/tab-open.mjs.)
-    if (moving && lastPanes.sv && (lastPanes.sv === sv || (!sv && lastPanes.rects.has(selected)))) {
-      // (Where they were in the page area as it was: out of a split view, it's a few px bigger.)
-      for (const [tab, rect] of lastPanes.rects) {
-        if (!now.has(tab) && tab.isConnected) slideOut(tab, rect, lastPanes.area ?? area);
-      }
-    }
-    // (Moved, they've moved under the compact sidebar's glass too, scripts/hover-glass.mjs: said
-    // now, and again once they've stopped, to be measured where they rest.)
-    const moved = sv !== lastPanes.sv || now.size !== lastPanes.rects.size
-      || [...now].some(([tab, r]) => !lastPanes.rects.has(tab) || !same(r, lastPanes.rects.get(tab)));
-    lastPanes = { sv, rects: now, tab: sv ? null : selected, area };
-    if (moved) {
-      win.dispatchEvent(new win.CustomEvent("AstrelleSplitPanesMoved"));
-      whenStill(win).then(() => win.dispatchEvent(new win.CustomEvent("AstrelleSplitPanesMoved")));
-    }
+    // (A change nothing told of beforehand: held now, before it's drawn.)
+    for (const { tab, from: place, joins } of trips) if (!joins) stage.hold(tab, place);
+    await stage.go(trips, () => (asked = null));
   };
+  const wholeArea = () => {
+    const { width, height } = tabpanels.getBoundingClientRect();
+    return { x: 0, y: 0, w: width, h: height };
+  };
+  // (Another tab, not of the split view you were on, chosen on their way: they're there at once.)
+  win.addEventListener("TabSelect", event => {
+    if (stage.busy && !panes.has(event.target) && ![...panes.keys()].some(tab => tab.splitview && tab.splitview === event.target.splitview)) {
+      asked = null;
+      stage.end();
+    }
+  }, true);
   // The panes' order: as the tabs are, unless panes were swapped (a pane's place kept with its tab),
   // and kept as one of them goes: the others stay where they were, in the same order.
   const SLOT = "aether-split-slot";
@@ -924,8 +830,9 @@ export function init(win) {
     };
     return tabs.map((tab, i) => [tab, place(tab, i)]).sort((x, y) => x[1] - y[1]).map(([tab]) => tab);
   };
-  // The panes change places (swapped, reversed). (arrange then glides them there: glidePanes.)
+  // The panes change places (swapped, reversed, laid out anew): arrange then takes them there.
   const rearrange = (sv, change) => {
+    if (sv === gBrowser.selectedTab?.splitview) aboutToChange();
     change();
     arrange();
   };
@@ -1011,14 +918,32 @@ export function init(win) {
         stack.append(bar);
       }
       bar.querySelector(".aether-pane-add").hidden = active.tabs.length >= 4;
-      // A split view just made: its bars open for a moment, to be seen.
+      // A split view just made: its bars open for a moment, to be seen, once its panes are in place.
       if (newSplits.has(active)) {
-        bar.setAttribute("aether-hint", "");
-        win.setTimeout(() => bar.removeAttribute("aether-hint"), 1800);
+        stage.over().then(() => {
+          bar.setAttribute("aether-hint", "");
+          win.setTimeout(() => bar.removeAttribute("aether-hint"), 1800);
+        });
       }
     }
     newSplits.delete(active);
   };
+  const Splits = win.customElements.get("tab-split-view-wrapper").prototype;
+  Splits.aetherFirefoxAddTabs ??= Splits.addTabs;
+  Splits.aetherFirefoxUnsplit ??= Splits.unsplitTabs;
+  Splits.addTabs = function (tabs, options) {
+    if (!options?.isSessionRestore && [...this.tabs, ...tabs].includes(gBrowser.selectedTab)) aboutToChange();
+    return this.aetherFirefoxAddTabs(tabs, options);
+  };
+  Splits.unsplitTabs = function (...args) {
+    if (this === gBrowser.selectedTab?.splitview) aboutToChange();
+    return this.aetherFirefoxUnsplit(...args);
+  };
+  gBrowser.tabContainer.addEventListener("TabClose", event => {
+    if (!event.target.splitview || event.target.splitview !== gBrowser.selectedTab?.splitview) return;
+    aboutToChange();
+    arrangeSoon();
+  }, true);
   const newSplits = new WeakSet();
   const firefoxSplit = gBrowser.addTabSplitView;
   gBrowser.addTabSplitView = function (...args) {
@@ -1131,6 +1056,14 @@ export function init(win) {
     for (const tab of sv.tabs) SessionStore.setCustomTabValue(tab, SIZES, JSON.stringify(sizes));
   };
   const tabbox = doc.getElementById("tabbrowser-tabbox");
+  // The panes' shadows, under all of them (styles/aether.css).
+  const shades = doc.createElement("div");
+  shades.id = "aether-split-shades";
+  tabpanels.before(shades);
+  const shade = count => {
+    while (shades.childElementCount > count) shades.lastElementChild.remove();
+    while (shades.childElementCount < count) shades.append(Object.assign(doc.createElement("div"), { style: `grid-area: ${PANES[shades.childElementCount]}` }));
+  };
   // The dividers: one for each stretch of gap between two different panes, in the page's box (so
   // they move with the page), over the gap.
   const gutters = (sv, layout) => {
@@ -1138,14 +1071,13 @@ export function init(win) {
     if (!sv || !layout || doc.documentElement.hasAttribute("inDOMFullscreen")) return;
     const cells = grid(layout);
     const box = tabbox.getBoundingClientRect();
-    // Where a pane rests (glidePanes has just measured it, as a part of the page's area), not where
-    // it's seen mid-glide.
-    const area = tabpanels.getBoundingClientRect();
+    // (Where each pane rests, not where it's seen on its way there.)
+    const area = tabpanels.getBoundingClientRect(), places = placesNow(), order = openIn(sv);
     const paneRect = letter => {
-      const part = lastPanes.sv === sv && lastPanes.rects.get(ordered(sv)[PANES.indexOf(letter)]);
-      if (!part) return null;
-      const left = area.left + part.left * area.width, top = area.top + part.top * area.height;
-      return { left, top, right: left + part.width * area.width, bottom: top + part.height * area.height };
+      const place = places.get(order[PANES.indexOf(letter)]);
+      if (!place) return null;
+      const left = area.left + place.x, top = area.top + place.y;
+      return { left, top, right: left + place.w, bottom: top + place.h };
     };
     const add = (axis, index, a, b) => {
       const ra = paneRect(a), rb = paneRect(b);
@@ -1179,7 +1111,8 @@ export function init(win) {
         tracks[index + 1] = pair - first;
         tracks[index] = first;
         saveSizes(sv, sizes);
-        lastPanes = { sv: null, rects: new Map(), tab: null };
+        stage.end();
+        panes = placesNow();
         arrange();
         // (The same divider, made again, keeps the focus.)
         win.requestAnimationFrame(() => tabbox.querySelector(`:scope > .aether-split-gutter[data-axis="${axis}"][data-index="${index}"]`)?.focus());
@@ -1202,6 +1135,7 @@ export function init(win) {
   const resize = (event, el, sv, layout, axis, index) => {
     if (event.button !== 0) return;
     event.preventDefault();
+    stage.end();
     el.setPointerCapture(event.pointerId);
     el.setAttribute("dragging", "");
     const sizes = sizesOf(sv, layout);
@@ -1218,13 +1152,13 @@ export function init(win) {
       const first = Math.min(Math.max(at - 4, pair / 6), pair - pair / 6);
       tracks[index] = first / unit;
       tracks[index + 1] = (pair - first) / unit;
-      tabpanels.style.setProperty(axis === "col" ? "--aether-split-cols" : "--aether-split-rows", tracks.map(f => `minmax(0, ${f}fr)`).join(" "));
+      tabbox.style.setProperty(axis === "col" ? "--aether-split-cols" : "--aether-split-rows", tracks.map(f => `minmax(0, ${f}fr)`).join(" "));
     };
     const done = () => {
       el.removeEventListener("pointermove", move);
       el.removeAttribute("dragging");
       saveSizes(sv, sizes);
-      lastPanes = { sv: null, rects: new Map(), tab: null }; // (a pane resized by hand doesn't glide)
+      panes = placesNow(); // (resized by hand, they're there already)
       arrange();
     };
     el.addEventListener("pointermove", move);
@@ -1233,20 +1167,23 @@ export function init(win) {
   };
   // The page's area resized (the window, the sidebar dragged wider, tabs moved on top, compact
   // mode): the dividers follow the panes, a frame later (once they've been laid out).
-  let regutter = 0;
-  new win.ResizeObserver(() => {
+  let regutter = 0, areaWas = null;
+  new win.ResizeObserver(([{ contentRect: { width, height } }]) => {
+    if (areaWas && (Math.abs(areaWas.width - width) > 1 || Math.abs(areaWas.height - height) > 1)) stage.end();
+    areaWas = { width, height };
     win.cancelAnimationFrame(regutter);
     regutter = win.requestAnimationFrame(() => {
       const sv = gBrowser.selectedTab?.splitview;
-      if (sv) gutters(sv, layoutOf(sv));
+      if (!sv) return;
+      if (!stage.busy) panes = placesNow();
+      gutters(sv, layoutOf(sv));
     });
   }).observe(tabpanels);
 
-  const setLayout = (sv, id) => {
+  const setLayout = (sv, id) => rearrange(sv, () => {
     sv.setAttribute("aether-layout", id);
     for (const tab of sv.tabs) SessionStore.setCustomTabValue(tab, KEY, id);
-    arrange();
-  };
+  });
 
   // A layout picked: the current tab split that way, with new tabs for the panes it needs (or,
   // split already, its tabs added to, or the last ones let go of).
@@ -1457,7 +1394,7 @@ export function init(win) {
   }
 
   // For the command list (scripts/commands.mjs), and the toolbar button.
-  win.aetherSplitView = { toggle: () => toggle(win), pick, choose, layoutOf, isPinnedSplit, swap, addPane, addToSplit, ordered, rearrange, setOrder };
+  win.aetherSplitView = { toggle: () => toggle(win), pick, choose, layoutOf, isPinnedSplit, swap, addPane, addToSplit, ordered, rearrange, setOrder, stage };
 
   update();
 }

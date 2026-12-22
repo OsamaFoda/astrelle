@@ -73,12 +73,20 @@ export function init(win) {
     const [tx = 0, ty = 0] = style.translate === "none" ? [] : style.translate.split(" ").map(parseFloat);
     return new win.DOMRect(r.x - e - tx, r.y - f - ty, r.width, r.height);
   };
+  // Where a page rests (one still on its way into a split view, its way taken off).
+  const restOfPage = browser => {
+    const page = browser.getBoundingClientRect(), panel = browser.closest(".split-view-panel");
+    const translate = panel ? win.getComputedStyle(panel).translate : "none";
+    if (translate === "none") return page;
+    const [x = 0, y = 0] = translate.split(" ").map(parseFloat);
+    return new win.DOMRect(page.x - x, page.y - y, page.width, page.height);
+  };
   // The pages under it where it rests: the tab's, or in a split view every pane's it covers, which
   // needn't be the one you're on (that one may be beside them, out from under it).
   const pagesUnder = (at = rest(bar())) => {
     const tab = win.gBrowser.selectedTab;
     return (tab?.splitview?.tabs ?? [tab]).map(t => t?.linkedBrowser).filter(b => b?.checkVisibility?.())
-      .map(browser => ({ browser, page: browser.getBoundingClientRect() }))
+      .map(browser => ({ browser, page: restOfPage(browser) }))
       .filter(({ page }) => page.width && Math.min(at.right, page.right) > Math.max(at.left, page.left) && Math.min(at.bottom, page.bottom) > Math.max(at.top, page.top));
   };
 
@@ -92,12 +100,10 @@ export function init(win) {
     return (where = { el, at, radius, under: pagesUnder(at) });
   };
   const measured = () => (where?.el === bar() && where.under.every(({ browser }) => browser.isConnected) ? where : measure());
-  // (Not while a split view's panes glide: measured there, a page would be where it's passing.)
-  const panesMoving = () => doc.getAnimations().some(a => a.id === "aether-pane-glide" && ["running", "paused"].includes(a.playState));
   const remeasure = () => {
     where = null;
     win.cancelIdleCallback(remeasuring);
-    remeasuring = win.requestIdleCallback(() => wanted() && !moving() && !panesMoving() && measure(), { timeout: 500 });
+    remeasuring = win.requestIdleCallback(() => wanted() && !moving() && measure(), { timeout: 500 });
   };
 
   // The pages' own glass: browser → {id, live (its pane is drawn), answered, at (when asked)}.
@@ -120,20 +126,59 @@ export function init(win) {
   });
   // The bar's slide (each of its moves: sliding, fading), as a page replays it, from the moment
   // it started.
+  const slidesOf = el => el.getAnimations().filter(a => ["transform", "translate", "opacity"].includes(a.transitionProperty));
+  const asMoves = running => running.filter(a => a.startTime !== null && a.playState !== "idle").map(a => {
+    const { delay, duration, easing } = a.effect.getTiming();
+    const keyframes = a.effect.getKeyframes().map(k => ({ offset: k.offset, easing: k.easing, [a.transitionProperty]: k[a.transitionProperty] }));
+    return { keyframes, delay, duration, easing, start: win.performance.timeOrigin + a.startTime };
+  });
   const slideOf = async el => {
-    const running = el.getAnimations().filter(a => ["transform", "translate", "opacity"].includes(a.transitionProperty));
+    const running = slidesOf(el);
     await Promise.all(running.map(a => a.ready.catch(() => {})));
-    return running.filter(a => a.startTime !== null && a.playState !== "idle").map(a => {
-      const { delay, duration, easing } = a.effect.getTiming();
-      const keyframes = a.effect.getKeyframes().map(k => ({ offset: k.offset, easing: k.easing, [a.transitionProperty]: k[a.transitionProperty] }));
-      return { keyframes, delay, duration, easing, start: win.performance.timeOrigin + a.startTime };
-    });
+    return asMoves(running);
+  };
+  // A split view's pages change places as pictures of them (scripts/pane-stage.mjs), which don't have
+  // the pages' own glass in them: the stage has a pane under the bar itself meanwhile, made and
+  // moved as theirs are (scripts/page-glass.mjs). Without it the bar's frost was gone while they
+  // were on their way.
+  let stage = null; // {on, mover, pane, moves}
+  const stageGlass = (moves, { at, radius }) => {
+    if (!stage) return;
+    const { on, mover, pane } = stage, area = on.getBoundingClientRect();
+    Object.assign(mover.style, { left: `${at.left - area.left}px`, top: `${at.top - area.top}px`, width: `${at.width}px`, height: `${at.height}px` });
+    pane.style.borderRadius = radius;
+    for (const move of stage.moves) move.cancel();
+    stage.moves = [];
+    for (const part of [mover, pane]) for (const prop of ["transform", "translate", "opacity"]) part.style.removeProperty(prop);
+    // (Where each of its moves ends, and there on its way; one that's over, as where it waits hidden
+    // is given, just there.)
+    const now = win.performance.timeOrigin + win.performance.now();
+    for (const { keyframes, delay, duration, easing, start } of moves) {
+      const prop = ["transform", "translate", "opacity"].find(name => name in keyframes[0]), part = prop === "opacity" ? pane : mover;
+      part.style.setProperty(prop, keyframes.at(-1)[prop]);
+      if (start + delay + duration <= now) continue;
+      const move = part.animate(keyframes, { delay, duration, easing, fill: "both" });
+      move.startTime = start - win.performance.timeOrigin;
+      stage.moves.push(move);
+    }
+    if (!on.contains(mover)) on.append(mover);
+  };
+  win.aetherBarOver = () => wanted() && out();
+  win.aetherStageGlass = on => {
+    if (!on || !wanted() || !liveWanted()) return void (stage = null);
+    const mover = doc.createElementNS("http://www.w3.org/1999/xhtml", "div"), pane = mover.cloneNode();
+    mover.className = "aether-stage-glass";
+    pane.style.backdropFilter = `blur(${PANE_BLUR}px)`;
+    mover.append(pane);
+    stage = { on, mover, pane, moves: [] };
+    stageGlass(moving() ? asMoves(slidesOf(bar())) : out() ? [] : parked(), measured());
   };
   // Each page under the bar is asked for its pane (sliding with the bar, or where it rests), and
   // any other that has one puts it away. A page already showing one stays live meanwhile: as
   // another tab comes under the bar, its pane is drawn with it, or a frame after.
   const showPanes = (moves = [], { at, radius, under } = moves.length ? measured() : measure()) => {
     const live = bar().hasAttribute("aether-hover-live");
+    stageGlass(moves, { at, radius });
     // (A page you've just left keeps its pane while it stays under the new one, as you switch,
     // scripts/tab-open.mjs: put away at once, it showed sharp under the sidebar meanwhile.)
     for (const browser of [...panes.keys()]) {
@@ -554,12 +599,14 @@ export function init(win) {
   }
   // (As the window starts, its hiding may be over before this is here to hear of it.)
   win.setTimeout(() => win.requestAnimationFrame(repark), 1000);
-  // A split view's panes moved (scripts/split-view.mjs): two swapped, the same size as before, the
-  // bar's glass stayed with the page that had been under it, at its old place there, and the page
-  // now under it showed through sharp. Measured anew once they've stopped.
+  // A split view's panes went to other places (scripts/split-view.mjs; on their way there still, seen
+  // as pictures): two swapped, the same size as before, the bar's glass stayed with the page that had
+  // been under it, at its old place there, and the page now under it showed through sharp. Asked
+  // again, for where they rest now.
   win.addEventListener("AstrelleSplitPanesMoved", () => {
     remeasure();
-    if (!panesMoving()) relayout();
+    if (panes.size && wanted() && liveWanted() && !out() && !moving()) showPanes(parked());
+    else relayout();
   });
   for (const [type, capture] of [["resize", false], ["FullZoomChange", true]]) {
     win.addEventListener(type, () => {
