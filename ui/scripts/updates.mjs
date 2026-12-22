@@ -52,6 +52,27 @@ export function isNewer(latest, mine) {
   return false;
 }
 
+// Restarting, Firefox starts the file it runs from, which after an update is gone: the installer
+// moved that build's folder aside and deleted it, so Astrelle closed and never came back (1.0 to
+// 1.0.2). So once updated, whichever restart it is (the bar's, an add-on's, a language's), a small
+// shell waits for this one to be gone (a minute at most) and starts the new build on this profile.
+// Gone is when it runs no program: its number can linger until whatever started it notices.
+let relaunches = false;
+export function relaunchAfterUpdate() {
+  if (relaunches) return;
+  relaunches = true;
+  Services.obs.addObserver((subject, topic, how) => {
+    if (how !== "restart") return;
+    const sh = Cc["@mozilla.org/file/local;1"].createInstance(Ci.nsIFile);
+    sh.initWithPath("/bin/sh");
+    const process = Cc["@mozilla.org/process/util;1"].createInstance(Ci.nsIProcess);
+    process.init(sh);
+    const wait = 'n=0; while readlink "/proc/$1/exe" >/dev/null 2>&1; do n=$((n+1)); [ $n -gt 600 ] && exit 1; sleep 0.1; done; exec "$2" --profile "$3"';
+    const args = ["-c", wait, "astrelle-restart", String(Services.appinfo.processID), inFolder("aether"), Services.dirsvc.get("ProfD", Ci.nsIFile).path];
+    process.runw(false, args, args.length);
+  }, "quit-application");
+}
+
 const clear = box => ["aether-update", "aether-update-working"].forEach(value => box.getNotificationWithValue(value)?.close());
 
 async function update(box) {
@@ -69,6 +90,7 @@ async function update(box) {
   }
   clear(box);
   if (ok) {
+    relaunchAfterUpdate();
     box.appendNotification("aether-update-restart", { label: tr("astrelle-update-restart-to"), priority: box.PRIORITY_INFO_MEDIUM },
       [{ label: tr("astrelle-language-restart"), callback: restart }]);
   } else {
