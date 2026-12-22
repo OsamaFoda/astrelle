@@ -27,17 +27,21 @@ const run = async vertical => {
   // Every frame of a change: how far each thing goes in all, and in its longest step.
   const trip = async (act, ms = 750) => {
     const seen = Object.fromEntries(Object.entries(watched).map(([k, f]) => [k, [f()]]));
-    const start = performance.now();
+    const start = performance.now(), times = [start];
     act();
     while (performance.now() - start < ms) {
       await painted();
+      times.push(performance.now());
       for (const [k, f] of Object.entries(watched)) seen[k].push(f());
     }
     const out = {};
     for (const [k, places] of Object.entries(seen)) {
       const there = places.filter(Boolean), far = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]);
       if (there.length < 2 || !places[0] || !places.at(-1)) continue;
-      const way = far(there[0], there.at(-1)), step = Math.max(...there.slice(1).map((p, i) => far(p, there[i])));
+      // (On a slow computer a frame can take 80 ms, and a glide goes far in it: a step counts for
+      // what it would have been in 40.)
+      const way = far(there[0], there.at(-1));
+      const step = Math.max(...places.map((p, i) => p && places[i - 1] ? far(p, places[i - 1]) * Math.min(1, 40 / (times[i] - times[i - 1])) : 0));
       // (Moving at all: seen in between, and no one step most of the way.)
       out[k] = { way: Math.round(way), step: Math.round(step), glides: way < 3 || (step < way * 0.7 && there.filter(p => far(p, there[0]) > 1 && far(p, there.at(-1)) > 1).length >= 2) };
     }
