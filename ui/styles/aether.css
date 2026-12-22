@@ -2795,15 +2795,12 @@ tab-group > tab-split-view-wrapper[aether-one] > .aether-split-group-line {
 }
 
 /* ---- The Liquid Glass setting (scripts/liquid-glass.mjs) ----
- * See-through glass. The window itself can be see-through (mozilla.widget.use-argb-visuals in
- * aether.cfg), so the desktop shows behind the sidebar and toolbar under a light tint of the
- * theme's colours; where GNOME's Blur my Shell blurs Astrelle, it's frosted. On it: clear pills with
+ * Frosted glass over a wallpaper (below, and scripts/wallpaper.mjs). On it: clear pills with
  * a thin edge that catches the light (bright top-left, a glint bottom-right, a hint of colour),
  * light pooling inside, and a sidebar that floats as a slab of glass. Pages stay solid, and so
  * does anything floating over them (compact mode), as nothing can be seen through a page. */
 
 :root[aether-liquid] {
-  --aether-liquid-tint: 45%;
   --aether-liquid-fill: rgba(255, 255, 255, 0.24);
   --aether-liquid-lit: rgba(255, 255, 255, 0.36);
   /* The tab you're on as clear glass (and the highlight sliding to it, a split's row, a pinned
@@ -2830,7 +2827,6 @@ tab-group > tab-split-view-wrapper[aether-one] > .aether-split-group-line {
 
 @media (prefers-color-scheme: dark) {
   :root[aether-liquid] {
-    --aether-liquid-tint: 55%;
     --aether-liquid-fill: rgba(255, 255, 255, 0.07);
     --aether-liquid-lit: rgba(255, 255, 255, 0.14);
     --aether-liquid-edge: linear-gradient(135deg, rgba(255, 255, 255, 0.65), rgba(255, 255, 255, 0.14) 30%,
@@ -2842,12 +2838,12 @@ tab-group > tab-split-view-wrapper[aether-one] > .aether-split-group-line {
   }
 }
 
-/* The window: the theme's glows and sky, as a tint over the desktop. */
+/* The window, until its wallpaper is there: the theme's glows on its sky. */
 :root[aether-liquid]:root {
-  background: radial-gradient(circle 260px at 0% 18%, color-mix(in srgb, var(--aether-glow-1) var(--aether-liquid-tint), transparent), transparent),
-              radial-gradient(circle 300px at 22% 55%, color-mix(in srgb, var(--aether-glow-2) var(--aether-liquid-tint), transparent), transparent),
-              radial-gradient(circle 280px at 2% 92%, color-mix(in srgb, var(--aether-glow-3) var(--aether-liquid-tint), transparent), transparent),
-              color-mix(in srgb, var(--aether-sky-2) var(--aether-liquid-tint), transparent) !important;
+  background: radial-gradient(circle 260px at 0% 18%, color-mix(in srgb, var(--aether-glow-1) 50%, transparent), transparent),
+              radial-gradient(circle 300px at 22% 55%, color-mix(in srgb, var(--aether-glow-2) 50%, transparent), transparent),
+              radial-gradient(circle 280px at 2% 92%, color-mix(in srgb, var(--aether-glow-3) 50%, transparent), transparent),
+              var(--aether-sky-2) !important;
 }
 
 :root[aether-liquid] {

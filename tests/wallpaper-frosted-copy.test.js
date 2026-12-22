@@ -13,7 +13,6 @@ const blob = await new Promise(r => canvas.toBlob(r, "image/png"));
 const picture = PathUtils.join(PathUtils.profileDir, "test-wallpaper.png");
 await IOUtils.write(picture, new Uint8Array(await blob.arrayBuffer()));
 Services.prefs.setBoolPref("aether.liquidGlass", true);
-Services.prefs.setStringPref("aether.background", "wallpaper");
 Services.prefs.setStringPref("aether.wallpaper", PathUtils.toFileURI(picture));
 await wait(2500);
 const root = document.documentElement;

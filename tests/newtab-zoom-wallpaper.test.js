@@ -3,7 +3,6 @@
 // and place, so it carries on from the one around the page instead of growing with the zoom.
 const wait = ms => new Promise(r => setTimeout(r, ms));
 Services.prefs.setBoolPref("aether.liquidGlass", true);
-Services.prefs.setStringPref("aether.background", "wallpaper");
 await wait(800);
 BrowserCommands.openTab();
 await wait(1500);

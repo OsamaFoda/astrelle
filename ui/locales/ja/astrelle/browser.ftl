@@ -74,6 +74,7 @@ astrelle-welcome-done-sip = Sip がオンです。Astrelle の設定でいつで
 astrelle-welcome-done-none = 保護や Sip は Astrelle の設定でいつでもオンにできます。
 astrelle-choose-wallpaper = 壁紙を選ぶ
 astrelle-wallpaper-silk = シルク
+astrelle-wallpaper-supernova = 超新星
 astrelle-wallpaper-calm = 静かな夜空（旧版）
 astrelle-wallpaper-theme = テーマ
 astrelle-wallpaper-desktop = デスクトップ

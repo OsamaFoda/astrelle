@@ -6,7 +6,6 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 const root = document.documentElement;
 const side = document.getElementById("sidebar-container");
 Services.prefs.setBoolPref("aether.liquidGlass", true);
-Services.prefs.setStringPref("aether.background", "wallpaper");
 Services.prefs.setStringPref("aether.wallpaper", "silk");
 for (let i = 0; i < 120 && !root.hasAttribute("aether-wallpaper-glass"); i++) await wait(250);
 const ready = root.hasAttribute("aether-wallpaper-glass");
@@ -16,6 +15,6 @@ root.removeAttribute("aether-wallpaper-glass"); // as before the copy is made
 await wait(100);
 const beforeCopy = getComputedStyle(side).backdropFilter;
 root.setAttribute("aether-wallpaper-glass", "");
-for (const p of ["aether.liquidGlass", "aether.background", "aether.wallpaper"]) Services.prefs.clearUserPref(p);
+for (const p of ["aether.liquidGlass", "aether.wallpaper"]) Services.prefs.clearUserPref(p);
 const ok = ready && withCopy.backdrop === "none" && withCopy.usesCopy && beforeCopy.startsWith("blur");
 return { ok, ready, withCopy, beforeCopy };

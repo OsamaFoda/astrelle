@@ -78,6 +78,7 @@ astrelle-welcome-done-sip = رشفة مُفعَّلة. يمكنك تغيير ذ�
 astrelle-welcome-done-none = يمكنك تفعيل الحماية أو رشفة متى شئت من إعدادات Astrelle.
 astrelle-choose-wallpaper = اختيار خلفية
 astrelle-wallpaper-silk = حرير
+astrelle-wallpaper-supernova = مستعر أعظم
 astrelle-wallpaper-calm = سماء هادئة (قديمة)
 astrelle-wallpaper-theme = خلفية السمة
 astrelle-wallpaper-desktop = خلفية سطح المكتب

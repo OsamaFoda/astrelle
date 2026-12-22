@@ -5,7 +5,6 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 const { desktopWallpaper } = ChromeUtils.importESModule("chrome://aether/content/scripts/wallpaper.mjs");
 const desktop = await desktopWallpaper(matchMedia("(prefers-color-scheme: dark)").matches);
 Services.prefs.setBoolPref("aether.liquidGlass", true);
-Services.prefs.setStringPref("aether.background", "wallpaper");
 Services.prefs.setStringPref("aether.wallpaper", "desktop");
 await wait(1500);
 const windowLook = document.documentElement.getAttribute("aether-wallpaper");

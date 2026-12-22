@@ -39,10 +39,6 @@ export const CHOICES = {
     get: () => Services.prefs.getStringPref("aether.palette", DEFAULT_PALETTE),
     set: value => Services.prefs.setStringPref("aether.palette", value),
   },
-  background: {
-    get: () => Services.prefs.getStringPref("aether.background", "wallpaper") === "desktop" ? "desktop" : "wallpaper",
-    set: value => Services.prefs.setStringPref("aether.background", value),
-  },
   lastTab: {
     get: () => Services.prefs.getBoolPref("browser.tabs.closeWindowWithLastTab", true) ? "close" : "keep",
     set: value => Services.prefs.setBoolPref("browser.tabs.closeWindowWithLastTab", value === "close"),

@@ -3,7 +3,6 @@
 // page, and Astrelle's frosted menu painted a dark tint under the light page's dark text.
 const wait = ms => new Promise(r => setTimeout(r, ms));
 Services.prefs.setBoolPref("aether.liquidGlass", true);
-Services.prefs.setStringPref("aether.background", "wallpaper");
 const html = "<body style='margin:0;background:#fff'><select id=s style='position:absolute;left:40px;top:40px;width:260px'>" +
   "<option>Option one</option><option>Option two</option><option>Option three</option></select></body>";
 gBrowser.selectedTab = gBrowser.addTab("data:text/html," + encodeURIComponent(html), {

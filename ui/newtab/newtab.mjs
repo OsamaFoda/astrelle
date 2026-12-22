@@ -6,9 +6,10 @@ const { NewTabUtils } = ChromeUtils.importESModule("resource://gre/modules/NewTa
 const { PlacesUtils } = ChromeUtils.importESModule("resource://gre/modules/PlacesUtils.sys.mjs");
 const { PrivateBrowsingUtils } = ChromeUtils.importESModule("resource://gre/modules/PrivateBrowsingUtils.sys.mjs");
 const { BrowserUtils } = ChromeUtils.importESModule("resource://gre/modules/BrowserUtils.sys.mjs");
-import { follow } from "../scripts/palette.mjs";
+import { DEFAULT_PALETTE, follow } from "../scripts/palette.mjs";
 import { starURL } from "../scripts/app-icon.mjs";
-import { wallpaperURL } from "../scripts/wallpaper.mjs";
+import { SUPERNOVA, chosenWallpaper, wallpaperURL } from "../scripts/wallpaper.mjs";
+import { supernova } from "./supernova.mjs";
 import { followSipSettings, openSip, readSipSummary } from "../scripts/choices.mjs";
 import { SIP_ID } from "../scripts/sip.mjs";
 import { tr } from "../scripts/l10n.mjs";
@@ -231,14 +232,14 @@ if (isPrivate) document.documentElement.setAttribute("privatebrowsingmode", "tem
 // Asked again when the window's is (scripts/wallpaper.mjs): on these prefs, and, as the desktop's
 // wallpaper can differ for light and dark or change while away, when the window turns light or
 // dark and when it comes forward.
-const WALLPAPER_PREFS = ["aether.liquidGlass", "aether.background", "aether.wallpaper", "aether.palette"]; // (Silk takes the theme's colour)
+const WALLPAPER_PREFS = ["aether.liquidGlass", "aether.wallpaper", "aether.palette"]; // (Silk takes the theme's colour)
+const living = supernova(chromeWindow(), () => Services.prefs.getStringPref("aether.palette", DEFAULT_PALETTE));
 let wallpaperAsked = 0;
 let wallpaperStale = false;
 async function showWallpaper() {
   const asked = ++wallpaperAsked;
   wallpaperStale = false;
-  const on = Services.prefs.getBoolPref("aether.liquidGlass", false) &&
-    Services.prefs.getStringPref("aether.background", "wallpaper") === "wallpaper";
+  const on = Services.prefs.getBoolPref("aether.liquidGlass", false);
   // A private window ignores the chosen wallpaper for its theme's (styles/aether.css).
   const url = on && (isPrivate ? "theme" : await wallpaperURL(chromeWindow()));
   if (asked !== wallpaperAsked) return; // a newer look is on its way
@@ -248,6 +249,9 @@ async function showWallpaper() {
   if (url && url !== "theme") root.style.setProperty("--aether-wallpaper", `url("${url.replaceAll('"', "%22")}")`);
   else root.style.removeProperty("--aether-wallpaper");
   startPlacing();
+  const nova = !!url && !isPrivate && chosenWallpaper() === SUPERNOVA;
+  root.toggleAttribute("aether-clear-glass", nova); // for the sidebar hovering over it (scripts/page-glass.mjs)
+  living.show(nova);
 }
 // Where the window is, relative to this page, checked each frame while something may be moving
 // it: from when the page or the window is resized or anything in the window starts sliding (the
@@ -305,6 +309,7 @@ window.addEventListener("unload", () => {
   WALLPAPER_PREFS.forEach(pref => Services.prefs.removeObserver(pref, showWallpaper));
   windowAround.removeEventListener("activate", refreshWallpaper);
   windowDark.removeEventListener("change", refreshWallpaper);
+  living.end();
   toneWatcher.disconnect();
   windowAround.removeEventListener("resize", startPlacing);
   windowAround.removeEventListener("transitionrun", startPlacing, true);

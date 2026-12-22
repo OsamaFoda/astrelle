@@ -212,11 +212,34 @@ main {
   background-repeat: no-repeat;
 }
 
+/* Supernova (supernova.mjs), over a still of it, fading in as it starts. */
+#supernova-still,
+#supernova {
+  position: fixed;
+  z-index: -1;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+}
+
+#supernova {
+  opacity: 0;
+  transition: opacity 0.9s ease;
+
+  &[shown] {
+    opacity: 1;
+  }
+}
+
 /* On it, the same glass as the sidebar (styles/aether.css): the wallpaper frosted behind a light
  * tint, a thin edge that catches the light, and light pooling inside. */
 /* See-through, for a picture of it to glide over the window's own wallpaper (scripts/pane-stage.mjs). */
 :root[aether-clear] body {
   background: transparent;
+
+  :is(#supernova-still, #supernova) {
+    display: none;
+  }
 
   &::before {
     display: none;
@@ -298,6 +321,17 @@ main {
     mask-composite: exclude;
     pointer-events: none;
   }
+}
+
+/* Over Supernova the glass is tinted, not frosted: it would be blurred again on every frame. */
+:root[aether-supernova] .glass {
+  backdrop-filter: none;
+  background: color-mix(in srgb, rgb(14, 16, 30) 58%, transparent);
+}
+
+:root[aether-supernova] :is(.title, #no-shortcuts) {
+  color: rgba(255, 255, 255, 0.86);
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.8);
 }
 
 /* Reduce motion (the system's "reduce animation" setting): nothing springs, scales or grows;

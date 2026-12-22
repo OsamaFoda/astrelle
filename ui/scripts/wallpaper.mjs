@@ -1,25 +1,26 @@
-// Liquid Glass's background: either the desktop, through a see-through window (the "desktop"
-// setting), or a wallpaper drawn inside Astrelle ("wallpaper", the default). Firefox can blur only
-// what shares the browser area with the glass, never what's behind the window, so over the
-// wallpaper the sidebar is real frosted glass, on any computer. The wallpaper is one made from
+// Frosted Glass's background: a wallpaper drawn inside Astrelle, as Firefox can blur only what shares
+// the browser area with the glass, never what's behind the window: over it the sidebar is real
+// frosted glass, on any computer. The wallpaper is one made from
 // the colour theme (styles/palettes.css, --p-wallpaper), one of Astrelle's own (black silk, the
 // default, wallpapers/silk.jpg, drawn by branding-src/silk.py, its light in the colour theme's
 // colour, or a calm sky, an aurora over hills,
 // wallpapers/astrelle-calm.jpg, drawn by branding-src/wallpaper.py), the desktop's own (asked of
-// GNOME, and again when the window comes forward), or a picture chosen in Astrelle Settings. Prefs:
-// aether.background, and aether.wallpaper ("theme", or "" as it was, for the theme's, "silk", the
-// default, "astrelle-calm", "desktop", or a file: URL). The look is in aether.css
+// GNOME, and again when the window comes forward), or a picture chosen in Astrelle Settings. Pref:
+// aether.wallpaper ("theme", or "" as it was, for the theme's, "silk", the
+// default, "supernova", a glass star that charges and bursts on the New Tab page (newtab/supernova.mjs)
+// and is a picture of that elsewhere, one in each theme's colour,
+// "astrelle-calm", "desktop", or a file: URL). The look is in aether.css
 // (:root[aether-wallpaper]).
 
 const { Subprocess } = ChromeUtils.importESModule("resource://gre/modules/Subprocess.sys.mjs");
 import { DEFAULT_PALETTE } from "./palette.mjs";
 import { thumbnail, wallpaperFiles } from "./thumbnails.mjs";
 
-const BACKGROUND = "aether.background";
 const WALLPAPER = "aether.wallpaper";
-const PREFS = [BACKGROUND, WALLPAPER, "aether.liquidGlass", "aether.palette"];
+const PREFS = [WALLPAPER, "aether.liquidGlass", "aether.palette"];
 export const SILK_WALLPAPER = "chrome://aether/content/wallpapers/silk.jpg";
 // The wallpaper chosen, Silk unless another is.
+export const SUPERNOVA = "supernova";
 export const chosenWallpaper = () => Services.prefs.getStringPref(WALLPAPER, "silk");
 
 // Silk's light in each colour theme's colour: its accent as on a dark background (styles/palettes.css),
@@ -32,6 +33,7 @@ export async function silkWallpaper(win) {
   const colour = SILK_COLOURS[Services.prefs.getStringPref("aether.palette", DEFAULT_PALETTE)];
   return (colour && await thumbnail(SILK_WALLPAPER, win, { tint: colour })) || SILK_WALLPAPER;
 }
+export const supernovaPicture = () => `chrome://aether/content/wallpapers/supernova-${Services.prefs.getStringPref("aether.palette", DEFAULT_PALETTE)}.jpg`;
 export const CALM_WALLPAPER = "chrome://aether/content/wallpapers/astrelle-calm.jpg";
 
 // GNOME's wallpaper for the light or dark look, as a file: URL, asked of GNOME's own `gsettings`
@@ -58,6 +60,7 @@ export async function wallpaperURL(win) {
   const chosen = chosenWallpaper();
   if (chosen === "desktop") return (await desktopWallpaper(win.matchMedia("(prefers-color-scheme: dark)").matches)) || "theme";
   if (chosen === "silk") return silkWallpaper(win);
+  if (chosen === SUPERNOVA) return supernovaPicture();
   if (chosen === "astrelle-calm") return CALM_WALLPAPER;
   return chosen && chosen !== "theme" ? chosen : "theme";
 }
@@ -122,10 +125,11 @@ export function early(win) {
   // Astrelle's busier sky (with its earlier icons' eclipse, galaxy and comets) is gone: whoever had
   // it has the calm one.
   if (chosenWallpaper() === "astrelle") Services.prefs.setStringPref(WALLPAPER, "astrelle-calm");
+  if (chosenWallpaper() === "silk-live") Services.prefs.setStringPref(WALLPAPER, SUPERNOVA); // (its first name)
+  Services.prefs.clearUserPref("aether.background"); // (a see-through window, gone since 1.1)
   const root = win.document.documentElement;
   const dark = win.matchMedia("(prefers-color-scheme: dark)");
-  const wanted = () => Services.prefs.getBoolPref("aether.liquidGlass", false) &&
-    Services.prefs.getStringPref(BACKGROUND, "wallpaper") === "wallpaper";
+  const wanted = () => Services.prefs.getBoolPref("aether.liquidGlass", false);
   const css = url => `url("${url.replaceAll('"', "%22")}")`;
 
   let latest = 0;

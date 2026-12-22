@@ -75,6 +75,7 @@ astrelle-welcome-done-sip = Sip is on. You can change this any time in Astrelle 
 astrelle-welcome-done-none = You can turn on protection or Sip any time in Astrelle Settings.
 astrelle-choose-wallpaper = Choose a wallpaper
 astrelle-wallpaper-silk = Silk
+astrelle-wallpaper-supernova = Supernova
 astrelle-wallpaper-calm = Calm sky (legacy)
 astrelle-wallpaper-theme = Your theme
 astrelle-wallpaper-desktop = Your desktop

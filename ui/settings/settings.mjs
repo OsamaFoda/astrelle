@@ -8,7 +8,7 @@ import { UBLOCK } from "../scripts/veil.mjs";
 import { follow } from "../scripts/palette.mjs";
 import { starURL } from "../scripts/app-icon.mjs";
 import { SPRING, SWELL } from "../scripts/tab-lens.mjs";
-import { CALM_WALLPAPER, chosenWallpaper, desktopWallpaper, silkWallpaper } from "../scripts/wallpaper.mjs";
+import { CALM_WALLPAPER, SUPERNOVA, chosenWallpaper, desktopWallpaper, silkWallpaper, supernovaPicture } from "../scripts/wallpaper.mjs";
 import { thumbnail, wallpaperFiles, wallpaperFolder } from "../scripts/thumbnails.mjs";
 import { CHOICES, protectionState, setProtection, sipState, setSip, readSipBudget, saveSipBudget, followSipSettings, readSipSummary, readSipYoutube, saveSipYoutube, saveSipUsedSoFar, openSip, showSipButton } from "../scripts/choices.mjs";
 import { tr } from "../scripts/l10n.mjs";
@@ -149,7 +149,6 @@ function refresh() {
   $("bookmarks-bar").checked = Services.prefs.getStringPref(BOOKMARKS_BAR, "never") !== "never";
   $("highlight-motion").hidden = !Services.prefs.getBoolPref("aether.tabLens", true);
   $("liquid-background").hidden = CHOICES.glass.get() !== "liquid";
-  $("wallpapers").hidden = CHOICES.background.get() !== "wallpaper";
   let wallpaper = chosenWallpaper();
   // With no desktop picture to show (no tile for it), "desktop" shows the theme's.
   if (wallpaper === "" || (wallpaper === "desktop" && !$("wallpapers").querySelector('[data-url="desktop"]'))) wallpaper = "theme";
@@ -186,7 +185,7 @@ for (const pref of WATCHED) Services.prefs.addObserver(pref, refresh);
 
 // ---- Wallpapers ----
 
-const WALLPAPER = "aether.wallpaper"; // "theme" (or "") for the theme's, "silk", "astrelle-calm", "desktop", or a file: URL
+const WALLPAPER = "aether.wallpaper"; // "theme" (or "") for the theme's, "silk", "supernova", "astrelle-calm", "desktop", or a file: URL
 
 function wallpaperTile(url, image, label) {
   const tile = document.createElement("button");
@@ -226,16 +225,17 @@ function wallpaperChanged() {
   if (![...$("wallpapers").querySelectorAll("[data-url]")].some(tile => tile.dataset.url === url)) buildWallpapers();
 }
 Services.prefs.addObserver(WALLPAPER, wallpaperChanged);
-const paletteChanged = () => buildWallpapers(); // Silk's tile, in the theme's colour
+const paletteChanged = () => buildWallpapers(); // Silk's tile and Supernova's, in the theme's colour
 Services.prefs.addObserver("aether.palette", paletteChanged);
 
-// The theme's own wallpaper, Astrelle's two, the desktop's (if it's a picture a page can show: not GNOME's .jxl
+// The theme's own wallpaper, Astrelle's three, the desktop's (if it's a picture a page can show: not GNOME's .jxl
 // ones or a slideshow), the pictures in ~/Pictures/Wallpapers, one chosen from elsewhere, then
 // "Choose a picture…".
 async function buildWallpapers() {
   const tiles = [
     wallpaperTile("theme", null, tr("astrelle-wallpaper-theme")),
     wallpaperTile("silk", silkWallpaper(window), tr("astrelle-wallpaper-silk")),
+    wallpaperTile(SUPERNOVA, supernovaPicture(), tr("astrelle-wallpaper-supernova")),
     wallpaperTile("astrelle-calm", CALM_WALLPAPER, tr("astrelle-wallpaper-calm")),
   ];
   const desktop = await desktopWallpaper(matchMedia("(prefers-color-scheme: dark)").matches);

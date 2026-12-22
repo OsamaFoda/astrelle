@@ -77,6 +77,7 @@ astrelle-welcome-done-sip = Sip включён. Это можно изменит
 astrelle-welcome-done-none = Включить защиту или Sip можно в любой момент в настройках Astrelle.
 astrelle-choose-wallpaper = Выбрать обои
 astrelle-wallpaper-silk = Шёлк
+astrelle-wallpaper-supernova = Сверхновая
 astrelle-wallpaper-calm = Тихое небо (старое)
 astrelle-wallpaper-theme = Ваша тема
 astrelle-wallpaper-desktop = Ваш рабочий стол

@@ -4,7 +4,6 @@
 const wait = ms => new Promise(r => setTimeout(r, ms));
 Services.prefs.setStringPref("aether.palette", "ocean");
 Services.prefs.setBoolPref("aether.liquidGlass", true);
-Services.prefs.setStringPref("aether.background", "wallpaper");
 Services.prefs.setStringPref("aether.wallpaper", "file:///tmp/aether-private-test.svg");
 await wait(800);
 const pw = OpenBrowserWindow({ private: true });

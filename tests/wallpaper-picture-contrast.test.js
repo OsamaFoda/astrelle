@@ -27,7 +27,6 @@ const frost = async url => {
 };
 Services.prefs.setBoolPref("sidebar.verticalTabs", true);
 Services.prefs.setBoolPref("aether.liquidGlass", true);
-Services.prefs.setStringPref("aether.background", "wallpaper");
 const night = await frost(await picture("night.png", "#0c1128"));
 const snow = await frost(await picture("snow.png", "#eef2f7"));
 const [fighting, suiting] = dark ? [snow, night] : [night, snow];

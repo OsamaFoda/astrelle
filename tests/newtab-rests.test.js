@@ -4,7 +4,6 @@
 // whole window busy), and it starts again when the window is resized or something in it slides.
 const wait = ms => new Promise(r => setTimeout(r, ms));
 Services.prefs.setBoolPref("aether.liquidGlass", true);
-Services.prefs.setStringPref("aether.background", "wallpaper");
 BrowserCommands.openTab();
 await wait(2500);
 const page = gBrowser.selectedBrowser.contentWindow;
@@ -25,6 +24,6 @@ await wait(2000);
 frames = 0;
 await wait(1000);
 out.restingAgain = frames;
-for (const p of ["aether.liquidGlass", "aether.background", "aether.compactMode"]) Services.prefs.clearUserPref(p);
+for (const p of ["aether.liquidGlass", "aether.compactMode"]) Services.prefs.clearUserPref(p);
 // Sliding draws frames (fewer on a machine busy with other test browsers: 5, once); resting, none.
 return { ok: out.wallpaper && out.restingFrames === 0 && out.slidingFrames > 2 && out.restingAgain === 0, ...out };

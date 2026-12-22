@@ -23,7 +23,6 @@ Services.env.set("PATH", `${PathUtils.join(dir, "bin")}:${Services.env.get("PATH
 
 Services.prefs.setIntPref("ui.systemUsesDarkTheme", 0);
 Services.prefs.setBoolPref("aether.liquidGlass", true);
-Services.prefs.setStringPref("aether.background", "wallpaper");
 Services.prefs.setStringPref("aether.wallpaper", "desktop");
 await wait(1500);
 BrowserCommands.openTab();

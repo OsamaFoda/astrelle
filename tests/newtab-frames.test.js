@@ -17,7 +17,6 @@ const tab = gBrowser.selectedTab;
 const page = gBrowser.selectedBrowser.contentWindow;
 const standard = await frames(page, 1000);
 Services.prefs.setBoolPref("aether.liquidGlass", true);
-Services.prefs.setStringPref("aether.background", "wallpaper");
 await wait(500);
 const frosted = await frames(page, 1000);
 const placed = page.document.documentElement.style.getPropertyValue("--wall-w");

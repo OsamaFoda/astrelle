@@ -17,7 +17,6 @@ const newTab = async () => {
 const red = PathUtils.join(PathUtils.profileDir, "red.svg");
 await IOUtils.writeUTF8(red, '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="10" height="10" fill="#ff0000"/></svg>');
 Services.prefs.setBoolPref("aether.liquidGlass", true);
-Services.prefs.setStringPref("aether.background", "wallpaper");
 Services.prefs.setStringPref("aether.wallpaper", "file:///nonexistent/gone.jpg");
 await wait(800);
 let page = await newTab();

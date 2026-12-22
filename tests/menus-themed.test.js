@@ -1,5 +1,5 @@
-// Menus and panels are tinted in the theme's colours in Standard too, and in Frosted Glass over the
-// desktop (no wallpaper of Astrelle's own); they kept Firefox's plain white or grey.
+// Menus and panels are tinted in the theme's colours in Standard too; they kept Firefox's plain white
+// or grey.
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const opened = (popup, open) => new Promise(r => {
   popup.addEventListener("popupshown", r, { once: true });
@@ -20,9 +20,8 @@ const look = popup => {
 };
 Services.prefs.setBoolPref("sidebar.verticalTabs", true);
 const seen = {};
-for (const [name, liquid, background] of [["standard", false, "wallpaper"], ["frostedOverDesktop", true, "desktop"]]) {
-  Services.prefs.setBoolPref("aether.liquidGlass", liquid);
-  Services.prefs.setStringPref("aether.background", background);
+for (const name of ["standard"]) {
+  Services.prefs.setBoolPref("aether.liquidGlass", false);
   await wait(800);
   const menu = document.getElementById("tabContextMenu");
   TabContextMenu.contextTab = gBrowser.selectedTab;

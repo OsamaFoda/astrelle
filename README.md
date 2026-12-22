@@ -61,6 +61,8 @@ and the media player come and go from the edges.
   dust. Right-click anything to hide just that, on that site, for good.
 - **Frosted Glass** over Silk, Astrelle's own wallpaper, or over a picture of your own; or a plain,
   calm look that's easy on older computers. Six colour themes, light and dark.
+- **Supernova**, a living wallpaper for your New Tab page: a glass star that charges with lightning and
+  bursts, in your theme's colour. Click, and the lightning comes to you.
 - **In your language:** English, Arabic (right to left throughout), French, German, Spanish,
   Portuguese, Italian, Turkish, Russian, Chinese and Japanese.
 

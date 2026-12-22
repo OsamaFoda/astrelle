@@ -7,7 +7,8 @@
 // scrolls or plays, embedded videos and all. And as the bar slides away the pane goes with it: the
 // bar's own slide, replayed in the page from the same moment, so the graphics card moves the two
 // together. (Coming in, the bar comes with its picture of the page, and the pane is put where it
-// rests.)
+// rests.) Over a New Tab page with Supernova (newtab/supernova.mjs) the glass is clear, on purpose: it
+// plays on behind the bar, sharp, under the bar's frost alone.
 //
 // Each page is asked by message (as in scripts/hide-items.mjs), and says once its pane is drawn, or
 // that it can't have one (pinch-zoomed in, say); till then the bar shows its picture of the page.
@@ -81,7 +82,8 @@ function pageSide() {
       // (Its shape the same as it waits for the bar, only its slide is set: the page drawn anew, as
       // the bar came in, held up a frame of its slide.)
       const { x, y, width, height, radius, blur, zoom, cut } = wanted;
-      const now = JSON.stringify([x, y, width, height, radius, blur, zoom, cut]);
+      const clear = doc.documentElement.hasAttribute("aether-clear-glass");
+      const now = JSON.stringify([x, y, width, height, radius, blur, zoom, cut, clear]);
       if (now !== shape) {
         shape = now;
         mover.parentNode.style.cssText = "position:fixed;left:0;top:0;width:0;height:0;pointer-events:none;transform-origin:0 0;" +
@@ -90,7 +92,7 @@ function pageSide() {
         // (No further than the page goes: past its side there's nothing to blur, and with that blurred
         // in the glass was half see-through along it, the page's text sharp there.)
         const [top, right, bottom, left] = cut;
-        pane.style.cssText = `position:absolute;inset:${top}px ${right}px ${bottom}px ${left}px;border-radius:${radius};backdrop-filter:blur(${blur}px);pointer-events:none`;
+        pane.style.cssText = `position:absolute;inset:${top}px ${right}px ${bottom}px ${left}px;border-radius:${radius};${clear ? "" : `backdrop-filter:blur(${blur}px);`}pointer-events:none`;
         for (const [corner, off] of [["TopLeft", top || left], ["TopRight", top || right], ["BottomRight", bottom || right], ["BottomLeft", bottom || left]]) {
           if (off) pane.style[`border${corner}Radius`] = "0";
         }

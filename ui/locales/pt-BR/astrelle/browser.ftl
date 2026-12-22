@@ -75,6 +75,7 @@ astrelle-welcome-done-sip = O Sip está ativado. Você pode mudar isso a qualque
 astrelle-welcome-done-none = Você pode ativar a proteção ou o Sip a qualquer momento nas configurações do Astrelle.
 astrelle-choose-wallpaper = Escolher um papel de parede
 astrelle-wallpaper-silk = Seda
+astrelle-wallpaper-supernova = Supernova
 astrelle-wallpaper-calm = Céu calmo (antigo)
 astrelle-wallpaper-theme = Seu tema
 astrelle-wallpaper-desktop = Sua área de trabalho
