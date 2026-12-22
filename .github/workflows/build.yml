@@ -41,10 +41,12 @@ jobs:
             | python3 -c "import json,sys; v=[x for x in json.load(sys.stdin).values() if str(x).startswith('$ESR_MAJOR.')]; print(v[0] if v else '')")
           test -n "$VERSION" || { echo "Mozilla lists no $ESR_MAJOR ESR release" >&2; exit 1; }
           # A hand-started build of our own changes is a new revision of the same Firefox version.
-          REV=1
+          # One above the highest there is, never a free one lower down (a deleted draft's): the
+          # update check goes by it, so a lower number would never be offered.
           # (Listed rather than looked up by tag: releases start as drafts, which have no tag yet.)
           TAGS=$(gh release list --limit 200 --json tagName -q '.[].tagName')
-          while grep -qx "v$VERSION-$REV" <<< "$TAGS"; do REV=$((REV + 1)); done
+          LAST=$(sed -n "s/^v$VERSION-\([0-9][0-9]*\)$/\1/p" <<< "$TAGS" | sort -n | tail -n1)
+          REV=$((${LAST:-0} + 1))
           BUILD=false
           if [ "$REV" = 1 ] || [ "${{ github.event_name }}" = workflow_dispatch ]; then BUILD=true; fi
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
