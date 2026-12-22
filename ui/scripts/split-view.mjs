@@ -756,9 +756,7 @@ export function init(win) {
     if (layout) {
       tabpanels.setAttribute("aether-layout", layout.id);
       tabbox.style.setProperty("--aether-split-areas", layout.areas);
-      const { cols, rows } = sizesOf(active, layout);
-      tabbox.style.setProperty("--aether-split-cols", cols.map(f => `minmax(0, ${f}fr)`).join(" "));
-      tabbox.style.setProperty("--aether-split-rows", rows.map(f => `minmax(0, ${f}fr)`).join(" "));
+      shareOut(sizesOf(active, layout));
     } else {
       tabpanels.removeAttribute("aether-layout");
       for (const name of ["--aether-split-areas", "--aether-split-cols", "--aether-split-rows"]) tabbox.style.removeProperty(name);
@@ -770,7 +768,7 @@ export function init(win) {
     else if (rowsBefore) glideList(rowsBefore);
   };
   // Where the pages on show are on the page area, in px, as styles/aether.css lays them out: the split
-  // view's panes, or the page you're on.
+  // view's panes (at the sizes given, while a divider is dragged), or the page you're on.
   const GAP = 8;
   const placesNow = () => {
     const { width, height } = tabpanels.getBoundingClientRect();
@@ -954,6 +952,13 @@ export function init(win) {
   // The mouse near the top edge of a pane, round its middle (seen on its way to the page): that
   // pane's bar opens. Looked at once a frame, and only with a split view on screen.
   let nearBar = null, nearAt = null, nearFrame = 0;
+  let quietAt = null; // where the mouse was as the bars were last sent away
+  // Where on the screen, in the window's own pixels: a page in this process tells of it in its own,
+  // which are bigger or smaller when it's zoomed. (Not the event itself, which goes with its page.)
+  const placeOf = ({ screenX, screenY, view }) => {
+    const by = view && view !== win ? view.devicePixelRatio / win.devicePixelRatio : 1;
+    return { screenX: screenX * by, screenY: screenY * by };
+  };
   const setNear = bar => {
     if (bar === nearBar) return;
     nearBar?.removeAttribute("aether-near");
@@ -961,12 +966,15 @@ export function init(win) {
     nearBar?.setAttribute("aether-near", "");
   };
   tabpanels.addEventListener("mousemove", event => {
+    if (pressed && !(event.buttons & 1)) press(null); // (let go of out of sight)
     if (!gBrowser.selectedTab?.splitview) return;
-    nearAt = event;
+    nearAt = placeOf(event);
     if (nearFrame) return;
     nearFrame = win.requestAnimationFrame(() => {
       nearFrame = 0;
       const e = nearAt;
+      if (quietAt && Math.hypot(e.screenX - quietAt[0], e.screenY - quietAt[1]) < 10) return;
+      quietAt = null;
       // (By the screen: a page in this process tells of the mouse in its own terms.)
       const panel = [...tabpanels.querySelectorAll(":scope > .split-view-panel-active")].find(p => {
         const r = p.getBoundingClientRect();
@@ -974,12 +982,48 @@ export function init(win) {
       });
       const bar = panel?.querySelector(".aether-pane-bar");
       if (!bar) return setNear(null);
-      const width = panel.getBoundingClientRect().width;
-      setNear(e.screenY - panel.screenY < 40 && Math.abs(e.screenX - (panel.screenX + width / 2)) < Math.max(90, width * 0.2) ? bar : null);
+      // (Round the bar's middle, which isn't the pane's with the developer tools open beside its page.)
+      const whole = panel.getBoundingClientRect(), row = bar.getBoundingClientRect(), reach = Math.max(row.width / 2 + 8, whole.width * 0.2);
+      const middle = panel.screenX + row.left + row.width / 2 - whole.left;
+      setNear(e.screenY - panel.screenY < 40 && Math.abs(e.screenX - middle) < reach ? bar : null);
     });
   }, true);
+  // The bars go, even from under the mouse, and stay away till it's moved on (not just nudged, by the
+  // hand on its wheel): once a bar's button has done its thing, and as you scroll or type in a page.
+  const allBars = doc.getElementsByClassName("aether-pane-bar");
+  const quiet = at => {
+    quietAt = at && [at.screenX, at.screenY];
+    setNear(null);
+    for (const bar of allBars) bar.removeAttribute("aether-hint");
+  };
+  tabpanels.addEventListener("wheel", event => allBars.length && quiet(placeOf(event)), { capture: true, passive: true });
+  tabpanels.addEventListener("keydown", event => allBars.length && !event.target.closest?.(".aether-pane-bar") && quiet(nearAt), true);
+  // Pressed with the mouse, what's Astrelle's own among the panes (their bars, the dividers) leaves the
+  // keyboard's focus in the page, as Firefox's own toolbar buttons do. (Not in the address bar, which
+  // would stay out over the page, nor on one of them the keyboard had gone to.)
+  const keepFocus = event => {
+    event.preventDefault();
+    if (win.gURLBar.focused || doc.activeElement?.closest(".aether-pane-bar, .aether-split-gutter")) gBrowser.selectedBrowser.focus();
+  };
+  // (Nor does another mouse button: Firefox focuses what it's clicked on, without telling the bar.)
+  tabpanels.addEventListener("click", event => event.button && event.target.closest?.(".aether-pane-bar") && event.stopPropagation(), true);
+  // The button of a bar pressed: its look, its bar open meanwhile. (Its press prevented, it isn't
+  // :active.)
+  let pressed = null;
+  const press = button => {
+    pressed?.removeAttribute("aether-pressed");
+    pressed = button;
+    pressed?.setAttribute("aether-pressed", "");
+  };
+  for (const type of ["mouseup", "pointercancel"]) win.addEventListener(type, () => press(null), true);
+  // (A page in this process tells of the mouse leaving it for the bar that opened over it as if it had
+  // left altogether.)
   tabpanels.addEventListener("mouseout", event => {
-    if (!tabpanels.contains(event.relatedTarget)) setNear(null);
+    if (event.target.ownerDocument === doc && !tabpanels.contains(event.relatedTarget)) {
+      win.cancelAnimationFrame(nearFrame); // (still to look at where the mouse was)
+      nearFrame = 0;
+      setNear(null);
+    }
   }, true);
 
   // Whether compact mode's sidebar or toolbar is out over a pane's bar.
@@ -1063,14 +1107,33 @@ export function init(win) {
       bar.append(b);
       return b;
     };
+    // Its buttons don't take the focus when they're pressed, and their clicks aren't Firefox's clicks
+    // in a pane, which focus what's clicked. (The bar stayed open after, till you clicked in the page,
+    // and the keys went to it: an arrow moved the pane again rather than scroll its page.)
+    bar.addEventListener("mousedown", event => {
+      keepFocus(event);
+      if (event.button === 0) press(event.target.closest("button"));
+    });
+    bar.addEventListener("click", event => event.stopPropagation());
     const grip = button("aether-pane-grip", "astrelle-split-pane-move");
+    grip.addEventListener("click", event => {
+      if (!tab.selected) gBrowser.selectedTab = tab;
+      if (!event.detail) grip.focus(); // (by keyboard: the arrows are still its own)
+    });
     const layoutButton = button("aether-pane-layout", "astrelle-split-pane-layout");
     layoutButton.addEventListener("click", () => {
       if (!tab.selected) gBrowser.selectedTab = tab;
       pick(layoutButton);
     });
-    button("aether-pane-add", "astrelle-split-pane-add").addEventListener("click", () => tab.splitview && addPane(tab.splitview));
-    button("aether-pane-close", "astrelle-split-pane-close").addEventListener("click", () => gBrowser.removeTab(tab, { animate: true }));
+    button("aether-pane-add", "astrelle-split-pane-add").addEventListener("click", event => {
+      quiet(placeOf(event));
+      if (tab.splitview) addPane(tab.splitview);
+    });
+    button("aether-pane-close", "astrelle-split-pane-close").addEventListener("click", event => {
+      quiet(placeOf(event));
+      if (bar.contains(doc.activeElement)) gBrowser.selectedBrowser.focus();
+      gBrowser.removeTab(tab, { animate: true });
+    });
     // Search in this pane, first in its bar (away from ✕): the pane is made the tab you're on, and
     // the address bar floats out of this button for it (scripts/floating-urlbar.mjs).
     const search = button("aether-pane-search", "astrelle-split-pane-search");
@@ -1081,6 +1144,7 @@ export function init(win) {
     search.addEventListener("mousedown", event => {
       event.preventDefault();
       event.stopPropagation();
+      if (event.button === 0) press(search);
     });
     search.addEventListener("click", event => {
       event.stopPropagation();
@@ -1163,6 +1227,7 @@ export function init(win) {
         aim(null);
         panel.removeAttribute("aether-pane-moving");
         if (!picked) return;
+        if (e.type === "pointerup") quiet(placeOf(e));
         if (waiting) stopped();
         // (Let go of before it was off the page.)
         if (!held && next && next !== tab) return swap(tab, next);
@@ -1188,7 +1253,9 @@ export function init(win) {
   // panes changes.
   const SIZES = "aether-split-sizes";
   const grid = layout => layout.areas.match(/"[^"]*"/g).map(row => row.slice(1, -1).trim().split(/\s+/));
+  let taken = null; // the split view whose divider is held, and the sizes it's being given
   const sizesOf = (sv, layout) => {
+    if (taken?.sv === sv && taken.sizes.layout === layout.id) return taken.sizes;
     const cells = grid(layout);
     const even = n => Array(n).fill(1);
     try {
@@ -1201,6 +1268,10 @@ export function init(win) {
     for (const tab of sv.tabs) SessionStore.setCustomTabValue(tab, SIZES, JSON.stringify(sizes));
   };
   const tabbox = doc.getElementById("tabbrowser-tabbox");
+  // The layout's columns and rows, sharing its room as those sizes say.
+  const shareOut = ({ cols, rows }) => {
+    for (const [name, parts] of [["cols", cols], ["rows", rows]]) tabbox.style.setProperty(`--aether-split-${name}`, parts.map(f => `minmax(0, ${f}fr)`).join(" "));
+  };
   // The panes' shadows, under all of them (styles/aether.css).
   const shades = doc.createElement("div");
   shades.id = "aether-split-shades";
@@ -1210,35 +1281,48 @@ export function init(win) {
     while (shades.childElementCount < count) shades.append(Object.assign(doc.createElement("div"), { style: `grid-area: ${PANES[shades.childElementCount]}` }));
   };
   // The dividers: one for each stretch of gap between two different panes, in the page's box (so
-  // they move with the page), over the gap.
+  // they move with the page), over the gap. The same ones for as long as the split view and its layout
+  // are: made anew each time, one let go of blinked, and one focused lost the focus.
+  let divided = null; // the split view and the layout they're for
   const gutters = (sv, layout) => {
-    for (const el of tabbox.querySelectorAll(":scope > .aether-split-gutter")) el.remove();
-    if (!sv || !layout || doc.documentElement.hasAttribute("inDOMFullscreen")) return;
+    if (!sv || !layout || doc.documentElement.hasAttribute("inDOMFullscreen")) sv = null;
+    if (divided?.sv !== sv || divided?.layout !== layout) {
+      if (taken) saveSizes(taken.sv, taken.sizes);
+      taken = null;
+      for (const el of dividers()) el.remove();
+      divided = { sv, layout };
+      if (sv) divide(sv, layout);
+    }
+    if (sv) putGutters(placesNow());
+  };
+  const dividers = () => tabbox.querySelectorAll(":scope > .aether-split-gutter");
+  // Each in the middle of its gap, for as long as it has a pane on both sides. (Where the panes rest, not
+  // where they're seen on their way there.)
+  const putGutters = places => {
+    const box = tabbox.getBoundingClientRect(), area = tabpanels.getBoundingClientRect(), order = openIn(divided.sv);
+    for (const el of dividers()) {
+      const [a, b] = el.aetherBetween.map(pane => places.get(order[PANES.indexOf(pane)]));
+      if (!a || !b) continue;
+      const col = el.dataset.axis === "col";
+      const [at, long, side, wide] = col ? ["x", "w", "y", "h"] : ["y", "h", "x", "w"];
+      // (Right to left, the second one is on the left.)
+      const [first, second] = a[at] < b[at] ? [a, b] : [b, a];
+      const middle = (first[at] + first[long] + second[at]) / 2;
+      const from = Math.max(a[side], b[side]), to = Math.min(a[side] + a[wide], b[side] + b[wide]);
+      const [x, y, w, h] = col ? [middle - GAP / 2, from, GAP, to - from] : [from, middle - GAP / 2, to - from, GAP];
+      Object.assign(el.style, { left: `${area.left - box.left + x}px`, top: `${area.top - box.top + y}px`, width: `${w}px`, height: `${h}px` });
+    }
+  };
+  const divide = (sv, layout) => {
     const cells = grid(layout);
-    const box = tabbox.getBoundingClientRect();
-    // (Where each pane rests, not where it's seen on its way there.)
-    const area = tabpanels.getBoundingClientRect(), places = placesNow(), order = openIn(sv);
-    const paneRect = letter => {
-      const place = places.get(order[PANES.indexOf(letter)]);
-      if (!place) return null;
-      const left = area.left + place.x, top = area.top + place.y;
-      return { left, top, right: left + place.w, bottom: top + place.h };
-    };
     const add = (axis, index, a, b) => {
-      const ra = paneRect(a), rb = paneRect(b);
-      if (!ra || !rb) return;
       const el = doc.createElement("div");
       el.className = "aether-split-gutter";
       el.dataset.axis = axis;
       el.dataset.index = index;
-      if (axis === "col") {
-        const left = (ra.right + rb.left) / 2, top = Math.max(ra.top, rb.top), bottom = Math.min(ra.bottom, rb.bottom);
-        Object.assign(el.style, { left: `${left - 4 - box.left}px`, top: `${top - box.top}px`, width: "8px", height: `${bottom - top}px` });
-      } else {
-        const top = (ra.bottom + rb.top) / 2, left = Math.max(ra.left, rb.left), right = Math.min(ra.right, rb.right);
-        Object.assign(el.style, { top: `${top - 4 - box.top}px`, left: `${left - box.left}px`, height: "8px", width: `${right - left}px` });
-      }
+      el.aetherBetween = [a, b];
       el.addEventListener("pointerdown", event => resize(event, el, sv, layout, axis, index));
+      el.addEventListener("mousedown", keepFocus);
       // By keyboard: focused (Tab), the arrows move it a little.
       el.tabIndex = 0;
       el.setAttribute("role", "separator");
@@ -1250,8 +1334,7 @@ export function init(win) {
         event.preventDefault();
         const sizes = sizesOf(sv, layout);
         const tracks = axis === "col" ? sizes.cols : sizes.rows;
-        const rtl = axis === "col" && win.getComputedStyle(doc.documentElement).direction === "rtl" ? -1 : 1;
-        const pair = tracks[index] + tracks[index + 1], move = pair * 0.05 * step * rtl;
+        const pair = tracks[index] + tracks[index + 1], move = pair * 0.05 * step * (axis === "col" && rightToLeft() ? -1 : 1);
         const first = Math.min(Math.max(tracks[index] + move, pair / 6), pair - pair / 6);
         tracks[index + 1] = pair - first;
         tracks[index] = first;
@@ -1259,8 +1342,6 @@ export function init(win) {
         stopped();
         panes = placesNow();
         arrange();
-        // (The same divider, made again, keeps the focus.)
-        win.requestAnimationFrame(() => tabbox.querySelector(`:scope > .aether-split-gutter[data-axis="${axis}"][data-index="${index}"]`)?.focus());
       });
       tabbox.append(el);
     };
@@ -1275,8 +1356,10 @@ export function init(win) {
       }
     }
   };
-  // Dragging a divider: the two tracks either side of it share their room as the pointer says,
-  // none smaller than a sixth of it.
+  const rightToLeft = () => win.getComputedStyle(doc.documentElement).direction === "rtl";
+  // Dragging a divider: it goes with the pointer (as do the others its panes end at), and the two tracks
+  // either side of it share their room as it says, none smaller than a sixth of it. Once a frame, all
+  // of it at once.
   const resize = (event, el, sv, layout, axis, index) => {
     if (event.button !== 0) return;
     event.preventDefault();
@@ -1284,31 +1367,44 @@ export function init(win) {
     el.setPointerCapture(event.pointerId);
     el.setAttribute("dragging", "");
     const sizes = sizesOf(sv, layout);
+    taken = { sv, sizes };
     const tracks = axis === "col" ? sizes.cols : sizes.rows;
     const area = tabpanels.getBoundingClientRect();
-    const length = axis === "col" ? area.width : area.height;
-    const gap = 8 * (tracks.length - 1);
-    const unit = (length - gap) / tracks.reduce((a, b) => a + b, 0);
-    const before = tracks.slice(0, index).reduce((a, b) => a + b, 0) * unit + 8 * index;
+    const unit = ((axis === "col" ? area.width : area.height) - GAP * (tracks.length - 1)) / tracks.reduce((a, b) => a + b, 0);
     const pair = (tracks[index] + tracks[index + 1]) * unit;
-    const start = (axis === "col" ? area.left : area.top) + before;
-    const move = e => {
-      const at = (axis === "col" ? e.clientX : e.clientY) - start;
-      const first = Math.min(Math.max(at - 4, pair / 6), pair - pair / 6);
+    const along = axis === "row" ? e => e.clientY : rightToLeft() ? e => -e.clientX : e => e.clientX;
+    // (Held where you took it: it doesn't jump to have its middle there.)
+    const start = along(event) - tracks[index] * unit;
+    let last = null, frame = 0;
+    const follow = () => {
+      win.cancelAnimationFrame(frame);
+      frame = 0;
+      if (!last || !el.isConnected || gBrowser.selectedTab?.splitview !== sv) return;
+      const first = Math.min(Math.max(along(last) - start, pair / 6), pair - pair / 6);
+      last = null;
       tracks[index] = first / unit;
       tracks[index + 1] = (pair - first) / unit;
-      tabbox.style.setProperty(axis === "col" ? "--aether-split-cols" : "--aether-split-rows", tracks.map(f => `minmax(0, ${f}fr)`).join(" "));
+      putGutters(panes = placesNow());
+      shareOut(sizes);
     };
+    const move = e => {
+      if (!(e.buttons & 1)) return done(); // (let go of out of sight)
+      last = e;
+      frame ||= win.requestAnimationFrame(follow);
+    };
+    const ends = ["pointerup", "pointercancel", "lostpointercapture"];
     const done = () => {
+      follow();
       el.removeEventListener("pointermove", move);
+      for (const type of ends) el.removeEventListener(type, done);
       el.removeAttribute("dragging");
       saveSizes(sv, sizes);
+      taken = null;
       panes = placesNow(); // (resized by hand, they're there already)
       arrange();
     };
     el.addEventListener("pointermove", move);
-    el.addEventListener("pointerup", done, { once: true });
-    el.addEventListener("pointercancel", done, { once: true });
+    for (const type of ends) el.addEventListener(type, done);
   };
   // The page's area resized (the window, the sidebar dragged wider, tabs moved on top, compact
   // mode): the dividers follow the panes, a frame later (once they've been laid out).
@@ -1499,7 +1595,12 @@ export function init(win) {
     // (Opened from a pane's bar, the bar stays open meanwhile.)
     const bar = anchor?.closest?.(".aether-pane-bar");
     bar?.setAttribute("aether-picking", "");
-    picker.addEventListener("popuphidden", () => bar?.removeAttribute("aether-picking"), { once: true });
+    // (And a moment more: a press on one of its buttons closes the layouts first, then gets there.)
+    picker.addEventListener("popuphidden", () => win.setTimeout(() => {
+      if (picker.state !== "closed") return;
+      bar?.removeAttribute("aether-picking");
+      quiet(nearAt);
+    }, 0), { once: true });
     // From its button, or a pane's; with neither in sight (the keyboard, compact mode), in the
     // middle of the window, high up.
     const from = anchor?.isConnected && anchor.checkVisibility() ? anchor : doc.getElementById(WIDGET);

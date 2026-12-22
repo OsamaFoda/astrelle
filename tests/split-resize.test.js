@@ -20,8 +20,8 @@ const w0 = width(t[0]);
 const drag = (el, dx, dy) => {
   const r = el.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
   synthesizeMouseEvent("mousedown", x, y, { button: 0 }, {});
-  synthesizeMouseEvent("mousemove", x + dx / 2, y + dy / 2, {}, {});
-  synthesizeMouseEvent("mousemove", x + dx, y + dy, {}, {});
+  synthesizeMouseEvent("mousemove", x + dx / 2, y + dy / 2, { buttons: 1 }, {});
+  synthesizeMouseEvent("mousemove", x + dx, y + dy, { buttons: 1 }, {});
   synthesizeMouseEvent("mouseup", x + dx, y + dy, { button: 0 }, {});
 };
 drag(cols[0], 120, 0);

@@ -1862,7 +1862,7 @@ tab-group > tab-split-view-wrapper[aether-one] > .aether-split-group-line {
       scale: 1.08;
     }
 
-    &:active {
+    &:is(:active, [aether-pressed]) {
       scale: 0.94;
     }
 
@@ -1871,12 +1871,11 @@ tab-group > tab-split-view-wrapper[aether-one] > .aether-split-group-line {
     }
   }
 
-  &:hover,
-  &:focus-within,
+  &:has(:focus-visible),
   &[aether-near],
   &[aether-picking],
   &[aether-hint],
-  &:has(.aether-pane-grip:active) {
+  &:has([aether-pressed]) {
     pointer-events: auto;
 
     > button {
@@ -1895,7 +1894,7 @@ tab-group > tab-split-view-wrapper[aether-one] > .aether-split-group-line {
     --icon: url("chrome://aether/content/icons/grip.svg");
     cursor: grab;
 
-    &:active {
+    &[aether-pressed] {
       cursor: grabbing;
     }
   }
