@@ -152,8 +152,8 @@ export function init(win) {
     });
     loaded.observe(tab, { attributes: true, attributeFilter: ["busy"] });
   };
-  // Once each of `browsers` has drawn, `most` ms on at the latest: a split view's pages laid out
-  // anew, for their panes to glide once they show their new size; a page joining one, to slide in.
+  // Once each of `browsers` has drawn, `most` ms on at the latest: a split view's pages, laid out
+  // anew, for pictures of them at their new sizes to be taken (scripts/pane-stage.mjs).
   win.aetherWhenDrawn = (browsers, most = 150) => new Promise(resolve => {
     const all = browsers.filter(Boolean);
     let waiting = all.length;

@@ -38,6 +38,47 @@ const settled = (way, to) => t => {
 const calm = settled(spring(0, 0, 1, DAMPING, SETTLE), 1);
 const CALM = `linear(${Array.from({ length: 41 }, (_, i) => +calm((i / 40) * TRAVEL).toFixed(4)).join(", ")})`;
 
+// In a page: Firefox shows a page's scrollbars for a moment whenever its size changes, and they came up
+// on every pane of a split view at each change, in the pictures too. They stay out of sight for as long
+// as that lasts, or till you scroll. (Not scrollbars that are always there: those have room of their own.)
+function pageSide() {
+  const SHEET = "data:text/css," + encodeURIComponent(`@namespace url("http://www.mozilla.org/keymaster/gatekeeper/there.is.only.xul");
+    @media (-moz-overlay-scrollbars) { scrollbar { opacity: 0 !important; transition: none !important; } }`);
+  const TILL = ["wheel", "mousedown", "touchstart", "keydown"];
+  let hushed = null;
+  const over = event => {
+    const { page, timer } = hushed;
+    hushed = null;
+    for (const name of TILL) removeEventListener(name, over, true);
+    try {
+      page.clearTimeout(timer);
+      page.windowUtils.removeSheetUsingURIString(SHEET, page.windowUtils.AGENT_SHEET);
+    } catch {} // (it has gone)
+    // (Firefox doesn't style a scrollbar anew for that, only as it comes or goes: those of what you
+    // scroll are made to, or they'd stay away for as long as you went on.)
+    for (let el = event?.composedTarget; el; el = el.flattenedTreeParentNode) {
+      if (el.nodeType !== 1) continue;
+      for (const bar of InspectorUtils.getChildrenForNode(el, true, false)) {
+        if (bar.localName !== "scrollbar" || !bar.hasAttribute("active")) continue;
+        bar.removeAttribute("active");
+        page.getComputedStyle(bar).opacity;
+        bar.setAttribute("active", "true");
+      }
+    }
+  };
+  addMessageListener("Astrelle:Hush", () => {
+    const page = content;
+    if (hushed && hushed.page !== page) over();
+    if (hushed) page.clearTimeout(hushed.timer);
+    else {
+      page.windowUtils.loadSheetUsingURIString(SHEET, page.windowUtils.AGENT_SHEET);
+      for (const name of TILL) addEventListener(name, over, { capture: true, passive: true });
+    }
+    hushed = { page, timer: page.setTimeout(() => over(), 1700) };
+  });
+}
+let listening = false;
+
 const KEYS = ["x", "y", "w", "h"];
 export const alike = (a, b, by = 1) => KEYS.every(k => Math.abs(a[k] - b[k]) < by);
 
@@ -104,6 +145,10 @@ export function paneStage(win) {
   let going = false; // whether there's one (its pictures may still be on their way)
   let forgotten = 0; // (held for a change that never came: let go of)
   let chosen = null; // the pane you're on, in its ring of the theme's colour
+  if (!listening) {
+    listening = true;
+    Services.mm.loadFrameScript("data:application/javascript;charset=utf-8," + encodeURIComponent(`(${pageSide})();`), true);
+  }
   const held = new Map(); // tab → {panel, box}, kept as it was
   const pictures = new Map(); // tab → its page's picture (a promise), as it was when the change began
   const frames = new Map(); // tab → its frame, on its way
@@ -136,14 +181,38 @@ export function paneStage(win) {
     canvas.getContext("bitmaprenderer", { alpha }).transferFromImageBitmap(bitmap);
     return canvas;
   };
+  // What's along a picture's right side: row by row, the colour of the row above while there's any of
+  // it among the row's last pixels (the page's ground, seen between letters), or else their middling
+  // one, of whatever reaches that side.
+  // (The very last pixel was drawn out into a dark bar wherever a letter was cut off.)
+  const ALONG = 11, INTO = 40; // so many of the last so many px
+  const sideOf = (drawn, width, height) => {
+    const from = Math.max(0, width - 2 - Math.round(INTO * win.devicePixelRatio));
+    const sheet = new win.OffscreenCanvas(ALONG, height).getContext("2d", { willReadFrequently: true });
+    sheet.imageSmoothingEnabled = false;
+    sheet.drawImage(drawn, from, 0, width - 2 - from, height, 0, 0, ALONG, height);
+    const all = new Uint32Array(sheet.getImageData(0, 0, ALONG, height).data.buffer), side = new Uint32Array(height);
+    const light = p => (p & 255) * 3 + ((p >> 8) & 255) * 6 + ((p >> 16) & 255);
+    for (let y = 0, last = null; y < height; y++) {
+      const row = all.subarray(y * ALONG, (y + 1) * ALONG);
+      if (last === null || !row.includes(last)) last = [...row].sort((a, b) => light(a) - light(b))[ALONG >> 1];
+      side[y] = last;
+    }
+    const pixels = new Uint8ClampedArray(side.buffer), column = new win.OffscreenCanvas(1, height);
+    column.getContext("2d", { willReadFrequently: true }).putImageData(new win.ImageData(pixels, 1, height), 0, 0);
+    return { edge: canvasOf(column.transferToImageBitmap()), ground: `rgb(${pixels.slice(-12, -9).join(", ")})` };
+  };
   // A page's, as it's showing now, at the screen's own density: {canvas, x, y, w, h}, in the window's
-  // pixels, from its pane's corner (a find bar may be over it); `edge`, its last column, for the room
-  // beside it while its frame is wider than it is, and `ground`, that column's last colour, for the
-  // room below.
+  // pixels, from its pane's corner (a find bar may be over it); `edge`, a column of what's along its
+  // right side, for the room beside it while its frame is wider than it is, and `ground`, that
+  // column's last colour, for the room below.
   const take = async tab => {
     const browser = tab.linkedBrowser, global = browser?.browsingContext?.currentWindowGlobal;
     if (!global) return null;
-    const zoom = browser.fullZoom || 1, density = win.devicePixelRatio * zoom;
+    // (Its zoom as Firefox draws it, in whole 60ths of a px: 110% is 111%, on a screen of twice the
+    // density, and its picture came out a hundredth too small.)
+    const unit = Math.max(1, Math.round(60 / win.devicePixelRatio / (browser.fullZoom || 1)));
+    const density = 60 / unit, zoom = density / win.devicePixelRatio;
     const at = win.windowUtils.getBoundsWithoutFlushing(browser), pane = win.windowUtils.getBoundsWithoutFlushing(panelOf(tab));
     const view = browser.isRemoteBrowser ? null : browser.contentWindow;
     const clear = !!view && NEW_TAB.test(browser.currentURI?.spec ?? "");
@@ -173,13 +242,7 @@ export function paneStage(win) {
     }
     try {
       const drawn = await asked, { width, height } = drawn;
-      let edge = null, ground = null;
-      if (!clear) {
-        const sheet = new win.OffscreenCanvas(1, height), column = sheet.getContext("2d", { willReadFrequently: true });
-        column.drawImage(drawn, width - 3, 0, 1, height, 0, 0, 1, height);
-        ground = `rgb(${column.getImageData(0, height - 3, 1, 1).data.slice(0, 3).join(", ")})`;
-        edge = canvasOf(sheet.transferToImageBitmap());
-      }
+      const { edge, ground } = clear ? {} : sideOf(drawn, width, height);
       return { canvas: canvasOf(drawn, clear), edge, ground, x: onPixels(at.left, 0) - onPixels(pane.left, 0), y: onPixels(at.top, 0) - onPixels(pane.top, 0), w: width / win.devicePixelRatio, h: height / win.devicePixelRatio, clear, cards };
     } catch {
       return null; // (a page gone meanwhile, or that can't be drawn)
@@ -189,11 +252,13 @@ export function paneStage(win) {
   const rows = ({ canvas, edge, ground, w, h, clear }, top, bottom, wide) => {
     const density = canvas.width / w, part = new win.OffscreenCanvas(Math.round(wide * density), Math.max(1, Math.round((bottom - top) * density)));
     const context = part.getContext("2d", { willReadFrequently: true }), up = Math.round(top * density);
-    if (ground && bottom > h) {
+    if (ground) {
       context.fillStyle = ground;
       context.fillRect(0, 0, part.width, part.height);
     }
-    if (edge && part.width > canvas.width) context.drawImage(edge, 0, 0, 1, edge.height, canvas.width, -up, part.width - canvas.width, edge.height);
+    // (From under the picture on: its last column, or row, may be empty, its size rounded up, and
+    // showed as a dark hairline.)
+    if (edge && part.width > canvas.width) context.drawImage(edge, 0, 0, 1, edge.height, canvas.width - 2, -up, part.width - canvas.width + 2, edge.height);
     context.drawImage(canvas, 0, -up);
     return canvasOf(part.transferToImageBitmap(), clear);
   };
@@ -417,14 +482,21 @@ export function paneStage(win) {
       moves.some(other => !other.still && move.level > other.level && [0.25, 0.5, 0.75].some(p => meet(at(move, p), at(other, p))));
   };
   // Everything there is, on its way: `moves`, the panes ({tab, from, to}, and how), each staying,
-  // leaving (`leaves`) or new to the split view (`joins`: it comes as it is, an empty pane if it has
-  // yet to draw, its page fading in on the way; nothing waits for it). `up` is called as they're all
-  // on the stage. Resolves once they've arrived and the pages have taken over (or something else has).
+  // leaving (`leaves`) or new to the split view (`joins`: nothing waits for it; till there's a picture
+  // of its page it comes as an empty pane, and the page fades in on the way). `up` is called as they're
+  // all on the stage. Resolves once they've arrived and the pages have taken over (or something else has).
   const go = async (moves, up = () => {}) => {
     const mine = ++turn;
     going = true;
     const coming = moves.filter(move => move.joins), here = moves.filter(move => !move.joins);
-    for (const { tab } of coming) hide(tab);
+    // (A page joining has been told its new size by now: open already, it can be drawn so at once,
+    // long before it says it has drawn itself.)
+    const early = new Map();
+    for (const { tab } of coming) {
+      hide(tab);
+      if (!pictures.has(tab) && !tab.hasAttribute("busy")) pictures.set(tab, take(tab));
+      pictures.get(tab)?.then(picture => picture && early.set(tab, picture));
+    }
     const late = new Promise(done => win.setTimeout(done, PATIENCE, null));
     const ready = new Map(await Promise.all(here.map(async ({ tab }) => [tab, frames.get(tab)?.picture ?? await Promise.race([pictures.get(tab), late])])));
     if (mine !== turn) return;
@@ -437,7 +509,7 @@ export function paneStage(win) {
     const lifted = new Set(moves.filter(move => passesOver(move, moves)));
     together([...ready.values()].some(picture => picture?.clear) || (lifted.size > 0 && !!win.aetherBarOver?.()));
     for (const move of moves) {
-      const { tab } = move, now = before.get(tab), picture = ready.get(tab);
+      const { tab } = move, now = before.get(tab), picture = ready.get(tab) ?? early.get(tab);
       frames.delete(tab);
       // (One that couldn't be drawn is just in its place, or gone.)
       if (!move.joins && !picture && !old.has(tab)) {
@@ -457,16 +529,20 @@ export function paneStage(win) {
     // place, before the window had drawn the pictures over it.
     await clock.drawn;
     if (mine !== turn) return;
+    for (const { tab, leaves } of moves) if (!leaves) tab.linkedBrowser.messageManager?.sendAsyncMessage("Astrelle:Hush");
     letGo();
     for (const { tab, leaves } of moves) panelOf(tab)?.classList.toggle("aether-gone", !!leaves);
     tabpanels.getBoundingClientRect();
     win.dispatchEvent(new win.CustomEvent("AstrelleSplitPanesMoved"));
     // At their new sizes, underneath, each fades in over its picture as it's ready.
-    const redrawn = moves.map(async ({ tab, to, leaves }) => {
-      const frame = frames.get(tab), was = frame?.picture;
+    const redrawn = moves.map(async ({ tab, to, leaves, joins }) => {
+      const frame = frames.get(tab);
       if (!frame || leaves) return;
+      const first = joins && !frame.picture && await pictures.get(tab);
+      if (first && mine === turn) frame.show(first, doc.timeline.currentTime - clock.start > 50);
+      const was = frame.picture;
       const browser = win.windowUtils.getBoundsWithoutFlushing(tab.linkedBrowser);
-      if (was && Math.abs(was.w - browser.width) < 2 && Math.abs(was.h - browser.height) < 2) return;
+      if (was && !joins && Math.abs(was.w - browser.width) < 2 && Math.abs(was.h - browser.height) < 2) return;
       await win.aetherWhenDrawn?.([tab.linkedBrowser], 1000);
       const picture = mine === turn ? await take(tab) : null;
       if (mine !== turn || !picture) return;
