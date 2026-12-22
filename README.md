@@ -84,7 +84,7 @@ It puts Astrelle in `~/.local/share/astrelle/app`, adds it to your app list, and
 `astrelle` command (if `~/.local/bin` is on your PATH). Astrelle tells you when there's a newer
 version and updates itself in place; running the command again does the same. Already downloaded a
 release from the [Releases page](https://github.com/OsamaFoda/astrelle/releases)? With
-[install.sh](install.sh) from here, `bash install.sh aether-…-linux-x86_64.tar.xz` installs that
+[install.sh](install.sh) from here, `bash install.sh astrelle-…-linux-x86_64.tar.xz` installs that
 one. `bash install.sh --uninstall` removes Astrelle, keeping your bookmarks and settings.
 
 Astrelle 1.0 is for Linux. Windows and macOS builds may come later.

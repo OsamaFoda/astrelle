@@ -43,7 +43,7 @@ modules:
       - for size in 16 22 24 32 48 64 128 256; do install -Dm644 icons/default${size}.png /app/share/icons/hicolor/${size}x${size}/apps/io.github.osamafoda.Astrelle.png; done
     sources:
       - type: archive
-        url: https://github.com/OsamaFoda/astrelle/releases/download/RELEASE_TAG/aether-RELEASE_VERSION-linux-x86_64.tar.xz
+        url: https://github.com/OsamaFoda/astrelle/releases/download/RELEASE_TAG/astrelle-RELEASE_VERSION-linux-x86_64.tar.xz
         sha256: RELEASE_SHA256
         dest: astrelle
       - type: file

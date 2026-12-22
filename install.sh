@@ -75,7 +75,7 @@ main() {
     tarball="$1"
     [ -f "$tarball" ] || fail "there's no file $tarball."
     release="$(basename "$tarball" -linux-x86_64.tar.xz)"
-    release="${release#aether-}"
+    release="${release#astrelle-}"; release="${release#aether-}" # (named aether- up to 1.0.2)
   else
     command -v curl >/dev/null || fail "this needs curl; install it from your distribution first."
     say "Looking for the newest Astrelle…"

@@ -26,11 +26,11 @@ for n in 1 2; do
   mkdir -p "$work/r$n"
   cp -a "$build" "$work/r$n/aether"
   printf '%s\n' "${base%-*}-$n" > "$work/r$n/aether/astrelle-release"
-  tar -C "$work/r$n" -cf - aether | xz -T0 -1 > "$work/aether-${base%-*}-$n-linux-x86_64.tar.xz"
+  tar -C "$work/r$n" -cf - aether | xz -T0 -1 > "$work/astrelle-${base%-*}-$n-linux-x86_64.tar.xz"
   rm -rf "$work/r$n"
 done
-one="$work/aether-${base%-*}-1-linux-x86_64.tar.xz"
-two="$work/aether-${base%-*}-2-linux-x86_64.tar.xz"
+one="$work/astrelle-${base%-*}-1-linux-x86_64.tar.xz"
+two="$work/astrelle-${base%-*}-2-linux-x86_64.tar.xz"
 
 export HOME="$work/home" XDG_DATA_HOME="$work/home/.local/share"
 mkdir -p "$HOME"
