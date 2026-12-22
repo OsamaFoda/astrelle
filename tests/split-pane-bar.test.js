@@ -31,8 +31,10 @@ const grip = panelOf(a).querySelector(".aether-pane-grip");
 const g = grip.getBoundingClientRect(), target = panelOf(c).getBoundingClientRect();
 synthesizeMouseEvent("mousedown", g.left + g.width / 2, g.top + g.height / 2, { button: 0 }, {});
 synthesizeMouseEvent("mousemove", target.left + 60, target.top + 200, {}, {});
-await wait(100);
-out.lit = panelOf(c).hasAttribute("aether-pane-target");
+// (It's in your hand: tests/split-carry.test.js.)
+for (let i = 0; i < 40 && !window.aetherSplitView.stage.holding; i++) await wait(10);
+out.held = window.aetherSplitView.stage.holding;
+await wait(50);
 synthesizeMouseEvent("mouseup", target.left + 60, target.top + 200, { button: 0 }, {});
 // They glide into each other's places, as pictures of them (scripts/pane-stage.mjs).
 const { stage } = window.aetherSplitView;

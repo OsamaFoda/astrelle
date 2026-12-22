@@ -4,6 +4,11 @@
 // stretched; the page as it is at its new size fades in over it on the way; and once the frames have
 // arrived, the pages themselves, laid out there underneath meanwhile, take over in one frame.
 //
+// They move as things do that lie on one another: a page coming in is set down among the others,
+// pushing them aside; one leaving sinks away as they close over it; one passing another is lifted over
+// it, its shadow falling on it. Picked up by its grip, a page is in your hand: it goes where the mouse
+// does (`pick`, `carry`, `drop`), while the others change places under it.
+//
 // (It was the pages themselves that moved: drawn anew on every frame, and, stretched to a pane's
 // changing size, drawn wrong by Firefox, lines of text sliced into bands.)
 //
@@ -21,6 +26,7 @@ const XHTML = "http://www.w3.org/1999/xhtml";
 export const STAGE = "aether-stage";
 const FADE = 140; // ms: a page's new picture over its old one
 const PATIENCE = 150; // ms: a page too busy to be drawn by then is just shown in its place
+const OPENING = 200; // ms: a New Tab page not there by then comes as an empty pane
 const NEW_TAB = /^chrome:\/\/aether\/content\/newtab\//;
 
 // The pages' spring: settled (within 2%) after SETTLE ms, never passing its place. (On the tab
@@ -36,7 +42,24 @@ const settled = (way, to) => t => {
 };
 // As an easing, for a pane setting off from a standstill.
 const calm = settled(spring(0, 0, 1, DAMPING, SETTLE), 1);
-const CALM = `linear(${Array.from({ length: 41 }, (_, i) => +calm((i / 40) * TRAVEL).toFixed(4)).join(", ")})`;
+// How each lies as it moves, `q` how far it has come (0 to 1) and `b` how much it's on its way (0 at
+// either end): its `size`, how much of it is `here`, how `dark` it is, and how `high`, by the shadow it
+// throws on the others. Those that stay give way a little; one joining is set down beside them, or,
+// between two, comes up from below as they part; one leaving sinks away, the others over it; of two
+// that change places, one is lifted over the other. (Lifted, a page is a little smaller, not larger:
+// it's as high as the window, whose edges would cut it off.)
+const LIES = {
+  stays: (q, b, much, covers) => ({ size: 1 - 0.035 * b * much, here: 1, dark: 0, high: covers ? b : 0 }),
+  joins: q => ({ size: 0.95 + 0.05 * q, here: 1, dark: 0, high: 1 - q }),
+  rises: q => ({ size: 0.86 + 0.14 * q, here: Math.min(1, 2 * q), dark: 0, high: 0 }),
+  leaves: q => ({ size: 1 - 0.2 * q, here: 1 - q, dark: 0, high: 0 }),
+  over: (q, b) => ({ size: 1 - 0.04 * b, here: 1, dark: 0, high: b }),
+  under: (q, b) => ({ size: 1 - 0.1 * b, here: 1, dark: 0.22 * b, high: 0 }),
+  // (Picked up by its grip; and let go of.)
+  held: q => ({ size: 1 - 0.07 * q, here: 1, dark: 0, high: q }),
+  lands: () => ({ size: 1, here: 1, dark: 0, high: 0 }),
+};
+export const CALM = `linear(${Array.from({ length: 41 }, (_, i) => +calm((i / 40) * TRAVEL).toFixed(4)).join(", ")})`;
 
 // In a page: Firefox shows a page's scrollbars for a moment whenever its size changes, and they came up
 // on every pane of a split view at each change, in the pictures too. They stay out of sight for as long
@@ -140,7 +163,7 @@ export function paneStage(win) {
   const doc = win.document;
   const tabbox = doc.getElementById("tabbrowser-tabbox"), tabpanels = doc.getElementById("tabbrowser-tabpanels");
   const panelOf = tab => doc.getElementById(tab.linkedPanel);
-  let stage = null; // {el, apart, under, over}, while anything's on it: under every page their shadows, over those the pages
+  let stage = null; // {el, under, over}, while anything's on it: under every page their shadows, over those the pages
   let turn = 0; // which change it's showing
   let going = false; // whether there's one (its pictures may still be on their way)
   let forgotten = 0; // (held for a change that never came: let go of)
@@ -153,6 +176,7 @@ export function paneStage(win) {
   const pictures = new Map(); // tab → its page's picture (a promise), as it was when the change began
   const frames = new Map(); // tab → its frame, on its way
   const waiting = []; // who waits for it all to be over
+  let hand = null; // the page picked up by its grip: {tab, grab, to, by, track, frame, carriers, since}
 
   const div = (parent, className = "") => {
     const el = doc.createElementNS(XHTML, "div");
@@ -248,6 +272,21 @@ export function paneStage(win) {
       return null; // (a page gone meanwhile, or that can't be drawn)
     }
   };
+  // A New Tab page's still opening, once it's all there (ui/newtab/newtab.mjs says so), at the size it
+  // has in its pane: a few hundredths of a second, as it's drawn with the window itself. Null if it's
+  // another page, or takes too long: it's then shown as any page opening is.
+  const takeOpening = async tab => {
+    const browser = tab.linkedBrowser, there = () => browser.contentWindow?.aetherReady;
+    if (!there()) {
+      await new Promise(done => {
+        browser.addEventListener("AstrelleNewTabReady", done, { once: true });
+        win.setTimeout(done, 2 * OPENING);
+        win.aetherWhenDrawn?.([browser], 2 * OPENING).then(() => NEW_TAB.test(browser.currentURI?.spec ?? "") || done());
+      });
+    }
+    const picture = there() ? await take(tab) : null;
+    return picture && { ...picture, whole: true };
+  };
   // Some of its rows, `wide` px across, what's past its edges filled in as above: for a frame's bands.
   const rows = ({ canvas, edge, ground, w, h, clear }, top, bottom, wide) => {
     const density = canvas.width / w, part = new win.OffscreenCanvas(Math.round(wide * density), Math.max(1, Math.round((bottom - top) * density)));
@@ -270,9 +309,15 @@ export function paneStage(win) {
   const REACH = 48; // px round a frame its shadow may reach
   const LINE = 2; // px inside it, of its line
   const LENGTH = 100; // px of a side, to be stretched
-  const makeFrame = ({ tab, from, to, speed = null, still = false, glow = 0, level = 1, fades = null, lifts = false, leaves = false, joins = false }, clock) => {
+  const makeFrame = ({ tab, from, to, speed = null, lay = null, role = "stays", covers = false, glow = 0, level = 1, leaves = false, joins = false, grab = null, on = stage }, clock) => {
     const ways = Object.fromEntries(KEYS.map(k => [k, settled(spring(from[k], speed?.[k] ?? 0, to[k], DAMPING, SETTLE), to[k])]));
     const boxAt = t => Object.fromEntries(KEYS.map(k => [k, ways[k](t)]));
+    // (On its way already, however it lay then goes over into this.)
+    const much = Math.min(1, Math.max(...KEYS.map(k => Math.abs(to[k] - from[k]))) / 120), lie = q => LIES[role](q, 4 * q * (1 - q), much, covers);
+    const start = lie(0), lieAt = t => {
+      const q = calm(Math.max(t, 0)), now = lie(q);
+      return Object.fromEntries(Object.entries(now).map(([k, v]) => [k, v + ((lay ?? start)[k] - start[k]) * (1 - q)]));
+    };
     const round = parseFloat(win.getComputedStyle(tabpanels).getPropertyValue("--aether-radius")) || 0;
     const corner = REACH + round;
     // (From a standstill, all on one curve: two places and an easing. Moving, each way has its own,
@@ -280,10 +325,10 @@ export function paneStage(win) {
     const steps = Math.round(TRAVEL / 8), dense = !!speed || [from, to].some(b => Math.min(b.w, b.h) < 2 * corner);
     const boxes = dense ? Array.from({ length: steps + 1 }, (_, i) => boxAt((TRAVEL * i) / steps)) : [from, to];
     const W = Math.max(...boxes.map(b => b.w)), H = Math.max(...boxes.map(b => b.h));
-    const el = div(stage.over, "aether-frame"), under = div(stage.under, "aether-frame");
+    const el = div(on.over, "aether-frame"), under = div(on.under, "aether-frame");
     el.style.zIndex = level;
     el.setAttribute("aether-frame-of", tab.linkedPanel);
-    const frame = { tab, boxAt, els: [el, under], clock, leaves, lit: null, rings: [], picture: null, shown: [], animations: [] };
+    const frame = { tab, boxAt, lieAt, els: [el, under], clock, leaves, lit: null, rings: [], picture: null, shown: [], animations: [] };
     const run = (part, keyframes, timing) => frame.animations.push(clock.run(part.animate(keyframes, { id: STAGE, fill: "both", ...timing })));
     // A part w by h, where `place` says for each box the frame has; and `scale`, how much it's stretched.
     const put = (part, w, h, place, scale = null) => {
@@ -295,6 +340,33 @@ export function paneStage(win) {
       }
       return part;
     };
+    // All of it larger or smaller, about its middle; one joining from a side, about the edge it pushes
+    // the others with, so that the gap between them stays as it is.
+    const lies = Array.from({ length: steps + 1 }, (_, i) => lieAt((TRAVEL * i) / steps));
+    const clamped = v => Math.min(1, Math.max(0, v)).toFixed(4);
+    const lying = (part, prop, value) => {
+      const at = lies.map(value);
+      if (at.every(v => v === at[0])) part.style[prop] = at[0];
+      else run(part, at.map(v => ({ [prop]: v })), { duration: TRAVEL, easing: "linear" });
+    };
+    const lead = (a, b) => (role !== "joins" || Math.abs(a - b) < 1 ? 0.5 : a > b ? 0 : 1);
+    const about = lies.map((_, i) => {
+      if (grab) return grab;
+      const b = boxAt((TRAVEL * i) / steps);
+      return [b.x + b.w * lead(from.x, to.x), b.y + b.h * lead(from.y, to.y)];
+    });
+    // (Lifted, it throws a shadow: on whatever it passes over; or, one that stays, only on those it
+    // closes over, not on the others beside it.)
+    const high = lies.some(l => l.high > 0.01) ? div(role === "stays" ? stage.over : el, "aether-frame-high") : null;
+    if (role === "stays" && high) {
+      high.style.zIndex = 1;
+      frame.els.push(high);
+    }
+    for (const part of [el, under, ...(role === "stays" && high ? [high] : [])]) {
+      if (lies.every(l => l.size === 1)) break;
+      lying(part, "scale", l => l.size.toFixed(5));
+      lying(part, "translate", (l, i) => px(...about[i].map(at => (1 - l.size) * at)));
+    }
 
     // What's in it, cut off at its edges: by two clips, one in the other, one anchored to its left
     // and one to its right, moving with them; in them, what it's cut out of moves back by as much, so
@@ -302,13 +374,18 @@ export function paneStage(win) {
     // its top and at its bottom, with those corners, and all that's between, cut off square. (Round
     // corners on a clip that moves cost the graphics card as much as drawing what's in it again, at
     // each: on the whole of a page, twice what the pages themselves had cost.)
+    const grounds = [];
     const cut = (name, h, y, origin) => {
       const left = put(div(el, `aether-frame-clip ${name} left`), W, h, b => [b.x, b.y + y(b)]);
       const right = put(div(left, `aether-frame-clip ${name} right`), W, h, b => [b.w - W, origin.clip?.(b) ?? 0]);
-      return put(div(right), 0, 0, b => [W - b.w, -y(b) - (origin.clip?.(b) ?? 0)]);
+      if (high && role !== "stays") grounds.push(div(right, "aether-frame-ground"));
+      const inside = put(div(right), 0, 0, b => [W - b.w, -y(b) - (origin.clip?.(b) ?? 0)]);
+      if (lies.some(l => l.dark)) lying(div(right, "aether-frame-dark"), "opacity", l => Math.max(0, l.dark).toFixed(4));
+      return inside;
     };
     const bands = round && H > 2 * round;
-    const body = cut("body", bands ? H - 2 * round : H, () => (bands ? round : 0), { clip: b => b.h - H });
+    // (What's between reaches a pixel under each band: larger or smaller, the two would part by a hair.)
+    const body = cut("body", bands ? H - 2 * round + 2 : H, () => (bands ? round - 1 : 0), { clip: b => b.h - H });
     const top = bands ? cut("top", round, () => 0, {}) : null;
     const bottom = bands ? cut("bottom", round, b => b.h - round, {}) : null;
 
@@ -328,20 +405,27 @@ export function paneStage(win) {
       [thick, LENGTH, b => [b.x + b.w - LINE, b.y + corner], [LINE - size, middle], b => [1, inner(b)[1] / LENGTH]],
     ];
     const surround = (where, fading) => {
+      // (As one: faded piece by piece, a hairline showed where two meet.)
+      if (fading) lying(where, "opacity", fading);
       for (const [w, h, place, [x, y], scale] of pieces) {
         const piece = put(div(where, "aether-frame-piece"), w, h, place, scale), edges = div(piece, "aether-frame-edges");
         Object.assign(edges.style, { left: `${x}px`, top: `${y}px`, width: `${size}px`, height: `${size}px` });
-        if (fading) run(piece, { opacity: fading }, { duration: TRAVEL, easing: "linear" });
         const ring = div(edges, "aether-frame-ring");
         ring.style.opacity = glow;
         frame.rings.push(ring);
       }
     };
     // (One leaving takes its shadow with it, off the sidebar beside the pages.)
-    surround(under, leaves ? [1, 0] : joins ? [0, 1] : null);
-    // One that passes over another is lifted over it on the way: a shadow of its own, on that one.
-    if (lifts) el.prepend(...(surround(el, [0, 1, 1, 0]), el.querySelectorAll(":scope > .aether-frame-piece")));
-    if (fades) run(el, { opacity: fades }, { duration: 200, easing: "ease" });
+    surround(under, leaves ? l => clamped(l.here) : joins ? (l, i) => clamped(i / steps) : null);
+    // (Lifted, and the same size all the way: its shadow whole, moving with it. In pieces, larger or
+    // smaller as it is, a hairline showed on the others where two of them meet.)
+    if (high && boxes.every(b => b.w === W && b.h === H)) {
+      const edges = div(put(div(high), W, H, b => [b.x, b.y]), "aether-frame-edges"), ring = div(edges, "aether-frame-ring");
+      edges.style.inset = 0;
+      ring.style.opacity = glow;
+      frame.rings.push(ring);
+      lying(high, "opacity", l => clamped(l.high));
+    } else if (high) surround(high, l => clamped(l.high));
     // The pane you're on, or not any more: its ring fades in, or out, from what it is now.
     frame.glow = () => (frame.lit === null ? glow : +win.getComputedStyle(frame.rings[0]).opacity);
     frame.light = on => {
@@ -352,12 +436,16 @@ export function paneStage(win) {
     };
 
     // A picture of its page in it, at its top left corner (a New Tab page's in its middle, as it's
-    // laid out); or, opened or closed over from both sides, where it is when it's whole.
+    // laid out).
     frame.show = (picture, fadeIn = false) => {
       frame.picture = picture;
       if (picture.clear) together(true);
-      const whole = still ? (from.w * from.h > to.w * to.h ? from : to) : null;
-      const at = b => (whole ? [whole.x - b.x + picture.x, whole.y - b.y + picture.y] : [picture.x + (picture.clear ? (b.w - picture.w) / 2 : 0), picture.y]);
+      // (See-through itself: lifted over another, it has the wallpaper's colour behind it.)
+      for (const ground of picture.clear ? grounds.splice(0) : []) {
+        ground.style.display = "block";
+        lying(ground, "opacity", l => clamped(role === "joins" ? l.high : 3 * l.high));
+      }
+      const at = b => [picture.x + (picture.clear ? (b.w - picture.w) / 2 : 0), picture.y];
       const parts = [];
       const add = (part, w, h, x = 0, y = 0, where = body) => {
         where.append(part);
@@ -368,8 +456,8 @@ export function paneStage(win) {
         Object.assign(card.style, { borderRadius: radius, backdropFilter: glass });
         add(card, w, h, x, y);
       }
-      const wide = whole ? picture.w : Math.max(W - picture.x, picture.w);
-      if (picture.ground && !fadeIn && !whole && picture.y + picture.h < H - 0.5) {
+      const wide = Math.max(W - picture.x, picture.w);
+      if (picture.ground && !fadeIn && picture.y + picture.h < H - 0.5) {
         const below = doc.createElementNS(XHTML, "div");
         below.style.background = picture.ground;
         add(below, wide, H - picture.y - picture.h + 1, 0, picture.h - 1);
@@ -390,6 +478,10 @@ export function paneStage(win) {
           // (See-through itself, it doesn't hide the old one: that one fades out as it comes.)
           ...(picture.clear ? frame.shown.flat().map(part => part.animate({ opacity: [1, 0] }, timing).finished) : []),
         ]);
+      } else if (lies.some(l => l.here < 1)) {
+        // (As one, or a line would show where its parts overlap; but each part of a New Tab page by
+        // itself: its glass would have nothing to blur.)
+        for (const part of picture.clear ? parts : [el]) lying(part, "opacity", l => clamped(l.here));
       }
       frame.shown.push(parts);
     };
@@ -399,15 +491,42 @@ export function paneStage(win) {
     for (const animation of frame.animations) animation.cancel();
     for (const el of frame.els) el.remove();
   };
+  // Picked up, a page follows the pointer `by` so much, on two carriers of its own (over the others, and
+  // for its shadow under them). It had a moment to be drawn first: it catches up with the pointer.
+  const CATCH = 140;
+  const follow = () => {
+    if (!hand?.frame) return;
+    hand.asked = 0;
+    const p = Math.min(1, (doc.timeline.currentTime - hand.since) / CATCH), much = p * p * (3 - 2 * p);
+    hand.by = hand.to.map(v => v * much);
+    for (const el of hand.carriers) el.style.translate = px(...hand.by);
+    if (p < 1) hand.asked = win.requestAnimationFrame(follow);
+  };
+  const carry = (x, y) => {
+    if (!hand) return;
+    hand.to = [x, y];
+    hand.track = [...hand.track.filter(([t]) => t > win.performance.now() - 70), [win.performance.now(), x, y]];
+    if (hand.frame) hand.asked ||= win.requestAnimationFrame(follow);
+  };
+  // Where the page in your hand is seen, as a pane on its way there: it's let go of.
+  const letFall = () => {
+    const { frame, grab, by, track } = hand;
+    hand = null;
+    const box = frame.boxAt(0), lay = frame.lieAt(doc.timeline.currentTime - (frame.clock.start ?? doc.timeline.currentTime));
+    const [first, last] = [track[0], track.at(-1)], took = last ? Math.max(8, win.performance.now() - first[0]) : 1;
+    const [x, y] = ["w", "h"].map((k, i) => grab[i] + lay.size * (box["xy"[i]] + box[k] / 2 - grab[i]) + by[i] - box[k] / 2);
+    const [vx, vy] = [1, 2].map(i => (last ? Math.max(-2.5, Math.min(2.5, (last[i] - first[i]) / took)) : 0));
+    return { box: { ...box, x, y }, speed: { x: vx, y: vy, w: 0, h: 0 }, lay };
+  };
   // Where a pane on its way is now, and how fast it's going there.
   const where = tab => {
     const frame = frames.get(tab);
-    if (!frame) return held.has(tab) ? { box: held.get(tab).box, speed: null } : null;
+    if (!frame) return held.has(tab) ? { box: held.get(tab).box, speed: null, lay: null } : null;
     const t = frame.clock.start === null ? 0 : doc.timeline.currentTime - frame.clock.start;
-    const box = frame.boxAt(Math.max(t, 0));
-    if (t <= 0 || t >= TRAVEL) return { box, speed: null };
+    const box = frame.boxAt(Math.max(t, 0)), lay = frame.lieAt(t);
+    if (t <= 0 || t >= TRAVEL) return { box, speed: null, lay };
     const a = frame.boxAt(Math.max(t - 1, 0)), b = frame.boxAt(t + 1), per = t + 1 - Math.max(t - 1, 0);
-    return { box, speed: Object.fromEntries(KEYS.map(k => [k, (b[k] - a[k]) / per])) };
+    return { box, speed: Object.fromEntries(KEYS.map(k => [k, (b[k] - a[k]) / per])), lay };
   };
 
   // ----- Panes, held and hidden ----------------------------------------------------------------
@@ -437,6 +556,16 @@ export function paneStage(win) {
   const show = tab => panelOf(tab)?.classList.remove("aether-unseen");
 
   // ----- A change ------------------------------------------------------------------------------
+  // (And what goes along with it elsewhere, in the tab list: it sets off with the pages.)
+  const besides = [];
+  const setOff = at => {
+    for (const animation of besides.splice(0)) if (animation.playState === "paused") animation.startTime = at;
+  };
+  const along = animation => {
+    if (!going) return;
+    animation.pause();
+    besides.push(animation);
+  };
   // What's moving on the stage starts as one: on the frame after the one it's first drawn in, or,
   // on its way already, at once (stopping, it would stumble).
   const newClock = atOnce => {
@@ -452,6 +581,7 @@ export function paneStage(win) {
         clock.start = doc.timeline.currentTime;
         for (const animation of clock.all) if (animation.playState === "paused") animation.startTime = clock.start;
       }
+      setOff(clock.start);
       done();
     })));
     clock.over = clock.drawn.then(() => new Promise(done => win.setTimeout(done, TRAVEL)));
@@ -468,48 +598,68 @@ export function paneStage(win) {
     context.fillRect(0, 0, 1, 1);
     context.clearRect(0, 0, 1, 1);
     el.append(apart);
-    stage = { el, apart, under: div(el, "aether-stage-under"), over: div(el, "aether-stage-over") };
+    stage = { el, under: div(el, "aether-stage-under"), over: div(el, "aether-stage-over") };
     tabpanels.setAttribute("aether-stage", "");
     win.aetherStageGlass?.(el);
   };
-  // (Not where glass on the stage has that wallpaper under it to blur.)
-  const together = on => stage && (stage.apart.style.display = on ? "none" : "");
-  // Whether a pane passes over another on its way (two swapped, or laid out another way).
-  const passesOver = (move, moves) => {
+  // (Not with a New Tab page on it: its cards' glass has that wallpaper to blur.)
+  const together = on => stage?.el.toggleAttribute("aether-together", on);
+  // Whether two panes' ways cross (two swapped, or laid out another way).
+  const meet = (one, other) => {
     const at = ({ from, to }, p) => Object.fromEntries(KEYS.map(k => [k, from[k] + (to[k] - from[k]) * p]));
-    const meet = (a, b) => Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x) > 8 && Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y) > 8;
-    return moves.slice(0, moves.indexOf(move)).some(other => !other.still && move.level >= other.level && [0.25, 0.5, 0.75].some(p => meet(at(move, p), at(other, p)))) ||
-      moves.some(other => !other.still && move.level > other.level && [0.25, 0.5, 0.75].some(p => meet(at(move, p), at(other, p))));
+    return [0.25, 0.5, 0.75].some(p => {
+      const a = at(one, p), b = at(other, p);
+      return Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x) > 8 && Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y) > 8;
+    });
+  };
+  // What each does on its way: of two that cross, the one drawn over the other is lifted.
+  const roleOf = (move, moves) => {
+    if (move.role) return move.role;
+    if (move.leaves) return "leaves";
+    if (move.joins) return "joins";
+    const mine = moves.indexOf(move), crossed = moves.filter(other => other !== move && !other.leaves && !other.joins && meet(move, other));
+    if (!crossed.length) return "stays";
+    return crossed.some(other => other.level > move.level || (other.level === move.level && moves.indexOf(other) > mine)) ? "under" : "over";
   };
   // Everything there is, on its way: `moves`, the panes ({tab, from, to}, and how), each staying,
-  // leaving (`leaves`) or new to the split view (`joins`: nothing waits for it; till there's a picture
-  // of its page it comes as an empty pane, and the page fades in on the way). `up` is called as they're
+  // leaving (`leaves`) or new to the split view (`joins`: nothing waits for it, but a New Tab page
+  // opening, there in a moment; till there's a picture of its page it comes as an empty pane, and the
+  // page fades in on the way). `up` is called as they're
   // all on the stage. Resolves once they've arrived and the pages have taken over (or something else has).
   const go = async (moves, up = () => {}) => {
     const mine = ++turn;
     going = true;
+    // (The page in your hand stays there, whatever the others do; closed, it sinks away there.)
+    const inHand = move => hand?.tab === move.tab;
+    if (hand?.frame && !moves.some(move => inHand(move) && !move.leaves)) {
+      const { tab } = hand, at = letFall();
+      moves = moves.map(move => (move.tab === tab ? { ...move, at, to: at.box } : move));
+    }
     const coming = moves.filter(move => move.joins), here = moves.filter(move => !move.joins);
     // (A page joining has been told its new size by now: open already, it can be drawn so at once,
     // long before it says it has drawn itself.)
-    const early = new Map();
+    const early = new Map(), opening = [];
     for (const { tab } of coming) {
       hide(tab);
-      if (!pictures.has(tab) && !tab.hasAttribute("busy")) pictures.set(tab, take(tab));
-      pictures.get(tab)?.then(picture => picture && early.set(tab, picture));
+      const opens = tab.hasAttribute("busy") && !tab.linkedBrowser.isRemoteBrowser;
+      if (!pictures.has(tab) && (opens || !tab.hasAttribute("busy"))) pictures.set(tab, opens ? takeOpening(tab) : take(tab));
+      const taken = pictures.get(tab)?.then(picture => picture && early.set(tab, picture));
+      if (opens) opening.push(taken);
     }
+    const enough = opening.length && new Promise(done => win.setTimeout(done, OPENING));
     const late = new Promise(done => win.setTimeout(done, PATIENCE, null));
     const ready = new Map(await Promise.all(here.map(async ({ tab }) => [tab, frames.get(tab)?.picture ?? await Promise.race([pictures.get(tab), late])])));
+    if (opening.length) await Promise.race([Promise.all(opening), enough]);
     if (mine !== turn) return;
     up();
-    const before = new Map(here.map(({ tab }) => [tab, where(tab)]));
+    const before = new Map(here.map(move => [move.tab, move.at ?? where(move.tab)]));
     const clock = newClock([...before.values()].some(now => now?.speed));
     const old = new Map(frames);
     if (!stage) makeStage();
-    // (A New Tab page's cards; or compact mode's bar, where a pane goes from under it.)
-    const lifted = new Set(moves.filter(move => passesOver(move, moves)));
-    together([...ready.values()].some(picture => picture?.clear) || (lifted.size > 0 && !!win.aetherBarOver?.()));
+    together([...ready.values()].some(picture => picture?.clear));
     for (const move of moves) {
       const { tab } = move, now = before.get(tab), picture = ready.get(tab) ?? early.get(tab);
+      if (inHand(move)) continue;
       frames.delete(tab);
       // (One that couldn't be drawn is just in its place, or gone.)
       if (!move.joins && !picture && !old.has(tab)) {
@@ -517,13 +667,13 @@ export function paneStage(win) {
         continue;
       }
       hide(tab);
-      const frame = makeFrame({ ...move, from: now?.speed ? now.box : crisp(now?.box ?? move.from), to: crisp(move.to), speed: now?.speed, glow: old.get(tab)?.glow() ?? (move.lit ? 1 : 0), lifts: lifted.has(move) }, clock);
+      const frame = makeFrame({ ...move, from: now?.speed ? now.box : crisp(now?.box ?? move.from), to: crisp(move.to), speed: now?.speed, lay: now?.lay, glow: old.get(tab)?.glow() ?? (move.lit ? 1 : 0), role: roleOf(move, moves), covers: moves.some(other => (other.leaves || other.role === "rises") && meet(move, other)) }, clock);
       if (picture) frame.show(picture);
       frame.light(tab === chosen);
       frames.set(tab, frame);
     }
     // (One leaving already, as another change comes, carries on.)
-    for (const [tab, frame] of old) if (frames.get(tab) !== frame || !frame.leaves) remove(frame);
+    for (const [tab, frame] of old) if (frames.get(tab) !== frame || !(frame.leaves || frame === hand?.frame)) remove(frame);
     // The pages themselves go to their new places only once their pictures are on the screen: told
     // of its new size, a page draws itself anew on its own, and it was seen so for a frame, in its old
     // place, before the window had drawn the pictures over it.
@@ -537,12 +687,12 @@ export function paneStage(win) {
     // At their new sizes, underneath, each fades in over its picture as it's ready.
     const redrawn = moves.map(async ({ tab, to, leaves, joins }) => {
       const frame = frames.get(tab);
-      if (!frame || leaves) return;
+      if (!frame || leaves || frame === hand?.frame) return;
       const first = joins && !frame.picture && await pictures.get(tab);
       if (first && mine === turn) frame.show(first, doc.timeline.currentTime - clock.start > 50);
       const was = frame.picture;
       const browser = win.windowUtils.getBoundsWithoutFlushing(tab.linkedBrowser);
-      if (was && !joins && Math.abs(was.w - browser.width) < 2 && Math.abs(was.h - browser.height) < 2) return;
+      if (was && (!joins || was.whole) && Math.abs(was.w - browser.width) < 2 && Math.abs(was.h - browser.height) < 2) return;
       await win.aetherWhenDrawn?.([tab.linkedBrowser], 1000);
       const picture = mine === turn ? await take(tab) : null;
       if (mine !== turn || !picture) return;
@@ -556,12 +706,51 @@ export function paneStage(win) {
     // (Once they've been seen there: what moves is drawn a frame late, and the pages took over from
     // pictures a pixel or two short of their places.)
     if (mine === turn) await new Promise(done => win.requestAnimationFrame(() => win.requestAnimationFrame(done)));
-    if (mine === turn) end();
+    if (mine === turn && !hand) end();
+  };
+  // One of the panes (at `places`) picked up at `grab`, on the page area: all of them go on the stage,
+  // where they are, that one lifted over the others. False if they can't.
+  const pick = async (tab, places, grab) => {
+    end();
+    const mine = ++turn;
+    going = true;
+    hand = { tab, grab, to: [0, 0], by: [0, 0], track: [], frame: null };
+    for (const [each, place] of places) hold(each, place);
+    const late = new Promise(done => win.setTimeout(done, PATIENCE, null));
+    const ready = await Promise.all([...places.keys()].map(each => Promise.race([pictures.get(each), late])));
+    if (mine !== turn) return false;
+    if (!ready.every(Boolean)) return end(), false;
+    makeStage();
+    together(ready.some(picture => picture.clear));
+    const clock = newClock(false), carriers = [div(stage.over, "aether-carrier"), div(stage.under, "aether-carrier")];
+    [...places].forEach(([each, place], i) => {
+      hide(each);
+      const box = crisp(place), mineToo = each === tab;
+      const frame = makeFrame({ tab: each, from: box, to: box, role: mineToo ? "held" : "stays", level: 2, glow: each === chosen ? 1 : 0, ...(mineToo && { grab, on: { over: carriers[0], under: carriers[1] } }) }, clock);
+      frame.show(ready[i]);
+      frame.light(each === chosen);
+      frames.set(each, frame);
+      if (mineToo) frame.els.push(...carriers);
+    });
+    await clock.drawn;
+    if (mine !== turn) return false;
+    letGo();
+    Object.assign(hand, { frame: frames.get(tab), carriers, since: doc.timeline.currentTime });
+    follow();
+    return true;
+  };
+  // Let go of: it lands in its place among the panes (`moves`), from where it is, as it was moving.
+  const drop = moves => {
+    if (!hand?.frame) return end();
+    const { tab } = hand, at = letFall();
+    return go(moves.map(move => (move.tab === tab ? { ...move, at, role: "lands", level: 5 } : move)));
   };
   // Over, at once: the pages are in their places.
   const end = () => {
     turn++;
     going = false;
+    hand = null;
+    setOff(doc.timeline.currentTime);
     letGo();
     for (const frame of frames.values()) remove(frame);
     frames.clear();
@@ -584,7 +773,9 @@ export function paneStage(win) {
   };
 
   return {
-    hold, go, end, light,
+    hold, go, end, light, pick, carry, drop, along,
+    // Whether you have one in your hand, off the page.
+    get holding() { return !!hand?.frame; },
     // Whether anything's on it, or held for it; and whether that's on its way.
     get busy() { return going || !!stage || held.size > 0; },
     get going() { return going; },

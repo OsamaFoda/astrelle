@@ -109,15 +109,20 @@ function remove(site) {
 
 // Drawn again whenever the pins or removals change (here or on another New Tab page) and when the
 // page comes back into view, for the sites visited since; unchanged shortcuts are left as they are.
+// Resolves once they're there, icons and all.
 let shortcutsAsked = 0;
 let shown = "";
-async function renderShortcuts() {
+let shortcutsDrawn = null;
+let icons = null;
+const renderShortcuts = () => (shortcutsDrawn = drawShortcuts());
+async function drawShortcuts() {
   const asked = ++shortcutsAsked;
   const sites = await shortcuts();
-  if (asked !== shortcutsAsked) return; // a newer list is on its way
-  if (JSON.stringify(sites) === shown) return;
+  if (asked !== shortcutsAsked) return shortcutsDrawn; // a newer list is on its way
+  if (JSON.stringify(sites) === shown) return icons;
   shown = JSON.stringify(sites);
   const template = $("tile").content;
+  const coming = [];
   $("shortcuts").replaceChildren(...sites.map(site => {
     const tile = template.firstElementChild.cloneNode(true);
     tile.toggleAttribute("pinned", Boolean(site.pinned));
@@ -137,7 +142,11 @@ async function renderShortcuts() {
     const showLetter = () => { icon.hidden = true; letter.hidden = false; };
     icon.addEventListener("error", showLetter);
     // Firefox draws a generic globe for sites with no saved icon; show the site's letter instead.
-    hasIcon(site.url).then(found => { if (found) icon.src = `page-icon:${site.url}`; else showLetter(); });
+    coming.push(hasIcon(site.url).then(found => {
+      if (!found) return showLetter();
+      icon.src = `page-icon:${site.url}`;
+      return icon.decode().catch(() => {});
+    }));
 
     tile.querySelector(".title").textContent = site.title;
     const pin = tile.querySelector(".pin");
@@ -148,6 +157,8 @@ async function renderShortcuts() {
     return tile;
   }));
   $("no-shortcuts").hidden = sites.length > 0;
+  icons = Promise.all(coming);
+  return icons;
 }
 
 // ---- Data use, from Sip's summary ----
@@ -309,6 +320,8 @@ document.addEventListener("visibilitychange", () => {
   renderShortcuts();
   renderData();
 });
-showWallpaper();
-renderShortcuts();
-renderData();
+// All there: a picture of it can be taken, for a split view it's opening in (scripts/pane-stage.mjs).
+Promise.allSettled([showWallpaper(), renderShortcuts(), renderData(), document.l10n.ready]).then(() => {
+  window.aetherReady = true;
+  ownBrowser()?.dispatchEvent(new windowAround.CustomEvent("AstrelleNewTabReady"));
+});

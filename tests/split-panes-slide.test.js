@@ -1,10 +1,10 @@
 // timeout: 60
 // Making a split view (scripts/split-view.mjs, scripts/pane-stage.mjs), the new page comes in from the
 // edge of the page area it's at, pushing yours from the whole page into its side: their edges go as
-// one, 8 px apart all the way. What moves is pictures of them, cut off at those edges: the pages
-// themselves are in their new places already, unseen. Undoing it, the page leaving is pushed out at
-// its side the same way, then put away as a page you've left is. (It went at once, an empty space
-// where it was.)
+// one, the gap between them never closing. What moves is pictures of them, cut off at those edges: the
+// pages themselves are in their new places already, unseen. Undoing it, the page leaving sinks away
+// where it is, getting smaller and fading, as the other takes its room over it; then it's put away as a
+// page you've left is. (It went at once, an empty space where it was.)
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const frame = () => new Promise(r => requestAnimationFrame(r));
 Services.prefs.setBoolPref("sidebar.verticalTabs", true);
@@ -29,7 +29,8 @@ const watch = async (left, right) => {
   }
   return seen;
 };
-const asOne = seen => seen.length > 5 && seen.every(({ l, r }) => Math.abs(r.left - l.right - 8) < 1);
+// (Yours gives way a little, a few hundredths smaller: the gap is wider meanwhile.)
+const asOne = seen => seen.length > 5 && seen.every(({ l, r }) => r.left - l.right > 7 && r.left - l.right < 40) && Math.abs(seen.at(-1).r.left - seen.at(-1).l.right - 8) < 1;
 const onward = (values, way) => values.every((v, i) => !i || (v - values[i - 1]) * way > -0.5) && Math.abs(values.at(-1) - values[0]) > 200;
 const clean = () => !document.getElementById("aether-stage") && !gBrowser.tabpanels.hasAttribute("aether-stage") && !document.querySelector("#tabbrowser-tabpanels > :is(.aether-held, .aether-gone, .aether-unseen)");
 
@@ -49,8 +50,9 @@ await wait(600);
 BrowserCommands.separateTabSplitView();
 seen = await watch(mine, other);
 out.framesBack = seen.length;
-out.pushedOut = asOne(seen) && onward(seen.map(s => s.l.right), -1) && seen.at(-1).l.right < 20 && seen.at(-1).r.left < 20;
+out.sinks = seen.length > 5 && seen.every((s, i) => !i || s.l.right - s.l.left <= seen[i - 1].l.right - seen[i - 1].l.left + 0.5) && Math.abs((seen.at(-1).l.right - seen.at(-1).l.left) / half - 0.8) < 0.02;
+out.takesItsRoom = onward(seen.map(s => s.r.left), -1) && seen.at(-1).r.left < 20;
 out.whole = Math.round(panelOf(other).getBoundingClientRect().width - W);
 await wait(600);
 out.putAway = clean() && !panelOf(mine).style.position && !mine.linkedBrowser.docShellIsActive && getComputedStyle(panelOf(other)).opacity === "1";
-return { ok: out.comesIn && out.pushesYours && out.pagesInPlace && out.clean && out.pushedOut && Math.abs(out.whole) <= 1 && out.putAway, ...out };
+return { ok: out.comesIn && out.pushesYours && out.pagesInPlace && out.clean && out.sinks && out.takesItsRoom && Math.abs(out.whole) <= 1 && out.putAway, ...out };

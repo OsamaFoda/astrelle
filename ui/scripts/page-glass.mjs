@@ -22,7 +22,8 @@ const SHARED = "Astrelle:Glass";
 function pageSide() {
   const NS = "http://www.w3.org/1999/xhtml";
   // While the bar is over this page: {id, x, y, width, height, radius, blur, zoom}, where it rests, in
-  // the window's pixels from the page's corner; and `end`, where its last slide left it (hidden, the
+  // the window's pixels from the page's corner; `cut`, how far it reaches past each of the page's sides
+  // there (top, right, bottom, left); and `end`, where its last slide left it (hidden, the
   // bar's pane waits just out of sight, where the bar is, for it to come again).
   let wanted = null;
   // (What's shared is for a page that hasn't heard yet; once told, what it was told holds: a tab
@@ -79,14 +80,20 @@ function pageSide() {
       // under it to blur.
       // (Its shape the same as it waits for the bar, only its slide is set: the page drawn anew, as
       // the bar came in, held up a frame of its slide.)
-      const { x, y, width, height, radius, blur, zoom } = wanted;
-      const now = JSON.stringify([x, y, width, height, radius, blur, zoom]);
+      const { x, y, width, height, radius, blur, zoom, cut } = wanted;
+      const now = JSON.stringify([x, y, width, height, radius, blur, zoom, cut]);
       if (now !== shape) {
         shape = now;
         mover.parentNode.style.cssText = "position:fixed;left:0;top:0;width:0;height:0;pointer-events:none;transform-origin:0 0;" +
           (zoom !== 1 ? `transform:scale(${1 / zoom})` : "");
         mover.style.cssText = `position:absolute;left:${x}px;top:${y}px;width:${width}px;height:${height}px;pointer-events:none`;
-        pane.style.cssText = `position:absolute;inset:0;border-radius:${radius};backdrop-filter:blur(${blur}px);pointer-events:none`;
+        // (No further than the page goes: past its side there's nothing to blur, and with that blurred
+        // in the glass was half see-through along it, the page's text sharp there.)
+        const [top, right, bottom, left] = cut;
+        pane.style.cssText = `position:absolute;inset:${top}px ${right}px ${bottom}px ${left}px;border-radius:${radius};backdrop-filter:blur(${blur}px);pointer-events:none`;
+        for (const [corner, off] of [["TopLeft", top || left], ["TopRight", top || right], ["BottomRight", bottom || right], ["BottomLeft", bottom || left]]) {
+          if (off) pane.style[`border${corner}Radius`] = "0";
+        }
       }
       if (!sliding) for (const { prop, value } of wanted.end ?? []) (prop === "opacity" ? pane : mover).style.setProperty(prop, value);
       return true;

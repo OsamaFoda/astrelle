@@ -26,7 +26,7 @@ const { CustomizableUI } = ChromeUtils.importESModule("moz-src:///browser/compon
 import { tr } from "./l10n.mjs";
 import { SPRING, spring } from "./tab-lens.mjs";
 import { moveAndStretch, startWhenDrawn } from "./motion.mjs";
-import { alike, paneStage, pushed } from "./pane-stage.mjs";
+import { CALM, TRAVEL, alike, paneStage, pushed } from "./pane-stage.mjs";
 import { commandById, shortcutsOf } from "./commands.mjs";
 
 const WIDGET = "aether-split-view";
@@ -320,7 +320,7 @@ export function init(win) {
   // page's tab menu. Dragged, it moves as one, or by a page's icon, that page out of it
   // (scripts/tab-drag.mjs). In the sidebar and on top.
   const shownIn = sv => {
-    const back = lastIn.get(sv);
+    const on = gBrowser.selectedTab, back = on?.splitview === sv ? on : lastIn.get(sv);
     return back?.splitview === sv ? back : ordered(sv)[0];
   };
   const drawRow = sv => {
@@ -367,8 +367,13 @@ export function init(win) {
     const name = face.firstChild;
     if (name.textContent !== shown.label) name.textContent = shown.label;
     // Another of its pages named (not a page's own name changing as it loads): the name comes in.
+    // (Its rise added to any glide it's in, as a page joins.)
     if (face.aetherShown && face.aetherShown !== shown && !reducedMotion.matches) {
-      startWhenDrawn(name.animate([{ opacity: 0, translate: "0 3px" }, { opacity: 1, translate: "0 0" }], { id: "aether-split-name", duration: 200, easing: "cubic-bezier(0.2, 0.8, 0.3, 1)" }));
+      const timing = { duration: 200, easing: "cubic-bezier(0.2, 0.8, 0.3, 1)" };
+      startWhenDrawn(
+        name.animate([{ opacity: 0 }, { opacity: 1 }], { ...timing, id: "aether-split-name" }),
+        name.animate([{ translate: "0 3px" }, { translate: "0 0" }], { ...timing, composite: "add" }),
+      );
     }
     face.aetherShown = shown;
     // (Its pages' names, when there's no preview to show.)
@@ -441,6 +446,72 @@ export function init(win) {
       const dx = was.left - now.left, dy = was.top - now.top;
       if (Math.abs(dx) < 1 && Math.abs(dy) < 1) continue;
       el.animate([{ translate: `${dx}px ${dy}px` }, { translate: "0 0" }], { duration: 340, easing: SPRING, composite: "add" });
+    }
+  };
+  // A split view made or separated, a tab joining one or taken out: the rows glide from where they
+  // were, and a tab's icon, the one thing there is of it both in a row of its own and in its split
+  // view's, goes along from the one to the other; so does its name, where both have it. Where it all
+  // was is looked up before Firefox changes anything. (Looked up as Astrelle arranged it, after,
+  // everything was in its new place already, and jumped there.)
+  let listWas = null; // {rows, pages}, before the change under way
+  // (Where something starts, and its middle down: on top, a split view's row isn't as tall as a tab,
+  // nor is a page's icon where it has none.)
+  const spotOf = r => ({ x: r.left, y: r.top + r.height / 2 });
+  // Where a page is in the list: its row there, its icon and its name (if the row has it).
+  const pageIn = tab => {
+    const row = tab.splitview ?? tab;
+    if (!tab.isConnected || tab.closing || !row.checkVisibility()) return null;
+    const one = row !== tab, name = one ? row.querySelector(".aether-split-name") : tab.querySelector(".tab-label-container");
+    const icon = tab.querySelector(".tab-icon-stack");
+    if (!icon || !name) return null;
+    const at = el => spotOf(el.getBoundingClientRect());
+    return { row, at: at(row), icon: at(icon), name: !one || shownIn(row) === tab ? at(name) : null, moves: { icon: one ? tab : icon, name } };
+  };
+  // (Tabs opened just now, for the split view, haven't been seen in the list: it's looked at without
+  // them. They come in where they are, scripts/tab-open.mjs.)
+  const unseen = new Set();
+  gBrowser.tabContainer.addEventListener("TabOpen", ({ target: tab }) => {
+    unseen.add(tab);
+    win.requestAnimationFrame(() => win.setTimeout(() => unseen.delete(tab), 0));
+  }, true);
+  const listAboutToChange = tabs => {
+    if (flying || restoring || reducedMotion.matches || !win.gBrowserInit?.delayedStartupFinished) return;
+    const without = [...unseen].filter(tab => tab.isConnected && !tab.splitview);
+    for (const tab of without) tab.style.display = "none";
+    listWas ??= { rows: new Map([...listNow()].map(([el, r]) => [el, spotOf(r)])), pages: new Map() };
+    for (const tab of tabs) if (!listWas.pages.has(tab)) listWas.pages.set(tab, unseen.has(tab) ? null : pageIn(tab));
+    for (const tab of without) tab.style.removeProperty("display");
+  };
+  const glideChange = ({ rows, pages }) => {
+    // (All of it measured before any of it moves.)
+    const now = new Map([...pages.keys()].map(tab => [tab, pageIn(tab)]));
+    // (A row that's new, a split view's or a tab's own again, comes from the one its page was in.)
+    for (const named of [true, false]) {
+      for (const [tab, page] of now) {
+        if (page && pages.get(tab) && !rows.has(page.row) && (page.name || !named)) rows.set(page.row, pages.get(tab).at);
+      }
+    }
+    const from = new Map();
+    for (const [el, was] of rows) {
+      if (!el.isConnected || !el.checkVisibility() || (el.localName === "tab" && el.splitview)) continue;
+      const { x, y } = spotOf(el.getBoundingClientRect());
+      from.set(el, [was.x - x, was.y - y]);
+    }
+    // (With its pages on their way too, the list goes as they do, and sets off with them.)
+    const timing = stage.going ? { duration: TRAVEL, easing: CALM } : { duration: 340, easing: SPRING };
+    const glide = (el, dx, dy) => {
+      if (Math.abs(dx) >= 1 || Math.abs(dy) >= 1) stage.along(el.animate([{ translate: `${dx}px ${dy}px` }, { translate: "0 0" }], { ...timing, composite: "add", fill: "backwards" }));
+    };
+    for (const [el, [dx, dy]] of from) glide(el, dx, dy);
+    for (const [tab, page] of now) {
+      const before = pages.get(tab);
+      if (!page || !before) continue;
+      // (Less what its row does.)
+      const [rx, ry] = from.get(page.row) ?? [0, 0];
+      glide(page.moves.icon, before.icon.x - page.icon.x - rx, before.icon.y - page.icon.y - ry);
+      if (!page.name) continue;
+      if (before.name) glide(page.moves.name, before.name.x - page.name.x - rx, before.name.y - page.name.y - ry);
+      else page.moves.name.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200, easing: "ease-out" });
     }
   };
   const fly = (el, from, duration = 460) => {
@@ -612,6 +683,7 @@ export function init(win) {
   const KEY = "aether-split-layout"; // kept with the tabs (SessionStore)
   // Its panes: one closing has left it already (its tab goes a moment later, scripts/tab-close.mjs).
   const openIn = sv => ordered(sv).filter(tab => !tab.closing);
+  const panelOf = tab => doc.getElementById(tab.linkedPanel);
   const layoutOf = sv => {
     const n = openIn(sv).length;
     if (n === 1) return ALONE;
@@ -622,11 +694,13 @@ export function init(win) {
   const going = panel => panel?.classList.contains("aether-going"); // (dissolving away, scripts/tab-open.mjs)
   // Each split view's tabs, and the panes of the one showing, take their place in its layout.
   const arrange = () => {
-    // (A split view made or separated, or a tab joining or leaving one, a row more or fewer in the
-    // list: the rows under it glide, unless it's flying to or from its tile, which glides them itself.)
+    // (The list's rows glide as it changes, unless a split view is flying to or from its tile, which
+    // glides them itself.)
     // (With no split views at all, little to do: the list's rows aren't measured on every tab switch.)
     const anySplit = !!doc.querySelector("tab-split-view-wrapper, .aether-pinned-split, #tabbrowser-tabpanels[aether-layout]");
-    const rowsBefore = !anySplit || flying || restoring || reducedMotion.matches ? null : listNow();
+    const was = listWas;
+    listWas = null;
+    const rowsBefore = was || !anySplit || flying || restoring || reducedMotion.matches ? null : listNow();
     for (const el of doc.querySelectorAll("[aether-pane]")) {
       if (el.closest?.("tab-split-view-wrapper") || el.classList.contains("split-view-panel")) continue;
       el.removeAttribute("aether-pane");
@@ -641,7 +715,7 @@ export function init(win) {
         const saved = sv.tabs[0] && SessionStore.getCustomTabValue(sv.tabs[0], KEY);
         if (saved) sv.setAttribute("aether-layout", saved);
       }
-      sv.style.setProperty("--aether-split-count", sv.tabs.length);
+      sv.style.setProperty("--aether-split-count", openIn(sv).length);
       for (const tab of sv.tabs) if (tab.closing) doc.getElementById(tab.linkedPanel)?.removeAttribute("aether-pane");
       openIn(sv).forEach((tab, i) => {
         tab.setAttribute("aether-pane", PANES[i]);
@@ -692,7 +766,8 @@ export function init(win) {
     shade(layout ? openIn(active).length : 0);
     movePanes();
     gutters(active, layout);
-    if (rowsBefore) glideList(rowsBefore);
+    if (was && !flying) glideChange(was);
+    else if (rowsBefore) glideList(rowsBefore);
   };
   // Where the pages on show are on the page area, in px, as styles/aether.css lays them out: the split
   // view's panes, or the page you're on.
@@ -724,13 +799,18 @@ export function init(win) {
   // The pages on show changed: a split view made, a page joining it or leaving it, another layout, two
   // panes swapped. They go to their new places as pictures of them (scripts/pane-stage.mjs), all on
   // one calm spring, set off together: a page joining comes in from the edge it's at, pushing those
-  // already there into their smaller places; one leaving is pushed out the same way, as those that
-  // stay take its room (or, between two, they close over it). A change while they're on their way
+  // already there into their smaller places; one leaving sinks away where it is, as those that stay
+  // take its room over it. A change while they're on their way
   // takes them on from where they are, at the speed they have.
   const stage = paneStage(win);
   let panes = new Map(); // tab -> its place, as they were last
   let picked = null; // the tab you were on then
   let asked = null; // {was, picked} before a change whose pictures are still on their way
+  // (Ended before it set off, the page area resized: the next one sets off from where they are by then.)
+  const stopped = () => {
+    asked = null;
+    stage.end();
+  };
   const moves = () => !reducedMotion.matches && !restoring && win.gBrowserInit?.delayedStartupFinished && !doc.documentElement.hasAttribute("inDOMFullscreen");
   const same = (a, b) => a.size === b.size && [...a].every(([tab, place]) => b.has(tab) && alike(place, b.get(tab)));
   // About to change, before Firefox has made anything of it: the pages on show stay as they are till
@@ -783,13 +863,12 @@ export function init(win) {
         trips.push({ tab, from: was.get(tab) ?? to, to, level, lit: lit(tab) });
         continue;
       }
-      const off = pushed(to, now, was);
-      trips.push({ tab, from: off ?? to, to, joins: true, still: off?.still, fades: off ? null : [0, 1], level: off?.still ? 1 : level, lit: tab === picked });
+      const off = pushed(to, now, was), pushes = off && !off.still;
+      trips.push({ tab, from: pushes ? off : to, to, joins: true, role: pushes ? "joins" : "rises", level: pushes ? 4 : 0, lit: tab === picked });
     }
     for (const [tab, place] of was) {
       if (now.has(tab)) continue;
-      const to = pushed(place, was, now);
-      trips.push({ tab, from: place, to: to ?? place, leaves: true, still: to?.still, fades: to ? null : [1, 0], level: 1, lit: lit(tab) });
+      trips.push({ tab, from: place, to: place, leaves: true, level: 0, lit: lit(tab) });
     }
     // (A change nothing told of beforehand: held now, before it's drawn.)
     for (const { tab, from: place, joins } of trips) if (!joins) stage.hold(tab, place);
@@ -903,6 +982,27 @@ export function init(win) {
     if (!tabpanels.contains(event.relatedTarget)) setNear(null);
   }, true);
 
+  // Whether compact mode's sidebar or toolbar is out over a pane's bar.
+  const covered = bar => {
+    const root = doc.documentElement;
+    if (!root.hasAttribute("aether-compact") || !root.hasAttribute("aether-over")) return false;
+    const over = doc.getElementById(root.hasAttribute("aether-vertical") ? "sidebar-container" : "navigator-toolbox").getBoundingClientRect();
+    const at = bar.getBoundingClientRect();
+    return over.right > at.left && over.left < at.right && over.bottom > at.top && over.top < at.bottom;
+  };
+  // A pane's bar opens for a moment, to be seen. (Not under compact mode's own, whose glass its
+  // buttons showed through: once that one's gone, and only while it is.)
+  const hint = (bar, tries = 40) => {
+    if (!bar.isConnected || !tries) return;
+    if (covered(bar)) return void win.setTimeout(hint, 250, bar, tries - 1);
+    bar.setAttribute("aether-hint", "");
+    const start = win.performance.now();
+    const look = () => {
+      if (win.performance.now() - start < 1800 && !covered(bar)) win.setTimeout(look, 100);
+      else bar.removeAttribute("aether-hint");
+    };
+    look();
+  };
   const bars = () => {
     const active = gBrowser.selectedTab?.splitview;
     for (const bar of doc.querySelectorAll(".aether-pane-bar")) {
@@ -918,13 +1018,8 @@ export function init(win) {
         stack.append(bar);
       }
       bar.querySelector(".aether-pane-add").hidden = active.tabs.length >= 4;
-      // A split view just made: its bars open for a moment, to be seen, once its panes are in place.
-      if (newSplits.has(active)) {
-        stage.over().then(() => {
-          bar.setAttribute("aether-hint", "");
-          win.setTimeout(() => bar.removeAttribute("aether-hint"), 1800);
-        });
-      }
+      // (A split view just made: once its panes are in place.)
+      if (newSplits.has(active)) stage.over().then(() => hint(bar));
     }
     newSplits.delete(active);
   };
@@ -932,10 +1027,14 @@ export function init(win) {
   Splits.aetherFirefoxAddTabs ??= Splits.addTabs;
   Splits.aetherFirefoxUnsplit ??= Splits.unsplitTabs;
   Splits.addTabs = function (tabs, options) {
-    if (!options?.isSessionRestore && [...this.tabs, ...tabs].includes(gBrowser.selectedTab)) aboutToChange();
+    if (!options?.isSessionRestore) {
+      listAboutToChange([...this.tabs, ...tabs]);
+      if ([...this.tabs, ...tabs].includes(gBrowser.selectedTab)) aboutToChange();
+    }
     return this.aetherFirefoxAddTabs(tabs, options);
   };
   Splits.unsplitTabs = function (...args) {
+    listAboutToChange(this.tabs);
     if (this === gBrowser.selectedTab?.splitview) aboutToChange();
     return this.aetherFirefoxUnsplit(...args);
   };
@@ -947,6 +1046,7 @@ export function init(win) {
   const newSplits = new WeakSet();
   const firefoxSplit = gBrowser.addTabSplitView;
   gBrowser.addTabSplitView = function (...args) {
+    listAboutToChange(args[0] ?? []);
     const sv = firefoxSplit.apply(this, args);
     if (sv && !restoring && !args[1]?.aetherQuiet) newSplits.add(sv);
     return sv;
@@ -1007,31 +1107,76 @@ export function init(win) {
         win.requestAnimationFrame(() => doc.getElementById(tab.linkedPanel)?.querySelector(".aether-pane-grip")?.focus());
       }
     });
-    // Dragging the grip: the pane under the mouse lights up; let go over it, and they swap.
+    // Dragged by its grip, the page is picked up and goes where the pointer does; over another pane, the
+    // two change places, that one gliding out from under it. Let go of, it lands in its place; Esc puts
+    // it all back.
     grip.addEventListener("pointerdown", event => {
       if (event.button !== 0) return;
       event.preventDefault();
       grip.setPointerCapture(event.pointerId);
-      const panel = doc.getElementById(tab.linkedPanel);
-      panel.setAttribute("aether-pane-moving", "");
-      let target = null;
-      const over = e => {
-        const el = doc.elementsFromPoint(e.clientX, e.clientY).find(x => x.classList?.contains("split-view-panel-active"));
-        const next = el && el !== panel ? gBrowser.getTabForBrowser(el.querySelector("browser")) : null;
+      const sv = tab.splitview, order = ordered(sv), area = tabpanels.getBoundingClientRect(), panel = panelOf(tab);
+      const from = [event.clientX, event.clientY];
+      let picked = false, waiting = false, last = event, target = null;
+      const under = e => [...placesNow()].find(([, p]) => {
+        const x = e.clientX - area.left, y = e.clientY - area.top;
+        return x >= p.x && x < p.x + p.w && y >= p.y && y < p.y + p.h;
+      })?.[0];
+      // (With no animations, the pane it would change places with is outlined, till it's let go of.)
+      const aim = next => {
         if (next === target) return;
-        target && doc.getElementById(target.linkedPanel)?.removeAttribute("aether-pane-target");
+        target && panelOf(target)?.removeAttribute("aether-pane-target");
         target = next;
-        target && doc.getElementById(target.linkedPanel)?.setAttribute("aether-pane-target", "");
+        target && panelOf(target)?.setAttribute("aether-pane-target", "");
+      };
+      const look = () => {
+        const next = under(last);
+        if (picked === "plain") aim(next === tab ? null : next);
+        else if (stage.holding && next && next !== tab) swap(tab, next);
+      };
+      const over = e => {
+        last = e;
+        const by = [e.clientX - from[0], e.clientY - from[1]];
+        if (!picked) {
+          if (Math.hypot(...by) < 4) return;
+          picked = moves() ? "up" : "plain";
+          if (picked === "plain") panel.setAttribute("aether-pane-moving", "");
+          else waiting = stage.pick(tab, placesNow(), [from[0] - area.left, from[1] - area.top]).then(up => {
+            waiting = false;
+            if (!last || (!up && stage.busy)) return;
+            // (A page too busy to have its picture taken stays where it is till it's let go of.)
+            if (!up) {
+              picked = "plain";
+              panel.setAttribute("aether-pane-moving", "");
+            }
+            look();
+          });
+        }
+        stage.carry(...by);
+        look();
       };
       const done = e => {
-        grip.removeEventListener("pointermove", over);
+        if (!last) return;
+        const next = e.type === "pointerup" && picked && under(e), held = stage.holding;
+        for (const [type, on] of [["pointermove", over], ["pointerup", done], ["pointercancel", done], ["lostpointercapture", done]]) grip.removeEventListener(type, on);
+        win.removeEventListener("keydown", onKey, true);
+        last = null;
+        aim(null);
         panel.removeAttribute("aether-pane-moving");
-        target && doc.getElementById(target.linkedPanel)?.removeAttribute("aether-pane-target");
-        if (e.type === "pointerup" && target) swap(tab, target);
+        if (!picked) return;
+        if (waiting) stopped();
+        // (Let go of before it was off the page.)
+        if (!held && next && next !== tab) return swap(tab, next);
+        if (held) stage.drop([...placesNow()].map(([each, to]) => ({ tab: each, from: to, to, level: 2, lit: each === gBrowser.selectedTab })));
       };
-      grip.addEventListener("pointermove", over);
-      grip.addEventListener("pointerup", done, { once: true });
-      grip.addEventListener("pointercancel", done, { once: true });
+      const onKey = e => {
+        if (e.key !== "Escape") return;
+        e.preventDefault();
+        e.stopPropagation();
+        if (stage.holding && tab.splitview === sv) rearrange(sv, () => setOrder(order.filter(each => each.splitview === sv)));
+        done(e);
+      };
+      for (const [type, on] of [["pointermove", over], ["pointerup", done], ["pointercancel", done], ["lostpointercapture", done]]) grip.addEventListener(type, on);
+      win.addEventListener("keydown", onKey, true);
     });
     return bar;
   };
@@ -1111,7 +1256,7 @@ export function init(win) {
         tracks[index + 1] = pair - first;
         tracks[index] = first;
         saveSizes(sv, sizes);
-        stage.end();
+        stopped();
         panes = placesNow();
         arrange();
         // (The same divider, made again, keeps the focus.)
@@ -1135,7 +1280,7 @@ export function init(win) {
   const resize = (event, el, sv, layout, axis, index) => {
     if (event.button !== 0) return;
     event.preventDefault();
-    stage.end();
+    stopped();
     el.setPointerCapture(event.pointerId);
     el.setAttribute("dragging", "");
     const sizes = sizesOf(sv, layout);
@@ -1169,7 +1314,7 @@ export function init(win) {
   // mode): the dividers follow the panes, a frame later (once they've been laid out).
   let regutter = 0, areaWas = null;
   new win.ResizeObserver(([{ contentRect: { width, height } }]) => {
-    if (areaWas && (Math.abs(areaWas.width - width) > 1 || Math.abs(areaWas.height - height) > 1)) stage.end();
+    if (areaWas && (Math.abs(areaWas.width - width) > 1 || Math.abs(areaWas.height - height) > 1)) stopped();
     areaWas = { width, height };
     win.cancelAnimationFrame(regutter);
     regutter = win.requestAnimationFrame(() => {

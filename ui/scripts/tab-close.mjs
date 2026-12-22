@@ -48,7 +48,11 @@ export function init(win) {
   // Whether a tab's closing was asked to move (a click on its ✕, Ctrl+W), as Firefox asks it.
   gBrowser.removeTab = function (tab, options = {}) {
     if (tab) tab.aetherCloseMoves = options.animate === true;
-    return firefoxRemove.call(this, tab, options);
+    const done = firefoxRemove.call(this, tab, options);
+    // (With tabs on top Firefox takes a closing tab away once it has shrunk to nothing, which a split
+    // view's, an icon in its row, never does: it stayed there for good. It goes as in the sidebar.)
+    if (tab?.closing && tab.isConnected && tab.splitview && !tabs.verticalMode && !closing.has(tab)) this._endRemoveTab(tab);
+    return done;
   };
 
   gBrowser._endRemoveTab = function (tab, ...rest) {
@@ -60,11 +64,11 @@ export function init(win) {
     }
     // (Not when it's the last tab, closing the window or making way for a new one.)
     const [closesWindow, opensTab] = tab?._endRemoveArgs ?? [];
-    const moves = tab?.aetherCloseMoves && tabs.verticalMode && !reducedMotion.matches && !tab.pinned
+    const moves = tab?.aetherCloseMoves && (tabs.verticalMode || tab.splitview) && !reducedMotion.matches && !tab.pinned
       && !closesWindow && !opensTab && tab.isConnected && tab.checkVisibility() && closing.size < 3;
     if (!moves) return firefoxEnd.call(this, tab, ...rest);
-    // (A pane of a split view: its row stays, so nothing under it moves.)
-    const animations = going(tab, !tab.splitview);
+    // (A pane of a split view: its row stays, and what's after its icon there closes up.)
+    const animations = tab.splitview ? [...going(tab, false), ...closingUp(tab)] : going(tab);
     closing.set(tab, animations);
     win.setTimeout(() => {
       if (!closing.has(tab)) return; // gone already
@@ -91,6 +95,18 @@ export function init(win) {
       // Added to any other glide they're in (a pinned tab's, a workspace's), not in place of it.
       ...under.map(el => el.animate([{ translate: `0 ${-distance}px` }], { duration: DURATION, easing: SPRING, fill: "forwards", composite: "add" })),
     ];
+  }
+
+  // In a split view's row, the icons and the name after a closing page's icon glide to where it was.
+  function closingUp(tab) {
+    const at = tab.getBoundingClientRect(), rtl = win.RTL_UI;
+    const after = [...tab.splitview.querySelectorAll(":scope > .tabbrowser-tab, .aether-split-name")]
+      .filter(el => el !== tab && !closing.has(el) && el.checkVisibility())
+      .map(el => [el, el.getBoundingClientRect()])
+      .filter(([, r]) => (rtl ? r.right <= at.left + 1 : r.left >= at.right - 1));
+    if (!after.length) return [];
+    const by = rtl ? at.right - Math.max(...after.map(([, r]) => r.right)) : at.left - Math.min(...after.map(([, r]) => r.left));
+    return after.map(([el]) => el.animate([{ translate: `${by}px 0` }], { duration: DURATION, easing: SPRING, fill: "forwards", composite: "add" }));
   }
 
   // A split view's row closing whole (its ✕, a middle click: scripts/split-view.mjs) goes the same

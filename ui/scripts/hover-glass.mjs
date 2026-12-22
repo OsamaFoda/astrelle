@@ -97,13 +97,144 @@ export function init(win) {
   const measure = () => {
     const el = bar(), at = rest(el), style = win.getComputedStyle(el);
     const radius = ["TopLeft", "TopRight", "BottomRight", "BottomLeft"].map(corner => style[`border${corner}Radius`]).join(" ");
-    return (where = { el, at, radius, under: pagesUnder(at) });
+    where = { el, at, radius, under: pagesUnder(at) };
+    placeGaps();
+    return where;
   };
+  // The gaps between a split view's pages: no page there to blur itself, so the window showed through
+  // the bar, a thin line in its glass. A small picture of each goes under the bar's frost (aether.css:
+  // --aether-hover-gaps), sliding with it: what a blur would show there, each page's edge carried on
+  // to the middle of the gap, and blurred with what's beside it. Drawn over the gap, and where the
+  // pages' round corners leave it wider; the pages' own glass is left as it is. Taken in a quiet
+  // moment, and while the bar is out as its pictures are: less and less often while it stays the same.
+  let gaps = []; // {x, y, w, h (in the window), pages, canvas}
+  let staged = false; // (pictures of the pages are on their way over them, scripts/pane-stage.mjs)
+  const GAPS = 1000; // ms: at the most often (a video beside one: a colour in a blur, it can be that late)
+  let gapsEvery = GAPS, gapsDue = 0, gapsPrint = "", gapsSoon = 0, gapsBusy = false;
+  const gapsUnder = ({ at, under }) => {
+    const found = [];
+    for (const a of under) {
+      for (const b of under) {
+        const p = a.page, q = b.page, radius = parseFloat(win.getComputedStyle(a.browser.closest(".split-view-panel") ?? a.browser).borderTopLeftRadius) || 0;
+        const beside = q.left >= p.right && q.left - p.right < 20, below = q.top >= p.bottom && q.top - p.bottom < 20;
+        if (beside === below) continue;
+        const [x1, x2] = beside ? [p.right - radius, q.left + radius] : [Math.max(p.left, q.left), Math.min(p.right, q.right)];
+        const [y1, y2] = beside ? [Math.max(p.top, q.top), Math.min(p.bottom, q.bottom)] : [p.bottom - radius, q.top + radius];
+        const x = Math.max(x1, at.left), y = Math.max(y1, at.top), w = Math.min(x2, at.right) - x, h = Math.min(y2, at.bottom) - y;
+        if (w >= 1 && h >= 1) found.push({ x, y, w, h, beside, radius, pages: [a, b] });
+      }
+    }
+    return found;
+  };
+  const showGaps = () => {
+    const el = bar(), at = where?.at;
+    const list = staged || !at ? [] : gaps.filter(gap => gap.canvas);
+    const value = list.map(({ x, y, w, h, id }) => `-moz-element(#${id}) ${x - at.left - el.clientLeft}px ${y - at.top - el.clientTop}px / ${w}px ${h}px no-repeat`).join(", ");
+    for (const each of [sidebar, toolbox]) {
+      const now = each === el ? value : "";
+      if (each.style.getPropertyValue("--aether-hover-gaps") === now) continue;
+      if (now) each.style.setProperty("--aether-hover-gaps", now);
+      else each.style.removeProperty("--aether-hover-gaps");
+    }
+  };
+  // (Moved, or a little longer or shorter, their pictures go with them till there are new ones.)
+  const placeGaps = () => {
+    const old = gaps;
+    gaps = wanted() && liveWanted() ? gapsUnder(where) : [];
+    gaps.forEach((gap, i) => {
+      gap.id = `aether-hover-gap-${i}`;
+      if (old[i] && Math.abs(old[i].w - gap.w) < 10 && Math.abs(old[i].h - gap.h) < 10) gap.canvas = old[i].canvas;
+    });
+    if (gaps.some(gap => !gap.canvas)) gapsLater();
+    if (old.length || gaps.length) showGaps();
+  };
+  const drawGap = (gap, pictures) => {
+    const { x, y, w, h, beside, radius, pages } = gap, pad = BLUR * 3, [a, b] = pages.map(({ page }) => page);
+    const small = doc.createElementNS("http://www.w3.org/1999/xhtml", "canvas"), soft = small.cloneNode(), drawn = small.cloneNode();
+    small.width = soft.width = Math.ceil(w * SCALE) + 2 * pad;
+    small.height = soft.height = Math.ceil(h * SCALE) + 2 * pad;
+    const flatly = small.getContext("2d"), X = left => (left - x) * SCALE + pad, Y = top => (top - y) * SCALE + pad;
+    // (Their last line of pixels but one: the last can be only partly the page.)
+    const [first, second] = pages.map(({ browser }) => pictures.get(browser));
+    if (beside) {
+      const middle = X((a.right + b.left) / 2);
+      flatly.drawImage(second, 1, 0, 1, second.height, middle, Y(b.top), X(b.left) + 1 - middle, second.height);
+      flatly.drawImage(first, first.width - 2, 0, 1, first.height, X(a.right) - 1, Y(a.top), middle - X(a.right) + 1, first.height);
+    } else {
+      const middle = Y((a.bottom + b.top) / 2);
+      flatly.drawImage(second, 0, 1, second.width, 1, X(b.left), middle, second.width, Y(b.top) + 1 - middle);
+      flatly.drawImage(first, 0, first.height - 2, first.width, 1, X(a.left), Y(a.bottom) - 1, first.width, middle - Y(a.bottom) + 1);
+    }
+    flatly.save();
+    flatly.beginPath();
+    if (beside) flatly.rect(0, 0, X(a.right), small.height), flatly.rect(X(b.left), 0, small.width, small.height);
+    else flatly.rect(0, 0, small.width, Y(a.bottom)), flatly.rect(0, Y(b.top), small.width, small.height);
+    flatly.clip();
+    flatly.drawImage(first, X(a.left), Y(a.top));
+    flatly.drawImage(second, X(b.left), Y(b.top));
+    flatly.restore();
+    // Past the pages' ends, their ends carried on.
+    const [from, to] = beside ? [Y(Math.max(a.top, b.top)), Y(Math.min(a.bottom, b.bottom))] : [X(Math.max(a.left, b.left)), X(Math.min(a.right, b.right))];
+    const start = Math.ceil(from) + 1, finish = Math.floor(to) - 2, long = beside ? small.height : small.width;
+    const carry = (line, at, by) => (beside ? flatly.drawImage(small, 0, line, small.width, 1, 0, at, small.width, by) : flatly.drawImage(small, line, 0, 1, small.height, at, 0, by, small.height));
+    if (start > 0) carry(start, 0, start);
+    if (finish < long - 1) carry(finish, finish + 1, long - finish - 1);
+    const softly = soft.getContext("2d");
+    softly.filter = `blur(${BLUR}px)`;
+    softly.drawImage(small, 0, 0);
+    const scale = win.devicePixelRatio;
+    drawn.width = Math.round(w * scale);
+    drawn.height = Math.round(h * scale);
+    const drawing = drawn.getContext("2d");
+    drawing.scale(scale, scale);
+    drawing.drawImage(soft, pad, pad, w * SCALE, h * SCALE, 0, 0, w, h);
+    // (A pixel into the pages, over the line round each.)
+    drawing.globalCompositeOperation = "destination-out";
+    for (const page of [a, b]) {
+      drawing.beginPath();
+      drawing.roundRect(page.left - x + 1, page.top - y + 1, page.width - 2, page.height - 2, radius);
+      drawing.fill();
+    }
+    return { drawn, print: fingerprint(soft) };
+  };
+  async function takeGaps() {
+    if (gapsBusy || away || doc.hidden || !wanted() || !liveWanted() || moving()) return;
+    if (!where) measure();
+    const mine = gaps, browsers = [...new Set(mine.flatMap(gap => gap.pages.map(({ browser }) => browser)))];
+    if (!mine.length) return;
+    gapsBusy = true;
+    const giveUp = win.setTimeout(() => (gapsBusy = false), PATIENCE);
+    const pictures = new Map();
+    try {
+      await Promise.all(browsers.map(async browser => pictures.set(browser, await browser.browsingContext.currentWindowGlobal.drawSnapshot(null, SCALE, "white"))));
+      // (Other gaps by now, or the bar on its way, whose frames it would hold up: taken again.)
+      if (mine !== gaps && gaps.length !== mine.length || moving()) return void gapsLater();
+      const done = gaps.map(gap => drawGap(gap, pictures)), print = done.map(d => d.print).join();
+      const same = print === gapsPrint && gaps.every(gap => gap.canvas);
+      gapsEvery = same ? Math.min(RESTING, gapsEvery * 2) : GAPS;
+      gapsPrint = print;
+      if (same) return;
+      gaps.forEach((gap, i) => doc.mozSetImageElement(gap.id, (gap.canvas = done[i].drawn)));
+      showGaps();
+    } catch {
+      // A page that can't be drawn (still loading, or gone): next time.
+    } finally {
+      for (const picture of pictures.values()) picture.close();
+      win.clearTimeout(giveUp);
+      gapsBusy = false;
+      gapsDue = win.performance.now() + gapsEvery;
+    }
+  }
+  function gapsLater(ms = 100) {
+    win.clearTimeout(gapsSoon);
+    gapsSoon = win.setTimeout(() => win.requestIdleCallback(takeGaps, { timeout: 500 }), ms);
+  }
   const measured = () => (where?.el === bar() && where.under.every(({ browser }) => browser.isConnected) ? where : measure());
   const remeasure = () => {
     where = null;
     win.cancelIdleCallback(remeasuring);
     remeasuring = win.requestIdleCallback(() => wanted() && !moving() && measure(), { timeout: 500 });
+    gapsLater();
   };
 
   // The pages' own glass: browser → {id, live (its pane is drawn), answered, at (when asked)}.
@@ -137,16 +268,32 @@ export function init(win) {
     await Promise.all(running.map(a => a.ready.catch(() => {})));
     return asMoves(running);
   };
+  // How far the bar reaches past each side of a page (top, right, bottom, left): its glass goes no
+  // further than the page (scripts/page-glass.mjs), square where it's cut off.
+  const past = (at, page) => [page.top - at.top, at.right - page.right, at.bottom - page.bottom, page.left - at.left].map(by => Math.max(0, by));
+  const shape = (pane, radius, cut) => {
+    const [top, right, bottom, left] = cut;
+    pane.style.inset = cut.map(by => `${by}px`).join(" ");
+    pane.style.borderRadius = radius;
+    for (const [corner, off] of [["TopLeft", top || left], ["TopRight", top || right], ["BottomRight", bottom || right], ["BottomLeft", bottom || left]]) {
+      if (off) pane.style[`border${corner}Radius`] = "0";
+    }
+  };
   // A split view's pages change places as pictures of them (scripts/pane-stage.mjs), which don't have
   // the pages' own glass in them: the stage has a pane under the bar itself meanwhile, made and
   // moved as theirs are (scripts/page-glass.mjs). Without it the bar's frost was gone while they
   // were on their way.
-  let stage = null; // {on, mover, pane, moves}
+  // (And under it, the wallpaper's colour: between the pictures there's nothing on the stage, and with
+  // nothing blurred in, the glass was half see-through beside every gap, the pages' text sharp there.)
+  let stage = null; // {on, ground, mover, pane, moves}
   const stageGlass = (moves, { at, radius }) => {
     if (!stage) return;
-    const { on, mover, pane } = stage, area = on.getBoundingClientRect();
+    const { on, ground, mover, pane } = stage, area = on.getBoundingClientRect(), cut = past(at, area);
     Object.assign(mover.style, { left: `${at.left - area.left}px`, top: `${at.top - area.top}px`, width: `${at.width}px`, height: `${at.height}px` });
-    pane.style.borderRadius = radius;
+    shape(pane, radius, cut);
+    const [top, right, bottom, left] = cut;
+    Object.assign(ground.style, { left: `${at.left + left - area.left}px`, top: `${at.top + top - area.top}px`, width: `${at.width - left - right}px`, height: `${at.height - top - bottom}px` });
+    ground.hidden = !out() && !moving();
     for (const move of stage.moves) move.cancel();
     stage.moves = [];
     for (const part of [mover, pane]) for (const prop of ["transform", "translate", "opacity"]) part.style.removeProperty(prop);
@@ -161,16 +308,23 @@ export function init(win) {
       move.startTime = start - win.performance.timeOrigin;
       stage.moves.push(move);
     }
-    if (!on.contains(mover)) on.append(mover);
+    if (!on.contains(mover)) {
+      on.querySelector(".aether-stage-under").before(ground);
+      on.append(mover);
+    }
   };
-  win.aetherBarOver = () => wanted() && out();
   win.aetherStageGlass = on => {
+    if (!on) haveLeft();
+    staged = !!on;
+    showGaps();
+    if (!on) gapsLater();
     if (!on || !wanted() || !liveWanted()) return void (stage = null);
-    const mover = doc.createElementNS("http://www.w3.org/1999/xhtml", "div"), pane = mover.cloneNode();
+    const mover = doc.createElementNS("http://www.w3.org/1999/xhtml", "div"), pane = mover.cloneNode(), ground = mover.cloneNode();
+    ground.className = "aether-stage-ground";
     mover.className = "aether-stage-glass";
     pane.style.backdropFilter = `blur(${PANE_BLUR}px)`;
     mover.append(pane);
-    stage = { on, mover, pane, moves: [] };
+    stage = { on, ground, mover, pane, moves: [] };
     stageGlass(moving() ? asMoves(slidesOf(bar())) : out() ? [] : parked(), measured());
   };
   // Each page under the bar is asked for its pane (sliding with the bar, or where it rests), and
@@ -179,13 +333,7 @@ export function init(win) {
   const showPanes = (moves = [], { at, radius, under } = moves.length ? measured() : measure()) => {
     const live = bar().hasAttribute("aether-hover-live");
     stageGlass(moves, { at, radius });
-    // (A page you've just left keeps its pane while it stays under the new one, as you switch,
-    // scripts/tab-open.mjs: put away at once, it showed sharp under the sidebar meanwhile.)
-    for (const browser of [...panes.keys()]) {
-      if (under.some(u => u.browser === browser)) continue;
-      if (browser.closest(".aether-going")) leaving.add(browser);
-      else hidePane(browser);
-    }
+    for (const browser of [...panes.keys()]) if (!under.some(u => u.browser === browser)) leave(browser);
     for (const { browser, page } of under) {
       const id = ++asks;
       if (!panes.has(browser)) {
@@ -194,16 +342,26 @@ export function init(win) {
       }
       panes.set(browser, { id, live: panes.has(browser) ? panes.get(browser).live : live, answered: false, at: win.performance.now() });
       glass ??= pageGlass(win, answered, sliding);
-      glass.show(browser, { id, x: at.left - page.left, y: at.top - page.top, width: at.width, height: at.height, radius, blur: PANE_BLUR, zoom: browser.fullZoom || 1, moves });
+      glass.show(browser, { id, x: at.left - page.left, y: at.top - page.top, width: at.width, height: at.height, cut: past(at, page), radius, blur: PANE_BLUR, zoom: browser.fullZoom || 1, moves });
     }
     lookLive();
   };
+  // A page no longer under it keeps its pane while it's still to be seen there: one you've just left,
+  // under the new one as you switch (scripts/tab-open.mjs), or one out of a split view, till there's a
+  // picture of it (scripts/pane-stage.mjs). (Put away at once, it showed sharp under the bar meanwhile.)
   const leaving = new Set();
-  win.addEventListener("AstrelleDissolved", () => {
+  const stillSeen = browser => browser.closest(".aether-going, .aether-held");
+  const leave = browser => (stillSeen(browser) ? leaving.add(browser) : hidePane(browser));
+  const haveLeft = () => {
+    if (!leaving.size) return;
     const under = panes.size ? measured().under : [];
-    for (const browser of leaving) if (!under.some(u => u.browser === browser)) hidePane(browser);
-    leaving.clear();
-  });
+    for (const browser of [...leaving]) {
+      if (stillSeen(browser)) continue;
+      leaving.delete(browser);
+      if (!under.some(u => u.browser === browser)) hidePane(browser);
+    }
+  };
+  win.addEventListener("AstrelleDissolved", haveLeft);
   const notLive = () => {
     for (const el of [sidebar, toolbox]) el.removeAttribute("aether-hover-live");
   };
@@ -293,11 +451,12 @@ export function init(win) {
     return !pane?.live && (!pane || pane.answered || win.performance.now() - pane.at > ANSWER);
   });
   // The window resized, or the page zoomed: the bar rests somewhere else over it.
-  let relaying = 0;
+  let relaying = 0, unsettled = false; // (and whether it was wanted as the bar was sliding)
   function relayout() {
     if (relaying) return;
     relaying = win.requestAnimationFrame(() => {
       relaying = 0;
+      unsettled = moving();
       if (panes.size && wanted() && out() && !moving()) showPanes();
       else if (wanted() && !moving()) measure();
     });
@@ -360,6 +519,8 @@ export function init(win) {
     await Promise.all(el.getAnimations().filter(a => a.transitionProperty).map(a => a.finished.catch(() => {})));
     if (mine !== slides) return;
     if (coming) unbridge();
+    // (The pages under it changed size meanwhile: their glass is cut to what they were.)
+    if (unsettled) relayout();
     every = EVERY;
     due = 0;
     returning = root.hasAttribute("aether-hover-backdrop");
@@ -386,6 +547,7 @@ export function init(win) {
     returning = false;
     unbridge();
     const wasLive = panes.size > 0;
+    gapsLater(500);
     hold(false);
     if (wasLive || !root.hasAttribute("aether-hover-backdrop")) takeQuietly(wasLive);
     if (!fading) return;
@@ -538,6 +700,7 @@ export function init(win) {
       await snapshot();
       due = win.performance.now() + every;
     }
+    if (gaps.length && !staged && win.performance.now() >= gapsDue) takeGaps();
     if (!away && !timer) timer = win.setTimeout(keepUp, EVERY);
   };
   // (Coming back to the window with the bar out.)
@@ -552,7 +715,8 @@ export function init(win) {
   const nudge = () => {
     if (!timer) return;
     every = EVERY;
-    due = 0;
+    gapsEvery = GAPS;
+    due = gapsDue = 0;
   };
   // Hidden, another page under it: its picture is taken in a quiet moment (once it has drawn).
   let quietly = 0;
@@ -575,6 +739,7 @@ export function init(win) {
     onStateChange(webProgress, request, flags) {
       if (!(flags & Ci.nsIWebProgressListener.STATE_STOP)) return;
       nudge();
+      if (webProgress.isTopLevel && gaps.length) gapsLater();
       if (webProgress.isTopLevel && wanted() && !out() && !root.hasAttribute("aether-hover-backdrop")) takeQuietly();
     },
     onLocationChange(webProgress, request, location, flags) {
@@ -624,15 +789,14 @@ export function init(win) {
     else keepUp(); // gone meanwhile: its picture goes too
   });
   win.addEventListener("unload", () => hidePanes(), { once: true });
-  // A tab closing: its page is let go of. Not the one you were on, though, till it's gone from sight:
-  // it stays a moment under the page you go to, till that comes in over it (scripts/tab-open.mjs),
-  // its pane with it. (Put away as the tab closed, it showed through the bar sharp meanwhile,
-  // closing tabs quickly.)
+  // A tab closing: its page is let go of, once it's gone from sight.
   win.gBrowser.tabContainer.addEventListener("TabClose", event => {
     const browser = event.target.linkedBrowser;
     if (!panes.has(browser)) return;
-    if (browser.closest(".aether-going")) leaving.add(browser);
-    else goingElsewhere({ currentTarget: browser });
+    leave(browser);
+    // (Keeping its pane, it's still under the bar: the next page has none yet, and looked at now, the
+    // bar's glass went for a moment.)
+    if (!leaving.has(browser)) lookLive();
   });
   // Another tab under it: its page draws its own pane (the last page's goes with it). Over one that
   // can't, a fresh picture now, not in a moment, faded in over the last.
@@ -656,6 +820,8 @@ export function init(win) {
       hidePanes();
       notLive();
       wipe();
+      gaps = [];
+      showGaps();
     } else if (now && (!was || flipped)) {
       elsewhere();
     }

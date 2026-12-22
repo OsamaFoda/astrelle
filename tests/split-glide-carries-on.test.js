@@ -15,9 +15,13 @@ const keys = ["x", "y", "w", "h"];
 const time = f => document.timeline.currentTime - f.clock.start;
 const speed = (f, t) => keys.map(k => (f.boxAt(t + 1)[k] - f.boxAt(Math.max(t - 1, 0))[k]) / (t + 1 - Math.max(t - 1, 0)));
 // How far what's seen of a pane is from where it should be by now.
+const sizes = [];
 const off = f => {
   const clip = side => document.querySelector(`#aether-stage [aether-frame-of="${f.tab.linkedPanel}"] > .body.left${side}`).getBoundingClientRect();
-  const area = gBrowser.tabpanels.getBoundingClientRect(), box = f.boxAt(Math.max(time(f), 0));
+  // (Lying smaller or larger on its way, about its middle or, joining, the edge it pushes with.)
+  const area = gBrowser.tabpanels.getBoundingClientRect(), box = f.boxAt(Math.max(time(f), 0)), seen = clip(""), { size } = f.lieAt(time(f));
+  sizes.push(size);
+  if (Math.abs(size - 1) > 0.001) return Math.abs(clip(" > .right").right - seen.left - box.w * size);
   return Math.max(Math.abs(clip("").left - area.left - box.x), Math.abs(clip(" > .right").right - area.left - box.x - box.w));
 };
 // Changed as a pane's well on its way.
@@ -41,7 +45,8 @@ const change = async (tab, act, when = fast) => {
     drawn = Math.max(drawn, off(second));
     await frame();
   }
-  const jump = Math.max(...keys.map(k => Math.abs(was[k] - from[k])));
+  // (And lying as it was.)
+  const lay = first.lieAt(t), then = second.lieAt(0), jump = Math.max(...keys.map(k => Math.abs(was[k] - from[k])), ...Object.keys(lay).map(k => 100 * Math.abs(lay[k] - then[k])));
   const sameSpeed = keys.every((k, i) => Math.abs(v1[i] - v2[i]) <= Math.max(0.05, Math.abs(v1[i]) * 0.15));
   return { ok: jump < 0.5 && sameSpeed && (when !== fast || v1.some(v => Math.abs(v) > 0.2)) && drawn < 1.5, at: Math.round(t), jump: +jump.toFixed(3), before: v1.map(v => +v.toFixed(2)), after: v2.map(v => +v.toFixed(2)), drawn: +drawn.toFixed(2) };
 };

@@ -1302,12 +1302,15 @@ notification-message::before {
     left: 0;
   }
 
-  .aether-frame {
+  .aether-frame,
+  .aether-frame-high,
+  .aether-carrier {
     width: 0;
     height: 0;
   }
 
-  /* (Seen over the page area only, a page doesn't pass over the sidebar or the toolbar.) */
+  /* (Seen over the page area only, a page doesn't pass over the sidebar or the toolbar; nor, lifted,
+   * past where compact mode's glass ends.) */
   .aether-stage-under,
   .aether-stage-over {
     inset: 0;
@@ -1316,7 +1319,12 @@ notification-message::before {
 
   .aether-stage-over {
     overflow: clip;
-    overflow-clip-margin: 16px;
+  }
+
+  /* (With the page you have in your hand on it.) */
+  .aether-carrier {
+    z-index: 6;
+    will-change: translate;
   }
 
   /* What's in a frame, cut off at its edges, its corners in two thin bands. */
@@ -1341,6 +1349,23 @@ notification-message::before {
     outline: 1px solid var(--aether-line);
   }
 
+  /* Lifted over the others, it throws a shadow on them. */
+  .aether-frame-high .aether-frame-edges {
+    box-shadow: 0 8px 36px rgb(0 0 0 / 0.42);
+    outline: none;
+  }
+
+  .aether-frame-ground {
+    display: none;
+    inset: 0;
+  }
+
+  /* And under another, it's a little in the dark. */
+  .aether-frame-dark {
+    inset: 0;
+    background: #000;
+  }
+
   /* (As much of it as shows round a page.) */
   .aether-frame-ring {
     inset: 0;
@@ -1348,7 +1373,23 @@ notification-message::before {
     outline: 1px solid var(--aether-accent);
   }
 
-  /* Compact mode's bar over them: what's under it is blurred here (scripts/hover-glass.mjs). */
+  /* Compact mode's bar over them: what's under it is blurred here (scripts/hover-glass.mjs), over
+   * the wallpaper as one colour. (Drawn as it is, the theme's took the graphics card up to a third
+   * more work, for the thin gaps between the pages.) */
+  .aether-stage-ground,
+  .aether-frame-ground {
+    background: color-mix(in srgb, var(--p-wall-1) 18%, var(--aether-sky-2));
+
+    :root[aether-wallpaper="picture"] & {
+      background: var(--aether-wallpaper) center / cover no-repeat fixed;
+    }
+  }
+
+  /* (The window's own is under it.) */
+  &[aether-together] > :is(canvas, .aether-stage-ground) {
+    display: none;
+  }
+
   .aether-stage-glass {
     z-index: 9;
 
@@ -1540,6 +1581,11 @@ notification-message::before {
       display: none !important;
     }
 
+    /* (With tabs on top Firefox shows none for a page without one; here it's all there is of it.) */
+    .tab-icon-image:not([src], [busy]) {
+      display: block !important;
+    }
+
     &[selected] .tab-content::after {
       content: "";
       position: absolute;
@@ -1603,6 +1649,14 @@ notification-message::before {
 }
 
 #tabbrowser-tabs[orient="horizontal"] tab-split-view-wrapper[aether-one] {
+  /* (A page more or fewer: an icon wider or narrower, as its icons move. The tabs there change width
+   * this way, Firefox's own; not those in the row, which are icons at once.) */
+  transition: min-width 200ms ease-out, max-width 200ms ease-out;
+
+  > .tabbrowser-tab {
+    transition: none !important;
+  }
+
   margin-block: var(--tab-block-margin);
   padding-inline: calc(var(--tab-overflow-clip-margin, 2px) + var(--tab-inline-padding));
   min-height: var(--tab-min-height);
@@ -3172,7 +3226,8 @@ split-view-footer[aether-own-page] {
   }
 
   /* Live (scripts/page-glass.mjs): the page under it blurs itself, every frame, so the sidebar is
-   * only its frost over it, from the moment it starts to come in: it waits a moment to come
+   * only its frost over it (and over the gaps between a split view's pages, small pictures of what
+   * a blur would show there), from the moment it starts to come in: it waits a moment to come
    * (--aether-reveal-live, below), for the page to have its glass ready to come with it. A page
    * that's too busy to by then: its picture of the page covers its first frames, then fades, as it
    * slides on (above: aether-glass-bridge). Otherwise its picture is unseen (a picture taken as it
@@ -3180,7 +3235,7 @@ split-view-footer[aether-own-page] {
    * unseen: Firefox slides what can't be seen on the window's own thread, not the graphics card. */
   &[aether-liquid] #sidebar-container[aether-hover-live] {
     --aether-reveal: var(--aether-reveal-live);
-    background: linear-gradient(var(--aether-page-frost, var(--aether-frost)), var(--aether-page-frost, var(--aether-frost))) !important;
+    background: linear-gradient(var(--aether-page-frost, var(--aether-frost)), var(--aether-page-frost, var(--aether-frost))), var(--aether-hover-gaps, none) !important;
   }
 
   /* (The address bar riding on it waits with it.) */
@@ -3253,7 +3308,7 @@ split-view-footer[aether-own-page] {
 /* Live, as the sidebar is (above): waiting a moment to come, with the page's glass. */
 :root[aether-compact][aether-over][aether-liquid]:not([aether-vertical], [inFullscreen], [inDOMFullscreen]) #navigator-toolbox[aether-hover-live] {
   --aether-reveal: var(--aether-reveal-live);
-  background: linear-gradient(var(--aether-page-frost, var(--aether-frost)), var(--aether-page-frost, var(--aether-frost))) !important;
+  background: linear-gradient(var(--aether-page-frost, var(--aether-frost)), var(--aether-page-frost, var(--aether-frost))), var(--aether-hover-gaps, none) !important;
 
   &::after {
     visibility: hidden;
