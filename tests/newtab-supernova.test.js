@@ -1,7 +1,8 @@
 // timeout: 60
 // Supernova: the window has a picture of it, and the New Tab page draws it moving over that, where
 // the computer can (webgl.force-enabled asks for it here). It rests while the page isn't seen, and is
-// gone with another wallpaper, on battery saver and with reduced motion.
+// gone with another wallpaper, on battery saver and with reduced motion. A computer that can't draw it
+// (GitHub's, without a graphics driver) keeps the picture, and nothing's left lying on it.
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const until = async (what, ms = 9000) => {
   for (const end = performance.now() + ms; performance.now() < end; await wait(100)) if (await what()) return true;
@@ -22,6 +23,17 @@ const page = gBrowser.selectedBrowser.contentWindow;
 const canvas = () => page.document.getElementById("supernova");
 out.windowStill = document.documentElement.getAttribute("aether-wallpaper") === "picture";
 out.webgl = !!page.document.createElement("canvas").getContext("webgl2");
+if (!out.webgl) {
+  await wait(1500);
+  const root = page.document.documentElement;
+  out.pictureStays = !canvas() && !root.hasAttribute("aether-supernova") && !window.aetherSupernova?.players.size
+    && document.documentElement.style.getPropertyValue("--aether-wallpaper").includes("supernova-");
+  const others = errors.filter(e => !e.includes("Failed to create WebGL context")); // (only what's expected)
+  Services.console.unregisterListener(listener);
+  gBrowser.removeTab(tab, { animate: false });
+  for (const pref of [...Object.keys(set), "aether.wallpaper"]) Services.prefs.clearUserPref(pref);
+  return { ok: out.windowStill && out.pictureStays && !others.length, ...out, others };
+}
 out.shown = await until(() => canvas()?.hasAttribute("shown"));
 // Behind another tab, it asks for no frames; back in front, it goes on.
 let frames = 0;
