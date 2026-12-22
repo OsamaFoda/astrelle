@@ -11,8 +11,11 @@ import base64
 import io
 import os
 import shutil
+import tempfile
 
 from PIL import Image
+
+import icon
 
 import gi
 
@@ -42,8 +45,8 @@ WORDMARK = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 372 99"{fill}
 """
 
 
-def orb(size):
-    return GdkPixbuf.Pixbuf.new_from_file_at_size(ORB, size, size)
+def orb(size, path=ORB):
+    return GdkPixbuf.Pixbuf.new_from_file_at_size(path, size, size)
 
 
 def star(size):
@@ -81,8 +84,13 @@ def main():
     with open(os.path.join(OUT, "content/firefox-wordmark.svg"), "w") as f:
         f.write(WORDMARK.format(fill=' fill="context-fill #20123a"'))
 
-    # Windows and the Mac: the app icon at every size they ask for.
-    big = Image.open(io.BytesIO(orb(1024).save_to_bufferv("png", [], [])[1])).convert("RGBA")
+    # Windows and the Mac: the app icon at every size they ask for, with the star as big as it comes
+    # (the one in astrelle.svg is as big as the smaller sizes need).
+    with tempfile.NamedTemporaryFile("w", suffix=".svg") as f:
+        with open(icon.PICTURE, "rb") as picture:
+            f.write(icon.icon(picture.read()))
+        f.flush()
+        big = Image.open(io.BytesIO(orb(1024, f.name).save_to_bufferv("png", [], [])[1])).convert("RGBA")
     big.save(os.path.join(HERE, "app-icon-1024.png"))
     sizes = [(s, s) for s in (16, 20, 24, 32, 40, 48, 64, 96, 128, 256)]
     for name in ("firefox.ico", "document.ico", "newtab.ico", "newwindow.ico", "pbmode.ico"):
