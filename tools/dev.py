@@ -118,6 +118,8 @@ def start(width=1280, height=800, dark=None, show=False):
         f.write(f'user_pref("marionette.port", {port});\n')
         # No asking GitHub for a newer Astrelle (scripts/updates.mjs): tests reach no real sites.
         f.write('user_pref("aether.updates.check", false);\n')
+        # No Settings and Extensions pinned (scripts/own-pins.mjs), so tests count their own tabs only.
+        f.write('user_pref("aether.pins.removed", "settings,extensions");\n')
         # Nor Firefox for its video plug-ins: each fresh profile fetched Widevine (Google's, 10 MB and
         # more) and OpenH264 (Cisco's) 20 s after it started, on a connection paid by the gigabyte.
         # (Widevine also straight from Google's own update service, from a list Firefox carries.)

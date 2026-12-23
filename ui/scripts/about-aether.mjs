@@ -113,7 +113,8 @@ function addSection(win, page) {
   const jump = section => {
     if (!section) return;
     const go = () => frame.contentWindow?.aetherShowSection?.(section);
-    if (frame.contentDocument?.readyState === "complete") go();
+    // (Until its page has come, the frame holds a blank one, complete too.)
+    if (frame.contentWindow?.aetherShowSection) go();
     else frame.addEventListener("load", () => win.setTimeout(go, 300), { once: true });
   };
   const show = section => {
@@ -141,7 +142,10 @@ function addSection(win, page) {
   page.getElementById("searchInput")?.addEventListener("input", hide);
   // Opened at Astrelle's section: once Firefox has shown its own first.
   if (page.location.hash === "#astrelle") {
-    page.defaultView.addEventListener("load", () => win.setTimeout(() => show(win.aetherSettingsSection), 0), { once: true });
+    page.defaultView.addEventListener("load", () => win.setTimeout(() => {
+      show(win.aetherSettingsSection);
+      win.aetherSettingsSection = null; // (for this opening of it, not for one from its pinned tab)
+    }, 0), { once: true });
   }
 }
 

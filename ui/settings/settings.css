@@ -63,6 +63,109 @@
   font-size: 14px;
 }
 
+.masthead {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.masthead > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.show-around,
+.tour button {
+  flex: none;
+  padding: 8px 14px;
+  border: none;
+  border-radius: 10px;
+  background: var(--track);
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.18s ease, opacity 0.18s ease;
+}
+
+.show-around:hover,
+.tour button:hover:not(:disabled) {
+  background: var(--raised);
+}
+
+/* The tour: what the part under it is for. */
+.tour {
+  padding: 16px 18px 14px;
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--accent) 14%, var(--surface));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent);
+}
+
+.tour p {
+  margin: 0 0 14px;
+  min-height: 3em;
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.tour-foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.tour small {
+  flex: 1;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+.tour-dots {
+  display: flex;
+  gap: 4px;
+  margin-inline-end: 4px;
+}
+
+.tour-dots i {
+  width: 14px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--track);
+  transition: background-color 0.3s ease;
+}
+
+.tour-dots i[on] {
+  background: var(--accent);
+}
+
+.tour button.on,
+.tour button.on:hover {
+  background: var(--accent-button, var(--accent));
+  color: var(--on-accent, white);
+}
+
+.tour button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.tour button.x {
+  padding: 8px;
+  background: none;
+  line-height: 0;
+}
+
+.tour .x svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+}
+
 :focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;

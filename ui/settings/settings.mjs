@@ -119,12 +119,55 @@ function showPart(id, slide = true) {
   for (const p of parts) if (p !== part && !(moving && p === before)) p.hidden = true;
   part.hidden = false;
   shownPart = part;
+  tell();
 }
 new ResizeObserver(() => {
   const tab = tabs.find(t => t.hasAttribute("current"));
   if (tab && !lens.getAnimations().length) placeLens(tab);
 }).observe(strip);
-window.aetherShowSection = id => showPart(id);
+
+// The tour: through the parts one by one, in their order, a word on each above it (you can change
+// things as you go). From its button, or the welcome's tour (openSettings(win, "tour")); picking a part
+// yourself, it goes on from there.
+const tour = $("tour");
+$("tour").querySelector(".tour-dots").append(...parts.map(() => document.createElement("i")));
+function tell(moved = true) {
+  if (tour.hidden) return;
+  const at = parts.indexOf(shownPart), text = $("tour-text");
+  document.l10n.setAttributes(text, `settings-tour-${shownPart.id}`);
+  document.l10n.setAttributes($("tour-count"), "settings-tour-count", { n: at + 1, total: parts.length });
+  document.l10n.setAttributes($("tour-next"), at === parts.length - 1 ? "settings-tour-done" : "settings-tour-next");
+  $("tour-back").disabled = at === 0;
+  [...tour.querySelectorAll(".tour-dots i")].forEach((dot, i) => dot.toggleAttribute("on", i <= at));
+  if (moved && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    text.animate([{ opacity: 0, translate: "0 6px" }, { opacity: 1, translate: "0 0" }], { duration: 420, easing: SPRING });
+  }
+}
+function startTour() {
+  tour.hidden = false;
+  $("tour-start").hidden = true;
+  showPart(parts[0].id);
+  tell(false);
+  if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    tour.animate([{ opacity: 0, scale: 0.96 }, { opacity: 1, scale: 1 }], { duration: 480, easing: SPRING });
+  }
+  $("tour-next").focus({ preventScroll: true, focusVisible: false });
+}
+function endTour() {
+  tour.hidden = true;
+  $("tour-start").hidden = false;
+}
+$("tour-start").addEventListener("click", startTour);
+$("tour-close").addEventListener("click", endTour);
+$("tour-back").addEventListener("click", () => showPart(parts[Math.max(0, parts.indexOf(shownPart) - 1)].id));
+$("tour-next").addEventListener("click", () => {
+  const next = parts[parts.indexOf(shownPart) + 1];
+  if (next) showPart(next.id);
+  else endTour();
+});
+tour.addEventListener("keydown", event => event.key === "Escape" && endTour());
+
+window.aetherShowSection = id => id === "tour" ? startTour() : showPart(id);
 for (const tab of tabs) {
   tab.addEventListener("click", event => {
     event.preventDefault();

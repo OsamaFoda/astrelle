@@ -9,6 +9,7 @@ const { CustomizableUI } = ChromeUtils.importESModule("moz-src:///browser/compon
 const { SessionStore } = ChromeUtils.importESModule("resource:///modules/sessionstore/SessionStore.sys.mjs");
 import { tr } from "./l10n.mjs";
 import { commandById, shortcutsOf } from "./commands.mjs";
+import { isOwnPin } from "./own-pins.mjs";
 import { SPRING, flow, glassBox, glassOf } from "./tab-lens.mjs";
 
 const LIST = "aether.workspaces"; // [{ id, name }], shared by all windows
@@ -422,7 +423,7 @@ export function init(win) {
   const firefoxRemoveTab = gBrowser.removeTab;
   gBrowser.removeTab = function (tab, ...rest) {
     const elsewhere = () => this.tabs.some(t => t !== tab && !everywhere(t) && !t.closing && workspaceOf(t) !== active());
-    if (tab && !everywhere(tab) && !tab.closing && tab.visible && this.visibleTabs.length === 1 && elsewhere()) {
+    if (tab && !everywhere(tab) && !tab.closing && tab.visible && this.visibleTabs.filter(t => !isOwnPin(t)).length === 1 && elsewhere()) {
       win.BrowserCommands.openTab();
     }
     return firefoxRemoveTab.call(this, tab, ...rest);
