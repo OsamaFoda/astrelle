@@ -130,8 +130,9 @@ jobs:
           # Astrelle's own profile folder (prepare.sh): checked here, minutes in, not after hours.
           grep -q "MOZ_APP_PROFILE.*astrelle" obj/config.status || { echo "MOZ_APP_PROFILE isn't astrelle" >&2; exit 1; }
           # At a lower priority than the runner's own agent, which lost touch with GitHub once
-          # (Dec 13, 55 minutes in) with the build taking every core.
-          nice -n 10 ./mach --no-interactive build
+          # (Dec 13, 55 minutes in) with the build taking every core. The priority alone wasn't
+          # enough (lost twice on Dec 23), so one of the four cores is left to it, linking included.
+          nice -n 10 taskset -c 0-2 ./mach --no-interactive build -j3
           ./mach package
 
       - name: Publish
