@@ -209,6 +209,8 @@ export function init(win) {
     if (!command || !shortcutNow(event, win)) return;
     event.preventDefault();
     if (event.repeat) return; // held down, once
+    // The welcome's tour shows what the shortcut its step is about does, instead (welcome/welcome.mjs).
+    if (win.gBrowser?.selectedBrowser?.contentWindow?.aetherTries?.(command.id)) return;
     if (command === PALETTE) {
       if (overlay) close();
       else open();

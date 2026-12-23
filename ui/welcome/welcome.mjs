@@ -2,15 +2,20 @@
 // dark, colours, layout, glass, what closing the last tab does, protection
 // (installs uBlock Origin from Mozilla's add-on site) and Sip (the built-in data saver, off
 // unless chosen). Every choice applies at once, and the illustration on the right follows it.
+// Then, for those who want it, a tour of what Astrelle does that others don't, acted out in the same
+// illustration (tour.mjs).
 // All of it can be changed later in Astrelle Settings (about:astrelle, settings/), which shares the
 // choices in scripts/choices.mjs.
 
 import { follow } from "../scripts/palette.mjs";
 import { silkWallpaper } from "../scripts/wallpaper.mjs";
+import { supernova } from "../newtab/supernova.mjs";
 import { starURL } from "../scripts/app-icon.mjs";
 import { CHOICES, setProtection, setSip, saveSipBudget, saveSipUsedSoFar, saveSipYoutube } from "../scripts/choices.mjs";
 import { tr } from "../scripts/l10n.mjs";
-import { commandById, shortcutsOf } from "../scripts/commands.mjs";
+import { commandById, keysOf, shortcutsOf } from "../scripts/commands.mjs";
+import { play, stopDemo } from "./tour.mjs";
+import { openSettings } from "../scripts/about-aether.mjs";
 
 const NEW_TAB = "chrome://aether/content/newtab/newtab.html";
 
@@ -23,10 +28,10 @@ follow(document, window);
 // ---- Moving between steps ----
 
 const stage = $("stage");
-const back = $("back");
 const dots = document.querySelector(".dots");
 const scenes = [...document.querySelectorAll(".scene")];
 dots.replaceChildren(...flow.map(() => document.createElement("span")));
+dots.children[flow.indexOf("tour")].setAttribute("tour", "");
 let current = null;
 
 // The leaving step slides and blurs away while the next one springs in from the other side;
@@ -59,8 +64,9 @@ function show(name, dir = "forward") {
       if (rising === incoming) rising = null;
       if (current === incoming) markScrolling(incoming);
     });
-  // "Step 3 of 7": the choices, not the hello and the goodbye.
-  const steps = flow.filter(step => step !== "hello" && step !== "done");
+  // "Step 3 of 7": of the choices, or of the tour; not the hello, the goodbye and the tour's start.
+  const tour = name.startsWith("tour-");
+  const steps = flow.filter(step => tour ? step.startsWith("tour-") : !/^(hello|done|tour)/.test(step));
   const count = $("count");
   count.hidden = !steps.includes(name);
   document.l10n.setAttributes(count, "welcome-step-count", { n: steps.indexOf(name) + 1, total: steps.length });
@@ -68,10 +74,56 @@ function show(name, dir = "forward") {
     dot.toggleAttribute("current", i === index);
     dot.toggleAttribute("seen", i < index);
   });
-  back.hidden = index === 0 || name === "done";
   for (const scene of scenes) scene.toggleAttribute("active", scene.dataset.scenes.split(" ").includes(name));
   if (name === "done") summarize();
+  const line = incoming.querySelector(".try[tried]");
+  if (line) {
+    line.removeAttribute("tried");
+    document.l10n.setAttributes(line.querySelector(".said"), line.dataset.said);
+  }
+  if (incoming.dataset.demo) play(incoming);
+  else {
+    stopDemo();
+    refresh();
+  }
 }
+
+// ---- The star ----
+
+// It's the New Tab page's Supernova, led by this page: where its picture (#star) is, small above the
+// illustration from the first choice to the last, charging a little with each, until it bursts at the
+// end. Light mode has the picture: the silk it's over is dark.
+
+const star = $("star");
+const FIRST = 4.4, LAST = 8.4; // how far into its 16 seconds the first choice and the last hold it (10.2 is the burst)
+const led = { at: 5, run: 1.6, beat: 16, when: performance.now(), x: 0, moved: 0 };
+function lead() {
+  const now = performance.now(), dt = Math.min((now - led.when) / 1000, 0.1), step = current.dataset.step;
+  led.when = now;
+  if (step === "hello" || step === "done") led.at += dt;
+  else {
+    const held = FIRST + (LAST - FIRST) * (flow.indexOf(step) - 1) / (flow.length - 3);
+    // (Past the burst, on through the dark to the next charge: never back through it.)
+    led.at = led.at > 10 ? led.at + dt * 9 : led.at + (held - led.at) * (1 - Math.exp(-dt * 2.4));
+  }
+  led.at %= 16;
+  led.run += dt * (0.15 + 0.068 * led.at);
+  led.beat += dt * (1.1 + 0.84 * led.at);
+  const { left, top, width } = star.getBoundingClientRect(), w = innerWidth, h = innerHeight;
+  if (Math.abs(left + top + width - led.x) > 0.3) led.moved = now;
+  led.x = left + top + width;
+  return {
+    star: [((left + width / 2) / w * 2 - 1) * w / h, 1 - (top + width / 2) / h * 2, width / h],
+    pace: [led.at, led.run, led.beat],
+    close: true,
+    moving: now - led.moved < 150,
+  };
+}
+const living = supernova(window.browsingContext.topChromeWindow, () => CHOICES.palette.get(), lead);
+const dark = matchMedia("(prefers-color-scheme: dark)");
+const showStar = () => living.show(dark.matches);
+dark.addEventListener("change", showStar);
+window.addEventListener("unload", () => living.end(), { once: true });
 
 // Whether a step is longer than its panel (Sip, with More options open; a small window), so its
 // buttons need the frosted strip behind them.
@@ -82,15 +134,21 @@ let rising = null; // the step whose words are still rising into place (show)
 new ResizeObserver(() => current && current !== rising && markScrolling(current)).observe(document.querySelector(".panel"));
 for (const more of document.querySelectorAll("details")) more.addEventListener("toggle", () => markScrolling(more.closest(".step")));
 
-function next(from) {
-  show(flow[flow.indexOf(from.dataset.step) + 1]);
+// The steps gone through, for Back to go the same way (the tour can be gone to past the choices, or
+// left before its end).
+const trail = [];
+function go(name) {
+  trail.push(current.dataset.step);
+  show(name);
 }
-
+function next(from) {
+  if (from === current) go(flow[flow.indexOf(from.dataset.step) + 1]);
+}
+for (const button of document.querySelectorAll("[data-go]")) button.addEventListener("click", () => go(button.dataset.go));
+for (const button of document.querySelectorAll("[data-back]")) button.addEventListener("click", () => trail.length && show(trail.pop(), "back"));
 for (const button of document.querySelectorAll("[data-next]")) {
   button.addEventListener("click", () => next(button.closest(".step")));
 }
-
-back.addEventListener("click", () => show(flow[flow.indexOf(current.dataset.step) - 1], "back"));
 
 // A quick spring on whatever was just picked.
 function pop(element) {
@@ -98,6 +156,15 @@ function pop(element) {
   void element.offsetWidth;
   element.classList.add("pop");
 }
+
+// The little window goes, and comes back; or it stays.
+function closing(closes) {
+  const preview = $("pv");
+  preview.classList.remove("closes", "stays");
+  void preview.offsetWidth;
+  preview.classList.add(closes ? "closes" : "stays");
+}
+$("pv").addEventListener("animationend", event => event.target === $("pv") && $("pv").classList.remove("closes", "stays"));
 
 // ---- Look and feel ----
 
@@ -111,10 +178,9 @@ function refresh() {
   const compact = Services.prefs.getBoolPref("aether.compactMode", false);
   const liquid = CHOICES.glass.get() === "liquid";
   $("compact").checked = compact;
-  $("glass-demo").toggleAttribute("liquid", liquid);
   const preview = $("pv");
   preview.dataset.layout = CHOICES.layout.get();
-  preview.toggleAttribute("compact", compact);
+  if (!current?.dataset.demo) preview.toggleAttribute("compact", compact); // (a demo has its own)
   preview.toggleAttribute("liquid", liquid);
   $("theme-badge").dataset.theme = CHOICES.theme.get();
   const icon = starURL();
@@ -124,11 +190,10 @@ function refresh() {
     document.body.style.setProperty("--silk", `url("${url}")`);
     document.body.setAttribute("silk", "");
   });
-  for (const img of document.querySelectorAll(".orb")) {
-    if (img.src === icon) continue;
-    img.src = icon;
-    if (img.id) pop(img);
+  for (const img of document.querySelectorAll(".orb, .orb-small")) {
+    if (img.src !== icon) img.src = icon;
   }
+  showStar();
 }
 
 for (const group of document.querySelectorAll("[data-pref]")) {
@@ -137,6 +202,7 @@ for (const group of document.querySelectorAll("[data-pref]")) {
       CHOICES[group.dataset.pref].set(button.dataset.value);
       pop(button);
       refresh();
+      if (group.dataset.pref === "lastTab") closing(button.dataset.value === "close");
     });
   }
 }
@@ -218,35 +284,12 @@ function splitWords(heading) {
   }));
 }
 
-function decorate() {
-  const colours = ["var(--p-glow-1)", "var(--p-glow-2)", "var(--p-glow-3)", "var(--p-accent)"];
-  const make = (className, style) => {
-    const element = document.createElement("i");
-    if (className) element.className = className;
-    element.style.cssText = style;
-    return element;
-  };
-
-  // Feed cards for the glass demo, twice over so the scroll loops without a seam.
-  const cards = Array.from({ length: 8 }, (_, i) => {
-    const card = make("card", `--c: ${colours[i % 4]}`);
-    card.append(document.createElement("b"), document.createElement("span"));
-    return card;
-  });
-  $("feed").replaceChildren(...cards, ...cards.map(card => card.cloneNode(true)));
-
-  // Sparkles for the end, a ring of them in the theme's colours.
-  document.querySelector(".sparks").replaceChildren(...Array.from({ length: 14 }, (_, i) =>
-    make(i % 2 ? "square" : "", `--a: ${i * (360 / 14)}deg; --r: ${150 + (i % 3) * 32}px; --c: ${colours[i % 4]}`)));
-}
-
 document.querySelectorAll(".step h1").forEach(splitWords);
-decorate();
+show(flow[0]);
 refresh();
 // A theme chosen elsewhere (Settings, the command list) recolours the star here too.
 Services.prefs.addObserver("aether.palette", refresh);
 window.addEventListener("unload", () => Services.prefs.removeObserver("aether.palette", refresh), { once: true });
-show(flow[0]);
 
 // The disk cache's size (in KB, as Firefox stores it), the same choice as in Settings.
 const CACHE = "browser.cache.disk.capacity";
@@ -263,3 +306,32 @@ function showKeys(keys) {
   }
 }
 showKeys({ "welcome-ctrl-alt-s-puts-two": commandById("split-view"), "welcome-ctrl-alt-c-hides-the": commandById("compact-mode") });
+
+// ---- The tour ----
+
+// Its shortcuts' key caps; and pressed on their step, they play it there rather than do it here.
+for (const line of document.querySelectorAll(".try")) {
+  const shift = keysOf({ modifiers: "shift", key: "A" })[0], command = commandById(line.dataset.command);
+  line.querySelector(".caps").replaceChildren(...(command ? keysOf(command.keys.at(-1)) : [shift])
+    .map(text => Object.assign(document.createElement("kbd"), { textContent: text })));
+}
+function tried() {
+  const line = current.querySelector(".try"), said = line.querySelector(".said");
+  if (!line.hasAttribute("tried")) line.dataset.said = said.dataset.l10nId;
+  line.setAttribute("tried", "");
+  document.l10n.setAttributes(said, "welcome-tour-done");
+  play(current, true);
+}
+// (The browser hears its shortcuts before any page does, and asks here: scripts/command-palette.mjs.)
+window.aetherTries = id => {
+  const ours = current.querySelector(".try")?.dataset.command === id;
+  if (ours) tried();
+  return ours;
+};
+$("pv").addEventListener("click", event => {
+  if (!current.dataset.demo) return;
+  if (event.shiftKey && current.dataset.demo === "peek") tried();
+  else play(current, true);
+});
+// Its last step leads to the real thing: Settings, with a tour of its own (settings/settings.mjs).
+$("tour-settings").addEventListener("click", () => openSettings(window.browsingContext.topChromeWindow, "tour"));

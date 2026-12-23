@@ -18,7 +18,9 @@ const { Subprocess } = ChromeUtils.importESModule("resource://gre/modules/Subpro
 
 const FRAME = 1000 / 30;
 const SHARPNESS = 1.25; // pixels to each of the page's, at most
+const CYCLE = 16; // seconds from one burst to the next
 export const START = 12.6; // the moment in the pictures of it, where it starts
+const GLIDING = 0.9; // and while the star's on its way somewhere, when it's drawn twice as often
 const KEPT = 20000; // ms a page out of sight keeps its drawing ready
 const ASK = 15000; // ms between looks at whether battery saver is on, while the page is seen
 
@@ -35,7 +37,8 @@ const COLOURS = {
 const COMMON = `#version 300 es
 precision highp float;
 uniform vec2 size; uniform float time; uniform vec4 click; // where (as place()), when, its seed
-const float CYCLE = 16.;
+uniform vec3 star; uniform vec3 pace; uniform float close; // where the star is, and its size; where in its 16 seconds it is, how far the charge has run,
+// its beat; whether its lightning stays on it
 float h1(float n) { return fract(sin(n * 127.1) * 43758.5453); }
 float h2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float noise(vec2 p) {
@@ -46,21 +49,28 @@ float line(float x) { float i = floor(x); return mix(h1(i), h1(i + 1.), fract(x)
 float upAt(float s) { return smoothstep(1., 9.6, s); }
 float asp() { return size.x / size.y; }
 vec2 place(vec2 uv) { return vec2((uv.x * 2. - 1.) * asp(), uv.y * 2. - 1.); }
-// (In the top right corner, clear of the shortcuts, however wide the page.)
-float starR() { return min(.32, asp() * .27); }
-vec2 starAt() { return vec2(asp() - starR() - .1, .6); }
+float starR() { return star.z; }
+vec2 starAt() { return star.xy; }
 `;
 
 // Bolts 0 to 5 are the star's own, 6 the click's; threads 7 to 20 are their twigs, two each.
 const BOLTS = `
 struct Bolt { vec2 a, b; float id, on, hold; };
 Bolt boltAt(float k) {
-  float s = mod(time, CYCLE), r = starR(); vec2 C = starAt();
+  float s = pace.x, r = starR(); vec2 C = starAt();
   if (k > 5.5) {
+    if (close > .5) return Bolt(C, C + .1, 0., 0., 0.);
     float f = (time - click.z) / 1.2;
     if (f < 0. || f > 1.) return Bolt(C, C + .1, 0., 0., 0.);
     vec2 to = click.xy - C; float ang = floor(atan(to.y, to.x) / 1.5708 + .5) * 1.5708, on = smoothstep(0., .05, f);
     return Bolt(C + vec2(cos(ang), sin(ang)) * r * .97, click.xy, click.w, on * pow(1. - f, 1.4) * 1.3, on * pow(1. - f, .8) * 1.2);
+  }
+  if (close > .5) { // from one of its points to the next, or to the notch between them, two or so at a time
+    float life = 1.15 + .5 * h1(k * 9.1), c = time / life + h1(k * 4.7), f = fract(c), id = k * 11. + mod(floor(c), 97.) * 1.7;
+    float strikes = step(h1(id * 2.3), .2 + .34 * upAt(s)) * smoothstep(0., .06, f) * smoothstep(2.6, 5.2, s) * (1. - smoothstep(10.2, 10.6, s));
+    float a0 = floor(h1(id * 1.9) * 4.) * 1.5708, way = h1(id * 5.1) > .5 ? 1. : -1.; bool point = h1(id * 3.7) < .62;
+    float a1 = a0 + way * (point ? 1.5708 : .7854);
+    return Bolt(C + vec2(cos(a0), sin(a0)) * r * .97, C + vec2(cos(a1), sin(a1)) * r * (point ? .96 : .44), id, strikes * pow(1. - f, 1.3), strikes * pow(1. - f, .7));
   }
   float life = 1.7 + .6 * h1(k * 9.1), c = time / life + h1(k * 4.7), f = fract(c), id = k * 11. + mod(floor(c), 97.) * 1.7;
   float buzz = smoothstep(3.6, 6.2, s) * (1. - smoothstep(10.3, 11., s));
@@ -101,7 +111,7 @@ void main() {
   vec3 n = normalize(vec3(-vec2(cloth(c + vec2(e, 0)) - h, cloth(c + vec2(0, e)) - h) / e * .3, 1.));
   vec3 l = normalize(vec3(-.45, .75, .62)), l2 = normalize(vec3(.8, -.25, .5));
   float sheen = pow(max(dot(n, normalize(l + vec3(0, 0, 1))), 0.), 22.) + .55 * pow(max(dot(n, normalize(l2 + vec3(0, 0, 1))), 0.), 30.);
-  float s = mod(time, CYCLE), up = upAt(s), R = length(p - starAt()), run = .15 * s + .034 * s * s, stream = 0.;
+  float s = pace.x, up = upAt(s), R = length(p - starAt()), run = pace.y, stream = 0.;
   vec2 q = turned(c); float t = time * .12;
   float fold = (q.y + .3 * sin(q.x * 1.25 + t) + .12 * sin(q.x * 2.7 - t * 1.3 + 1.)) * 2.3 + .35 * sin(q.x * .9 + t * .7);
   for (float i = 0.; i < 2.; i++) {
@@ -185,14 +195,14 @@ vec3 starColour(float i) {
 }
 void main() {
   vec2 uv = gl_FragCoord.xy / res, p = place(uv), C = starAt(), q = p - C; float r = starR(), R = length(q);
-  float s = mod(time, CYCLE), up = upAt(s), off = smoothstep(10.6, 14.2, s), charge = up * (1. - off);
+  float s = pace.x, up = upAt(s), off = smoothstep(10.6, 14.2, s), charge = up * (1. - off);
   float since = max(s - 10.2, 0.), burst = step(.001, since), boom = exp(-since * 1.15) * smoothstep(0., .28, since), ring = since * 1.25;
   vec3 deep = look[0], mid = look[1], hot = look[2], spark = look[3];
   vec4 S = texture(silk, uv), z = texture(bolts, uv);
 
   // The silk: it charges from its far ends, and goes dark a moment before the burst.
   float hush = 1. - .72 * smoothstep(9.3, 10.05, s) * (1. - smoothstep(10.1, 10.35, s));
-  float climb = smoothstep(-.1, .75, up * 2.7 - 1.9 + R) * (1. - off), pulse = .7 + .3 * sin(R * 3.2 + s * 1.1 + s * s * .42);
+  float climb = smoothstep(-.1, .75, up * 2.7 - 1.9 + R) * (1. - off), pulse = .7 + .3 * sin(R * 3.2 + pace.z);
   float lit = climb * pulse * (.16 + .95 * up * up) * hush + boom * 1.5;
   vec3 tone = mix(deep, mid, smoothstep(.12, .75, S.x)), rich = mix(tone, hot, smoothstep(.25, 1., S.y));
   vec3 col = deep * .05 + tone * S.x * .13 + mix(mid, vec3(1), .25) * S.y * .075;
@@ -259,6 +269,13 @@ const PASSES = { silk: [WHOLE, SILK], paths: [WHOLE, PATHS], bolts: [NEAR, LIGHT
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 // The drawing itself: draw(seconds, theme, click) once it's ready, or null where it can't be.
+// How the wallpaper's goes, by itself: the star in the top right corner, clear of the shortcuts, however
+// wide the page, going through its 16 seconds.
+function byItself(time, asp) {
+  const s = time % CYCLE, r = Math.min(0.32, asp * 0.27);
+  return { star: [asp - r - 0.1, 0.6, r], pace: [s, 0.15 * s + 0.034 * s * s, 1.1 * s + 0.42 * s * s] };
+}
+
 export async function drawing(canvas) {
   const gl = canvas.getContext("webgl2", { alpha: false, antialias: false, depth: false, powerPreference: "low-power" });
   if (!gl || !(gl.getExtension("EXT_color_buffer_float") || gl.getExtension("EXT_color_buffer_half_float"))) return null;
@@ -303,8 +320,9 @@ export async function drawing(canvas) {
     gl.bindFramebuffer(gl.FRAMEBUFFER, to.frame);
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, to.texture, 0);
   };
-  return (time, theme, click) => {
+  return (time, theme, click, way) => {
     const { width: w, height: h } = canvas, W = canvas.clientWidth || w, H = canvas.clientHeight || h;
+    const { star, pace, close } = way ?? byItself(time, W / H);
     sized(targets.silk, Math.ceil(W * 0.45), Math.ceil(H * 0.45));
     sized(targets.paths, 256, 21);
     sized(targets.bolts, Math.ceil(W * 0.8), Math.ceil(H * 0.8));
@@ -315,6 +333,9 @@ export async function drawing(canvas) {
       gl.viewport(0, 0, to?.w ?? w, to?.h ?? h);
       gl.uniform2f(at.size, W, H);
       gl.uniform1f(at.time, time);
+      if (at.star) gl.uniform3f(at.star, ...star);
+      if (at.close) gl.uniform1f(at.close, close ? 1 : 0);
+      if (at.pace) gl.uniform3f(at.pace, ...pace);
       if (at.click) gl.uniform4f(at.click, ...click);
       if (at.res) gl.uniform2f(at.res, to?.w ?? w, to?.h ?? h);
       return at;
@@ -362,11 +383,14 @@ async function batterySaver() {
 // next page to start with (or the same one, when its drawing has been let go).
 const shared = win => win.aetherSupernova ??= { time: START, since: 0, players: new Set(), frame: null, theme: null, grab: null };
 
-// On the page, while wanted: show(true or false). `theme` says the colour theme.
-export function supernova(windowAround, theme) {
+// On the page, while wanted: show(true or false). `theme` says the colour theme. `directed`, for a page
+// that leads it itself (the welcome: welcome/welcome.mjs), is asked at each drawing for { star, pace }
+// (as byItself), `close` for its lightning to stay on the star, and `moving` while the star's on its way somewhere, to be drawn more often. That
+// page's has its own time, and no frame of it goes to the New Tab pages.
+export function supernova(windowAround, theme, directed) {
   const root = document.documentElement;
   const calm = matchMedia("(prefers-reduced-motion: reduce)");
-  const all = shared(windowAround), me = {};
+  const all = directed ? { time: START, since: 0, players: new Set(), frame: null, theme: null, grab: null } : shared(windowAround), me = {};
   let wanted = false, canvas = null, draw = null, making = false, timer = 0, frame = 0, dropping = 0, saving = 0, click = [0, 0, -99, 0];
   let saver = false, asking = 0, still = null;
   const clock = () => all.time + (all.players.size ? (performance.timeOrigin + performance.now()) / 1000 - all.since : 0);
@@ -381,15 +405,15 @@ export function supernova(windowAround, theme) {
   let front = Services.focus.activeWindow === windowAround;
   const seen = () => wanted && !calm.matches && !document.hidden && front;
   const playing = () => seen() && !saver;
-  const fit = () => {
-    const k = Math.min(devicePixelRatio, SHARPNESS), w = Math.round(canvas.clientWidth * k), h = Math.round(canvas.clientHeight * k);
+  const fit = way => {
+    const k = Math.min(devicePixelRatio, way?.moving ? GLIDING : SHARPNESS), w = Math.round(canvas.clientWidth * k), h = Math.round(canvas.clientHeight * k);
     if (canvas.width !== w || canvas.height !== h) Object.assign(canvas, { width: w, height: h });
     return w && h;
   };
   // The frame it's at, kept for the next page.
   const grab = () => {
     if (!draw || !fit()) return;
-    draw(clock(), theme(), click);
+    draw(clock(), theme(), click, directed?.());
     all.frame ??= windowAround.document.createElementNS("http://www.w3.org/1999/xhtml", "canvas");
     Object.assign(all.frame, { width: canvas.width, height: canvas.height });
     all.frame.getContext("2d").drawImage(canvas, 0, 0);
@@ -433,13 +457,14 @@ export function supernova(windowAround, theme) {
     plays(true);
     all.grab = grab;
     const began = performance.now();
-    if (fit()) draw(clock(), theme(), click);
+    const way = directed?.();
+    if (fit(way)) draw(clock(), theme(), click, way);
     canvas.setAttribute("shown", "");
     // (Frames asked for only as it needs them: the window draws nothing in between.)
     timer = setTimeout(() => {
       timer = 0;
       frame = requestAnimationFrame(next);
-    }, Math.max(0, FRAME - 5 - (performance.now() - began)));
+    }, Math.max(0, (way?.moving ? FRAME / 2 : FRAME) - 5 - (performance.now() - began)));
   };
   const drop = () => {
     rest();
