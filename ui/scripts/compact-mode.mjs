@@ -60,7 +60,7 @@ export function init(win) {
   edge.id = "aether-edge";
   doc.getElementById("browser").append(edge);
 
-  let leaving = 0;
+  let leaving = 0, letGo = null; // (letGo: below, with what holds the bars out)
   const update = () => {
     // Not in a site's popup window, which has no sidebar or toolbar to hide, nor while customizing
     // the toolbar, which needs it there to drag buttons onto.
@@ -71,6 +71,7 @@ export function init(win) {
     // Switched on: the sidebar and toolbar leave at once, together (styles/aether.css,
     // [aether-leaving]), marked before they start so the usual pause can't take hold.
     if (compact && !root.hasAttribute("aether-compact")) {
+      letGo?.();
       root.setAttribute("aether-leaving", "");
       win.clearTimeout(leaving);
       leaving = win.setTimeout(() => root.removeAttribute("aether-leaving"), 700);
@@ -339,6 +340,21 @@ export function init(win) {
   win.addEventListener("dragend", () => {
     if (held.delete(DRAG)) hold();
   }, true);
+  // Their end can go unheard (what was dragged, or the menu, taken out of the window meanwhile), and
+  // the bars then stayed out for good, compact mode switched off and on again or not. So as the mouse
+  // moves, which it isn't seen to while something's dragged, only what's really still going holds them.
+  letGo = () => {
+    if (!held.size) return;
+    let dragging = false;
+    try {
+      dragging = !!Cc["@mozilla.org/widget/dragservice;1"].getService(Ci.nsIDragService).getCurrentSession(win);
+    } catch {} // (none to be had without a screen, as in the tests)
+    for (const what of held) {
+      if (what === DRAG ? !dragging : what.localName && (!what.isConnected || what.state === "closed")) held.delete(what);
+    }
+    hold();
+  };
+  win.addEventListener("mousemove", letGo, true);
   // And a page whose glass hasn't heard they're leaving (scripts/hover-glass.mjs), a moment.
   win.addEventListener("AstrelleBarsHold", event => {
     held.add(event.detail);
