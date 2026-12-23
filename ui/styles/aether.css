@@ -2573,26 +2573,32 @@ tab-group > tab-split-view-wrapper[aether-one] > .aether-split-group-line {
 :root {
   --aether-star: url("chrome://aether/content/icons/star.png");
   --aether-star-lit: url("chrome://aether/content/icons/star-lit-rose.png");
+  --aether-bolts: url("chrome://aether/content/icons/bolts-rose.webp");
 }
 :root[aether-palette="nebula"] {
   --aether-star: url("chrome://aether/content/icons/star-nebula.png");
   --aether-star-lit: url("chrome://aether/content/icons/star-lit-nebula.png");
+  --aether-bolts: url("chrome://aether/content/icons/bolts-nebula.webp");
 }
 :root[aether-palette="ocean"] {
   --aether-star: url("chrome://aether/content/icons/star-ocean.png");
   --aether-star-lit: url("chrome://aether/content/icons/star-lit-ocean.png");
+  --aether-bolts: url("chrome://aether/content/icons/bolts-ocean.webp");
 }
 :root[aether-palette="aurora"] {
   --aether-star: url("chrome://aether/content/icons/star-aurora.png");
   --aether-star-lit: url("chrome://aether/content/icons/star-lit-aurora.png");
+  --aether-bolts: url("chrome://aether/content/icons/bolts-aurora.webp");
 }
 :root[aether-palette="sunset"] {
   --aether-star: url("chrome://aether/content/icons/star-sunset.png");
   --aether-star-lit: url("chrome://aether/content/icons/star-lit-sunset.png");
+  --aether-bolts: url("chrome://aether/content/icons/bolts-sunset.webp");
 }
 :root[aether-palette="graphite"] {
   --aether-star: url("chrome://aether/content/icons/star-graphite.png");
   --aether-star-lit: url("chrome://aether/content/icons/star-lit-graphite.png");
+  --aether-bolts: url("chrome://aether/content/icons/bolts-graphite.webp");
 }
 
 /* The address bar's "Astrelle" badge on Astrelle's (and Firefox's own) pages: that star, as on the
@@ -2604,9 +2610,11 @@ tab-group > tab-split-view-wrapper[aether-one] > .aether-split-group-line {
 /* ---- Loading: the star gathering light, then a supernova ----
  * While a tab loads, Firefox's spinner is the star: pale and dim at first, its colour deepening and
  * brightening as a glow of the theme's colour spreads round it, then shimmering, slowly, until the
- * page is in. When it has loaded, Firefox's burst from the tab's icon is a supernova: a white core in
- * a shell of the theme's colour. Fading and growing only, on the graphics card; with reduced motion,
- * the star stays still, charged. */
+ * page is in, with lightning leaping between its points (scripts/loading-star.mjs). When it has loaded,
+ * it's a supernova: on the tab you're on, the whole of it, which that script draws; on a tab in the
+ * background, Firefox's burst from its icon is a soft puff of light that the star melts into and the
+ * site's icon comes from. Fading and growing only, on the graphics card; with reduced motion, the star
+ * stays still, charged. */
 .tab-throbber[busy] {
   overflow: visible !important;
   background: none !important;
@@ -2660,34 +2668,121 @@ tab-group > tab-split-view-wrapper[aether-one] > .aether-split-group-line {
   to { opacity: 0.8; scale: 0.97; }
 }
 
-/* (Centred on the star, round: Firefox's is a strip as tall as the tab, a fixed way along it, which
- * in Astrelle's pinned tiles is left of the star, and spreads out sideways.) */
-.tab-loading-burst::before {
-  width: 16px !important;
-  height: 16px !important;
-  top: 50%;
-  margin-top: -8px;
-  margin-inline-start: 8px !important; /* the star's middle is 16px in, in a tab's row */
+/* The lightning: a picture of its 96 moments (icons/bolts-*.webp), 12 across and 8 down, stepped
+ * through 30 times a second by the graphics card, four times over (as with the shimmer, not for as
+ * long as a slow page takes). */
+.aether-bolts {
+  width: 30px;
+  height: 30px;
+  margin: -7px;
+  overflow: clip;
+  pointer-events: none;
+  z-index: 1;
+
+  > span {
+    display: block;
+    width: 360px;
+    height: 240px;
+    background: var(--aether-bolts) 0 0 / 100% 100% no-repeat;
+    opacity: 0;
+    animation: aether-bolts-across 0.4s steps(12) 0.6s 32,
+               aether-bolts-down 3.2s steps(8) 0.6s 4,
+               aether-bolts-come 12.8s linear 0.6s;
+  }
+
+  &[going] {
+    scale: 0.62;
+    opacity: 0;
+    transition: scale 130ms ease-in, opacity 130ms ease-in;
+  }
 }
 
-.tab-loading-burst[pinned]::before {
+/* (In a tab's row the star is at the start of its stack, which has room beside it to the words.) */
+.tabbrowser-tab:not([pinned]) .aether-bolts {
+  justify-self: start;
+}
+
+@keyframes aether-bolts-across { to { transform: translateX(-360px); } }
+@keyframes aether-bolts-down { to { translate: 0 -240px; } }
+@keyframes aether-bolts-come { 0% { opacity: 0; } 9%, 94% { opacity: 1; } 100% { opacity: 0; } }
+
+/* The puff of light, and the star going in it. (Centred on the star, round: Firefox's is a strip as
+ * tall as the tab, a fixed way along it, which in Astrelle's pinned tiles is left of the star, and
+ * spreads out sideways. Both last as long: the first to end ends the burst.) */
+.tab-loading-burst::before,
+.tab-loading-burst[bursting]::after {
+  content: "";
+  position: absolute;
+  width: 32px !important;
+  height: 32px !important;
+  top: 50%;
+  margin-top: -16px;
+  margin-inline-start: 0 !important; /* the star's middle is 16px in, in a tab's row */
+}
+
+.tab-loading-burst[pinned]::before,
+.tab-loading-burst[pinned][bursting]::after {
   inset-inline-start: 50%;
-  margin-inline-start: -8px !important; /* in a pinned tile, the star is in its middle */
+  margin-inline-start: -16px !important; /* in a pinned tile, the star is in its middle */
 }
 
 .tab-loading-burst[bursting]::before {
   border-radius: 50%;
   clip-path: none !important;
-  background: radial-gradient(closest-side, #fff 35%, color-mix(in srgb, #fff 40%, var(--aether-accent)) 60%, var(--aether-accent)) !important;
-  animation-name: aether-supernova !important;
-  animation-duration: 480ms !important;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--aether-accent) 35%, white),
+                              color-mix(in srgb, var(--aether-accent) 80%, transparent) 40%,
+                              color-mix(in srgb, var(--aether-accent) 45%, transparent) 65%, transparent) !important;
+  animation: aether-puff 650ms ease-out both !important;
 }
 
-/* Bright at first, as a star going out is, then gone as it spreads (Firefox's starts faint). */
-@keyframes aether-supernova {
-  0% { opacity: 0.85; transform: scale(1); }
-  30% { opacity: 0.5; }
-  100% { opacity: 0; transform: scale(28); }
+.tab-loading-burst[bursting]::after {
+  background: var(--aether-star-lit) center / 16px no-repeat;
+  animation: aether-star-goes 650ms linear both;
+}
+
+.tabbrowser-tab[bursting] .tab-icon-image {
+  animation: aether-icon-comes 450ms ease-out both;
+}
+
+@keyframes aether-puff {
+  from { opacity: 0.9; transform: scale(0.45); }
+  to { opacity: 0; transform: scale(1); }
+}
+
+@keyframes aether-star-goes {
+  from { opacity: 1; transform: scale(1); }
+  40%, to { opacity: 0; transform: scale(0.7); }
+}
+
+@keyframes aether-icon-comes {
+  from, 20% { opacity: 0; transform: scale(0.8); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+/* The whole supernova, drawn over the tab, under its words. (The puff goes on unseen: its end is what
+ * tells Firefox the burst is over.) */
+canvas.aether-nova {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.tabbrowser-tab[aether-nova] {
+  .tab-loading-burst::before,
+  .tab-loading-burst::after {
+    visibility: hidden;
+  }
+
+  .tab-icon-image {
+    animation: aether-icon-born 650ms linear both;
+  }
+}
+
+@keyframes aether-icon-born {
+  from, 32% { opacity: 0; transform: scale(0.35); animation-timing-function: cubic-bezier(0.2, 0.7, 0.3, 1); }
+  to { opacity: 1; transform: scale(1); }
 }
 
 /* ---- Veil (scripts/veil-panel.mjs) ----
